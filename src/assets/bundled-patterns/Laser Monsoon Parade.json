@@ -22,8 +22,8 @@
         "id": "p9-in",
         "type": "studioNode",
         "position": {
-          "x": -940,
-          "y": 160
+          "x": 0,
+          "y": 0
         },
         "data": {
           "label": "Audio",
@@ -46,8 +46,8 @@
         "id": "p9-fft",
         "type": "studioNode",
         "position": {
-          "x": -700,
-          "y": 80
+          "x": 320,
+          "y": 0
         },
         "data": {
           "label": "FFTAnalyzer",
@@ -88,8 +88,8 @@
         "id": "p9-hue",
         "type": "studioNode",
         "position": {
-          "x": -460,
-          "y": 500
+          "x": 960,
+          "y": 0
         },
         "data": {
           "label": "Audio Hue",
@@ -128,8 +128,8 @@
         "id": "p9-harmony",
         "type": "studioNode",
         "position": {
-          "x": -180,
-          "y": 500
+          "x": 1280,
+          "y": 0
         },
         "data": {
           "label": "Harmony Palette",
@@ -183,16 +183,16 @@
         "id": "p9-gradient",
         "type": "studioNode",
         "position": {
-          "x": -180,
-          "y": -80
+          "x": 1600,
+          "y": 0
         },
         "data": {
           "label": "Palette Gradient",
           "nodeType": "PaletteGradient",
           "category": "pattern",
           "properties": {
-            "angle": 12,
-            "repeat": 8,
+            "angle": 60,
+            "repeat": 1.3,
             "speed": 0.12,
             "palette": "rainbow"
           },
@@ -221,15 +221,15 @@
         "id": "p9-prism",
         "type": "studioNode",
         "position": {
-          "x": -180,
-          "y": 220
+          "x": 1600,
+          "y": 420
         },
         "data": {
           "label": "Treble Prism",
           "nodeType": "TreblePrism",
           "category": "pattern",
           "properties": {
-            "reactivity": 0.9,
+            "reactivity": 0.75,
             "speed": 0.46
           },
           "inputs": [
@@ -272,15 +272,15 @@
         "id": "p9-tr",
         "type": "studioNode",
         "position": {
-          "x": 160,
-          "y": 80
+          "x": 1920,
+          "y": 0
         },
         "data": {
           "label": "Transition",
           "nodeType": "Transition",
           "category": "composite",
           "properties": {
-            "transitionType": "push",
+            "transitionType": "crossfade",
             "t": 0.5,
             "direction": "up",
             "axis": "horizontal",
@@ -315,165 +315,18 @@
         }
       },
       {
-        "id": "p9-rate",
-        "type": "studioNode",
-        "position": {
-          "x": 160,
-          "y": 360
-        },
-        "data": {
-          "label": "Map Range",
-          "nodeType": "MapRange",
-          "category": "math",
-          "properties": {
-            "inMin": 0,
-            "inMax": 1,
-            "outMin": 3,
-            "outMax": 10
-          },
-          "inputs": [
-            {
-              "id": "value",
-              "label": "Value",
-              "dataType": "float"
-            },
-            {
-              "id": "inMin",
-              "label": "In Min",
-              "dataType": "float"
-            },
-            {
-              "id": "inMax",
-              "label": "In Max",
-              "dataType": "float"
-            }
-          ],
-          "outputs": [
-            {
-              "id": "result",
-              "label": "Result",
-              "dataType": "float"
-            }
-          ]
-        }
-      },
-      {
-        "id": "p9-transform",
-        "type": "studioNode",
-        "position": {
-          "x": 460,
-          "y": 80
-        },
-        "data": {
-          "label": "Frame Transform",
-          "nodeType": "FrameTransform",
-          "category": "composite",
-          "properties": {
-            "mode": "smooth",
-            "rotation": 0,
-            "rotationRate": 0,
-            "scale": 1,
-            "scaleRate": 0,
-            "flipX": false,
-            "flipY": false,
-            "offsetX": 0,
-            "offsetY": 0,
-            "offsetXRate": 90,
-            "offsetYRate": 0,
-            "edgeMode": "wrap",
-            "sampling": "bilinear"
-          },
-          "inputs": [
-            {
-              "id": "frame",
-              "label": "Frame",
-              "dataType": "frame"
-            },
-            {
-              "id": "rotation",
-              "label": "Rotate (°)",
-              "dataType": "float"
-            },
-            {
-              "id": "rotationRate",
-              "label": "Rate (°/s)",
-              "dataType": "float"
-            },
-            {
-              "id": "scale",
-              "label": "Scale (×)",
-              "dataType": "float"
-            },
-            {
-              "id": "scaleRate",
-              "label": "Rate (%/s)",
-              "dataType": "float"
-            },
-            {
-              "id": "offsetX",
-              "label": "Offset X (px)",
-              "dataType": "float"
-            },
-            {
-              "id": "offsetY",
-              "label": "Offset Y (px)",
-              "dataType": "float"
-            },
-            {
-              "id": "offsetXRate",
-              "label": "X Rate (px/s)",
-              "dataType": "float"
-            },
-            {
-              "id": "offsetYRate",
-              "label": "Y Rate (px/s)",
-              "dataType": "float"
-            }
-          ],
-          "outputs": [
-            {
-              "id": "frame",
-              "label": "Frame",
-              "dataType": "frame"
-            }
-          ]
-        }
-      },
-      {
-        "id": "p9-out",
-        "type": "studioNode",
-        "position": {
-          "x": 1300,
-          "y": 80
-        },
-        "data": {
-          "label": "Group Output",
-          "nodeType": "GroupOutput",
-          "category": "output",
-          "properties": {},
-          "inputs": [
-            {
-              "id": "frame",
-              "label": "Frame",
-              "dataType": "frame"
-            }
-          ],
-          "outputs": []
-        }
-      },
-      {
         "id": "smooth-p9-fft-bass",
         "type": "studioNode",
         "position": {
-          "x": -580,
-          "y": 180
+          "x": 640,
+          "y": 0
         },
         "data": {
           "label": "Smooth",
           "nodeType": "Smooth",
           "category": "math",
           "properties": {
-            "response": 0.8
+            "response": 1.2
           },
           "inputs": [
             {
@@ -493,11 +346,177 @@
         "selected": false
       },
       {
-        "id": "smooth-p9-fft-bass-pulse",
+        "id": "smooth-p9-fft-mids",
         "type": "studioNode",
         "position": {
-          "x": -580,
-          "y": 630
+          "x": 640,
+          "y": 420
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "response": 1.2
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        },
+        "selected": false
+      },
+      {
+        "id": "smooth-p9-fft-treble",
+        "type": "studioNode",
+        "position": {
+          "x": 640,
+          "y": 840
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "response": 1.2
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        },
+        "selected": false
+      },
+      {
+        "id": "p9-prism-speed-half",
+        "type": "studioNode",
+        "position": {
+          "x": 960,
+          "y": 420
+        },
+        "data": {
+          "label": "Math",
+          "nodeType": "Math",
+          "category": "math",
+          "properties": {
+            "mathOp": "multiply",
+            "a": 0,
+            "b": 0.5
+          },
+          "inputs": [
+            {
+              "id": "a",
+              "label": "A",
+              "dataType": "float"
+            },
+            {
+              "id": "b",
+              "label": "B",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "feat",
+        "type": "studioNode",
+        "position": {
+          "x": 320,
+          "y": 420
+        },
+        "data": {
+          "label": "Audio Features",
+          "nodeType": "AudioFeatures",
+          "category": "audio",
+          "properties": {
+            "sensitivity": 0.55,
+            "gate": 0.1,
+            "smoothing": 0.8
+          },
+          "inputs": [
+            {
+              "id": "audio",
+              "label": "Audio",
+              "dataType": "audio"
+            },
+            {
+              "id": "sensitivity",
+              "label": "Sensitivity",
+              "dataType": "float"
+            },
+            {
+              "id": "gate",
+              "label": "Gate",
+              "dataType": "float"
+            },
+            {
+              "id": "smoothing",
+              "label": "Smoothing",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "vocals",
+              "label": "Vocals",
+              "dataType": "float"
+            },
+            {
+              "id": "energy",
+              "label": "Energy",
+              "dataType": "float"
+            },
+            {
+              "id": "loudness",
+              "label": "Loudness",
+              "dataType": "float"
+            },
+            {
+              "id": "silence",
+              "label": "Silence",
+              "dataType": "bool"
+            },
+            {
+              "id": "level",
+              "label": "Level",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "rainSlow",
+        "type": "studioNode",
+        "position": {
+          "x": 640,
+          "y": 1260
         },
         "data": {
           "label": "Smooth",
@@ -505,8 +524,8 @@
           "category": "math",
           "properties": {
             "value": 0,
-            "response": 0.08,
-            "fall": 0.45
+            "response": 1.2,
+            "fall": 0
           },
           "inputs": [
             {
@@ -535,11 +554,53 @@
         }
       },
       {
-        "id": "smooth-p9-fft-bass-pulse-range",
+        "id": "rainClamp",
         "type": "studioNode",
         "position": {
-          "x": -380,
-          "y": 700
+          "x": 960,
+          "y": 840
+        },
+        "data": {
+          "label": "Clamp",
+          "nodeType": "Clamp",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "min": 0,
+            "max": 0.9
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "min",
+              "label": "Min",
+              "dataType": "float"
+            },
+            {
+              "id": "max",
+              "label": "Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "rain",
+        "type": "studioNode",
+        "position": {
+          "x": 1280,
+          "y": 420
         },
         "data": {
           "label": "Map Range",
@@ -548,9 +609,9 @@
           "properties": {
             "value": 0,
             "inMin": 0,
-            "inMax": 1,
-            "outMin": 0.2,
-            "outMax": 0.75,
+            "inMax": 0.9,
+            "outMin": 0.08,
+            "outMax": 0.68,
             "clampOutput": false
           },
           "inputs": [
@@ -590,86 +651,97 @@
         }
       },
       {
-        "id": "smooth-p9-fft-mids",
+        "id": "beams",
         "type": "studioNode",
         "position": {
-          "x": -580,
-          "y": 220
+          "x": 0,
+          "y": 420
         },
         "data": {
-          "label": "Smooth",
-          "nodeType": "Smooth",
-          "category": "math",
+          "label": "Custom Palette",
+          "nodeType": "CustomPalette",
+          "category": "color",
           "properties": {
-            "response": 0.38
+            "colors": [
+              "#200060",
+              "#ff0048",
+              "#300030",
+              "#10ff50",
+              "#003058",
+              "#2060ff",
+              "#200060"
+            ],
+            "positions": [
+              0,
+              0.16666666666666666,
+              0.3333333333333333,
+              0.5,
+              0.6666666666666666,
+              0.8333333333333334,
+              1
+            ]
           },
           "inputs": [
             {
-              "id": "value",
-              "label": "Value",
-              "dataType": "float"
+              "id": "color0",
+              "label": "Color 1",
+              "dataType": "color"
+            },
+            {
+              "id": "color1",
+              "label": "Color 2",
+              "dataType": "color"
+            },
+            {
+              "id": "color2",
+              "label": "Color 3",
+              "dataType": "color"
+            },
+            {
+              "id": "color3",
+              "label": "Color 4",
+              "dataType": "color"
             }
           ],
           "outputs": [
             {
-              "id": "result",
-              "label": "Result",
-              "dataType": "float"
+              "id": "palette",
+              "label": "Palette",
+              "dataType": "palette"
             }
           ]
-        },
-        "selected": false
+        }
       },
       {
-        "id": "smooth-p9-fft-treble",
+        "id": "burstPulse",
         "type": "studioNode",
         "position": {
-          "x": -580,
-          "y": 140
+          "x": 640,
+          "y": 1680
         },
         "data": {
           "label": "Smooth",
           "nodeType": "Smooth",
           "category": "math",
           "properties": {
-            "response": 0.38
-          },
-          "inputs": [
-            {
-              "id": "value",
-              "label": "Value",
-              "dataType": "float"
-            }
-          ],
-          "outputs": [
-            {
-              "id": "result",
-              "label": "Result",
-              "dataType": "float"
-            }
-          ]
-        },
-        "selected": false
-      },
-      {
-        "id": "smooth-p9-fft-treble-pulse",
-        "type": "studioNode",
-        "position": {
-          "x": -580,
-          "y": 270
-        },
-        "data": {
-          "label": "Smooth",
-          "nodeType": "Smooth",
-          "category": "math",
-          "properties": {
+            "value": 0,
             "response": 0.08,
-            "fall": 0.25
+            "fall": 0.4
           },
           "inputs": [
             {
               "id": "value",
               "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "response",
+              "label": "Response",
+              "dataType": "float"
+            },
+            {
+              "id": "fall",
+              "label": "Fall",
               "dataType": "float"
             }
           ],
@@ -683,30 +755,35 @@
         }
       },
       {
-        "id": "p9-prism-speed-half",
+        "id": "burstClamp",
         "type": "studioNode",
         "position": {
-          "x": -340,
-          "y": 340
+          "x": 960,
+          "y": 1260
         },
         "data": {
-          "label": "Math",
-          "nodeType": "Math",
+          "label": "Clamp",
+          "nodeType": "Clamp",
           "category": "math",
           "properties": {
-            "mathOp": "multiply",
-            "a": 0,
-            "b": 0.5
+            "value": 0,
+            "min": 0.3,
+            "max": 1
           },
           "inputs": [
             {
-              "id": "a",
-              "label": "A",
+              "id": "value",
+              "label": "Value",
               "dataType": "float"
             },
             {
-              "id": "b",
-              "label": "B",
+              "id": "min",
+              "label": "Min",
+              "dataType": "float"
+            },
+            {
+              "id": "max",
+              "label": "Max",
               "dataType": "float"
             }
           ],
@@ -717,6 +794,83 @@
               "dataType": "float"
             }
           ]
+        }
+      },
+      {
+        "id": "burst",
+        "type": "studioNode",
+        "position": {
+          "x": 1280,
+          "y": 840
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0.3,
+            "inMax": 1,
+            "outMin": 0.05,
+            "outMax": 0.45,
+            "clampOutput": false
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            },
+            {
+              "id": "inMin",
+              "label": "In Min",
+              "dataType": "float"
+            },
+            {
+              "id": "inMax",
+              "label": "In Max",
+              "dataType": "float"
+            },
+            {
+              "id": "outMin",
+              "label": "Out Min",
+              "dataType": "float"
+            },
+            {
+              "id": "outMax",
+              "label": "Out Max",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "out",
+        "type": "studioNode",
+        "position": {
+          "x": 2240,
+          "y": 0
+        },
+        "data": {
+          "label": "Group Output",
+          "nodeType": "GroupOutput",
+          "category": "output",
+          "properties": {},
+          "inputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ],
+          "outputs": []
         }
       }
     ],
@@ -767,42 +921,6 @@
         "reconnectable": "target"
       },
       {
-        "id": "p9-e7",
-        "source": "smooth-p9-fft-treble",
-        "sourceHandle": "result",
-        "target": "p9-gradient",
-        "targetHandle": "speed",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "p9-e8",
-        "source": "smooth-p9-fft-treble-pulse",
-        "sourceHandle": "result",
-        "target": "p9-prism",
-        "targetHandle": "treble",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "p9-e9",
-        "source": "smooth-p9-fft-bass-pulse-range",
-        "sourceHandle": "result",
-        "target": "p9-prism",
-        "targetHandle": "reactivity",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "smooth-p9-fft-bass-pulse-range-in",
-        "source": "smooth-p9-fft-bass-pulse",
-        "sourceHandle": "result",
-        "target": "smooth-p9-fft-bass-pulse-range",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
         "id": "p9-e10",
         "source": "smooth-p9-fft-mids",
         "sourceHandle": "result",
@@ -839,58 +957,10 @@
         "reconnectable": "target"
       },
       {
-        "id": "p9-e14",
-        "source": "smooth-p9-fft-bass",
-        "sourceHandle": "result",
-        "target": "p9-tr",
-        "targetHandle": "t",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "p9-e15",
-        "source": "smooth-p9-fft-mids",
-        "sourceHandle": "result",
-        "target": "p9-rate",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "p9-e16",
-        "source": "p9-tr",
-        "sourceHandle": "frame",
-        "target": "p9-transform",
-        "targetHandle": "frame",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "p9-e17",
-        "source": "p9-rate",
-        "sourceHandle": "result",
-        "target": "p9-transform",
-        "targetHandle": "offsetXRate",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
         "id": "edge-smooth-p9-fft-bass-in",
         "source": "p9-fft",
         "sourceHandle": "bass",
         "target": "smooth-p9-fft-bass",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        }
-      },
-      {
-        "id": "smooth-p9-fft-bass-pulse-in",
-        "source": "p9-fft",
-        "sourceHandle": "bass",
-        "target": "smooth-p9-fft-bass-pulse",
         "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target",
@@ -923,32 +993,119 @@
         }
       },
       {
-        "id": "smooth-p9-fft-treble-pulse-in",
-        "source": "p9-fft",
-        "sourceHandle": "treble",
-        "target": "smooth-p9-fft-treble-pulse",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        }
-      },
-      {
-        "id": "p9-e18+p9-gamma-spliced",
-        "source": "p9-transform",
-        "sourceHandle": "frame",
-        "target": "p9-out",
-        "targetHandle": "frame",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
         "id": "e-p9-prism-speed-half",
         "source": "p9-prism-speed-half",
         "sourceHandle": "result",
         "target": "p9-prism",
         "targetHandle": "speed",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "p9-in-out-feat-audio",
+        "source": "p9-in",
+        "sourceHandle": "out",
+        "target": "feat",
+        "targetHandle": "audio",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "feat-loudness-rainSlow-value",
+        "source": "feat",
+        "sourceHandle": "loudness",
+        "target": "rainSlow",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "rainSlow-result-rainClamp-value",
+        "source": "rainSlow",
+        "sourceHandle": "result",
+        "target": "rainClamp",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "rainClamp-result-rain-value",
+        "source": "rainClamp",
+        "sourceHandle": "result",
+        "target": "rain",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "rain-result-p9-gradient-speed",
+        "source": "rain",
+        "sourceHandle": "result",
+        "target": "p9-gradient",
+        "targetHandle": "speed",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "beams-palette-p9-gradient-paletteIn",
+        "source": "beams",
+        "sourceHandle": "palette",
+        "target": "p9-gradient",
+        "targetHandle": "paletteIn",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "p9-fft-bass-burstPulse-value",
+        "source": "p9-fft",
+        "sourceHandle": "bass",
+        "target": "burstPulse",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "burstPulse-result-burstClamp-value",
+        "source": "burstPulse",
+        "sourceHandle": "result",
+        "target": "burstClamp",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "burstClamp-result-burst-value",
+        "source": "burstClamp",
+        "sourceHandle": "result",
+        "target": "burst",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "burst-result-p9-tr-t",
+        "source": "burst",
+        "sourceHandle": "result",
+        "target": "p9-tr",
+        "targetHandle": "t",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "smooth-p9-fft-treble-result-p9-prism-treble",
+        "source": "smooth-p9-fft-treble",
+        "sourceHandle": "result",
+        "target": "p9-prism",
+        "targetHandle": "treble",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "p9-tr-frame-out-frame",
+        "source": "p9-tr",
+        "sourceHandle": "frame",
+        "target": "out",
+        "targetHandle": "frame",
         "type": "glowEdge",
         "reconnectable": "target"
       }

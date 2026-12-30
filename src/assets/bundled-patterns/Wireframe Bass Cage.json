@@ -185,7 +185,10 @@
      "nodeType": "AudioFlow",
      "category": "pattern",
      "properties": {
-      "speed": 0.4,
+      "bass": 0.5,
+      "mids": 0.3,
+      "treble": 0.2,
+      "speed": 0.3,
       "scale": 0.55,
       "palette": "ultraviolet"
      },
@@ -242,7 +245,7 @@
      "nodeType": "BrightnessMod",
      "category": "composite",
      "properties": {
-      "brightness": 0.16
+      "brightness": 0.5
      },
      "inputs": [
       {
@@ -277,7 +280,7 @@
      "nodeType": "Wireframe3D",
      "category": "pattern",
      "properties": {
-      "model": "icosahedron",
+      "model": "octahedron",
       "spinX": 12,
       "spinY": 34,
       "spinZ": 7,
@@ -299,6 +302,16 @@
        "id": "color",
        "label": "Color",
        "dataType": "color"
+      },
+      {
+       "id": "spinY",
+       "label": "Spin Y",
+       "dataType": "float"
+      },
+      {
+       "id": "scale",
+       "label": "Scale",
+       "dataType": "float"
       }
      ],
      "outputs": [
@@ -311,11 +324,11 @@
     }
    },
    {
-    "id": "zoom",
+    "id": "swell",
     "type": "studioNode",
     "position": {
      "x": -660,
-     "y": 420
+     "y": 520
     },
     "data": {
      "label": "Map Range",
@@ -323,10 +336,11 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "inMin": 0.05,
-      "inMax": 0.9,
-      "outMin": 1,
-      "outMax": 1.16
+      "inMin": 0.2,
+      "inMax": 0.95,
+      "outMin": 1.05,
+      "outMax": 1.45,
+      "clampOutput": true
      },
      "inputs": [
       {
@@ -365,69 +379,231 @@
     }
    },
    {
-    "id": "echo",
+    "id": "hueSlow",
     "type": "studioNode",
     "position": {
-     "x": -100,
-     "y": -20
+     "x": -900,
+     "y": -520
     },
     "data": {
-     "label": "Frame Feedback",
-     "nodeType": "FrameFeedback",
-     "category": "composite",
+     "label": "Smooth",
+     "nodeType": "Smooth",
+     "category": "math",
      "properties": {
-      "delayFrames": 1,
-      "fade": 0.15,
-      "amount": 0.4,
-      "blendMode": "lighten",
-      "feedbackTransform": "scale",
-      "offsetX": 0,
-      "offsetY": 0,
-      "angle": 0,
-      "scale": 1.05
+      "value": 0,
+      "response": 1.5,
+      "fall": 0
      },
      "inputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
-      },
-      {
-       "id": "amount",
-       "label": "Opacity",
-       "dataType": "float"
-      },
-      {
-       "id": "fade",
-       "label": "Fade",
-       "dataType": "float"
-      },
-      {
-       "id": "offsetX",
-       "label": "Offset X",
-       "dataType": "float"
-      },
-      {
-       "id": "offsetY",
-       "label": "Offset Y",
-       "dataType": "float"
-      },
-      {
-       "id": "angle",
-       "label": "Angle",
-       "dataType": "float"
-      },
-      {
-       "id": "scale",
-       "label": "Scale",
+       "id": "value",
+       "label": "Value",
        "dataType": "float"
       }
      ],
      "outputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "hit",
+    "type": "studioNode",
+    "position": {
+     "x": -900,
+     "y": 520
+    },
+    "data": {
+     "label": "Smooth",
+     "nodeType": "Smooth",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "response": 0.08,
+      "fall": 0.4
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "features",
+    "type": "studioNode",
+    "position": {
+     "x": -1180,
+     "y": 880
+    },
+    "data": {
+     "label": "Audio Features",
+     "nodeType": "AudioFeatures",
+     "category": "audio",
+     "properties": {
+      "sensitivity": 0.55,
+      "gate": 0.1,
+      "smoothing": 0.72
+     },
+     "inputs": [
+      {
+       "id": "audio",
+       "label": "Audio",
+       "dataType": "audio"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "loudness",
+       "label": "Loudness",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "midsSlow",
+    "type": "studioNode",
+    "position": {
+     "x": -900,
+     "y": 1240
+    },
+    "data": {
+     "label": "Smooth",
+     "nodeType": "Smooth",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "response": 1,
+      "fall": 0
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "spinSlow",
+    "type": "studioNode",
+    "position": {
+     "x": -900,
+     "y": 880
+    },
+    "data": {
+     "label": "Smooth",
+     "nodeType": "Smooth",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "response": 1.2,
+      "fall": 0
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "spin",
+    "type": "studioNode",
+    "position": {
+     "x": -660,
+     "y": 880
+    },
+    "data": {
+     "label": "Map Range",
+     "nodeType": "MapRange",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "inMin": 0,
+      "inMax": 0.3,
+      "outMin": 20,
+      "outMax": 130,
+      "clampOutput": true
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "dusk",
+    "type": "studioNode",
+    "position": {
+     "x": -660,
+     "y": 1240
+    },
+    "data": {
+     "label": "Map Range",
+     "nodeType": "MapRange",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "inMin": 0,
+      "inMax": 0.3,
+      "outMin": 1,
+      "outMax": 0.4,
+      "clampOutput": true
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
       }
      ]
     }
@@ -436,7 +612,7 @@
     "id": "boost",
     "type": "studioNode",
     "position": {
-     "x": 420,
+     "x": -80,
      "y": -20
     },
     "data": {
@@ -472,8 +648,8 @@
     "id": "out",
     "type": "studioNode",
     "position": {
-     "x": 720,
-     "y": 0
+     "x": 220,
+     "y": -20
     },
     "data": {
      "label": "Group Output",
@@ -535,6 +711,15 @@
     "id": "e6",
     "source": "hue",
     "sourceHandle": "hue",
+    "target": "hueSlow",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e1",
+    "source": "hueSlow",
+    "sourceHandle": "result",
     "target": "rgb",
     "targetHandle": "h",
     "type": "glowEdge",
@@ -550,29 +735,56 @@
     "reconnectable": "target"
    },
    {
+    "id": "e2",
+    "source": "audio",
+    "sourceHandle": "out",
+    "target": "features",
+    "targetHandle": "audio",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
     "id": "e8",
-    "source": "fft",
-    "sourceHandle": "bass",
-    "target": "bed",
-    "targetHandle": "bass",
+    "source": "features",
+    "sourceHandle": "loudness",
+    "target": "spinSlow",
+    "targetHandle": "value",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e9",
-    "source": "fft",
-    "sourceHandle": "mids",
-    "target": "bed",
-    "targetHandle": "mids",
+    "source": "spinSlow",
+    "sourceHandle": "result",
+    "target": "spin",
+    "targetHandle": "value",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e10",
-    "source": "fft",
-    "sourceHandle": "treble",
-    "target": "bed",
-    "targetHandle": "treble",
+    "source": "spin",
+    "sourceHandle": "result",
+    "target": "cage",
+    "targetHandle": "spinY",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e17",
+    "source": "spinSlow",
+    "sourceHandle": "result",
+    "target": "dusk",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e18",
+    "source": "dusk",
+    "sourceHandle": "result",
+    "target": "bedDim",
+    "targetHandle": "brightness",
     "type": "glowEdge",
     "reconnectable": "target"
    },
@@ -596,28 +808,46 @@
    },
    {
     "id": "e13",
-    "source": "cage",
-    "sourceHandle": "frame",
-    "target": "echo",
-    "targetHandle": "frame",
+    "source": "fft",
+    "sourceHandle": "bass",
+    "target": "hit",
+    "targetHandle": "value",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e14",
-    "source": "fft",
-    "sourceHandle": "bass",
-    "target": "zoom",
+    "source": "hit",
+    "sourceHandle": "result",
+    "target": "swell",
     "targetHandle": "value",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e15",
-    "source": "zoom",
+    "source": "swell",
     "sourceHandle": "result",
-    "target": "echo",
+    "target": "cage",
     "targetHandle": "scale",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e20",
+    "source": "fft",
+    "sourceHandle": "mids",
+    "target": "midsSlow",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e21",
+    "source": "midsSlow",
+    "sourceHandle": "result",
+    "target": "bed",
+    "targetHandle": "mids",
     "type": "glowEdge",
     "reconnectable": "target"
    },
@@ -631,8 +861,8 @@
     "reconnectable": "target"
    },
    {
-    "id": "e16+e18",
-    "source": "echo",
+    "id": "e16",
+    "source": "cage",
     "sourceHandle": "frame",
     "target": "boost",
     "targetHandle": "frame",

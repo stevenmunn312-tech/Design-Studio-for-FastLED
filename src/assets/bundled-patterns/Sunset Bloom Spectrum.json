@@ -81,6 +81,8 @@
           "nodeType": "TurbulentBloom",
           "category": "pattern",
           "properties": {
+            "bass": 0.6,
+            "treble": 0,
             "reactivity": 0.7,
             "speed": 0.5,
             "palette": "party"
@@ -220,12 +222,12 @@
           "category": "pattern",
           "properties": {
             "style": "Centre Mirror",
-            "bands": 16,
+            "bands": 6,
             "gain": 1.25,
-            "smoothing": 0.58,
+            "smoothing": 0.9,
             "tilt": 0.2,
-            "peakHold": 0.42,
-            "peakGravity": 1.8,
+            "peakHold": 0,
+            "peakGravity": 6,
             "waterfallSpeed": 10,
             "palette": "citrus"
           },
@@ -457,6 +459,172 @@
         }
       },
       {
+        "id": "features",
+        "type": "studioNode",
+        "position": {
+          "x": -680,
+          "y": 560
+        },
+        "data": {
+          "label": "Audio Features",
+          "nodeType": "AudioFeatures",
+          "category": "audio",
+          "properties": {
+            "sensitivity": 0.55,
+            "gate": 0.1,
+            "smoothing": 0.72
+          },
+          "inputs": [
+            {
+              "id": "audio",
+              "label": "Audio",
+              "dataType": "audio"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "loudness",
+              "label": "Loudness",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "paceSlow",
+        "type": "studioNode",
+        "position": {
+          "x": -680,
+          "y": 960
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 1.2,
+            "fall": 0
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "pace",
+        "type": "studioNode",
+        "position": {
+          "x": -380,
+          "y": 560
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 0.3,
+            "outMin": 0.15,
+            "outMax": 0.85,
+            "clampOutput": true
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "midsSlow",
+        "type": "studioNode",
+        "position": {
+          "x": 600,
+          "y": 1140
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 1,
+            "fall": 0
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "cloud",
+        "type": "studioNode",
+        "position": {
+          "x": 600,
+          "y": 1460
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 1,
+            "outMin": 0.05,
+            "outMax": 0.3,
+            "clampOutput": true
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
         "id": "groupout-group-1784766451037",
         "type": "studioNode",
         "position": {
@@ -481,40 +649,67 @@
     ],
     "edges": [
       {
-        "source": "FFTAnalyzer-1784766164527",
-        "sourceHandle": "bass",
-        "target": "TurbulentBloom-1784766182037",
-        "targetHandle": "bass",
-        "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        },
-        "id": "xy-edge__FFTAnalyzer-1784766164527bass-TurbulentBloom-1784766182037bass"
-      },
-      {
+        "id": "e-mids-slow",
         "source": "FFTAnalyzer-1784766164527",
         "sourceHandle": "mids",
+        "target": "midsSlow",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "e-slow-cloud",
+        "source": "midsSlow",
+        "sourceHandle": "result",
+        "target": "cloud",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "e-cloud-bloom",
+        "source": "cloud",
+        "sourceHandle": "result",
         "target": "TurbulentBloom-1784766182037",
         "targetHandle": "mids",
         "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        },
-        "id": "xy-edge__FFTAnalyzer-1784766164527mids-TurbulentBloom-1784766182037mids"
+        "reconnectable": "target"
       },
       {
-        "source": "FFTAnalyzer-1784766164527",
-        "sourceHandle": "treble",
-        "target": "TurbulentBloom-1784766182037",
-        "targetHandle": "treble",
+        "id": "e-in-features",
+        "source": "groupin-group-1784766451037-0",
+        "sourceHandle": "out",
+        "target": "features",
+        "targetHandle": "audio",
         "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        },
-        "id": "xy-edge__FFTAnalyzer-1784766164527treble-TurbulentBloom-1784766182037treble"
+        "reconnectable": "target"
+      },
+      {
+        "id": "e-loudness-slow",
+        "source": "features",
+        "sourceHandle": "loudness",
+        "target": "paceSlow",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "e-slow-pace",
+        "source": "paceSlow",
+        "sourceHandle": "result",
+        "target": "pace",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "e-pace-speed",
+        "source": "pace",
+        "sourceHandle": "result",
+        "target": "groupmul-group-1784766451037-speed-0",
+        "targetHandle": "a",
+        "type": "glowEdge",
+        "reconnectable": "target"
       },
       {
         "type": "glowEdge",

@@ -179,14 +179,14 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
         bB: 120,
         angle: 90,
       }),
-      studioNode('pal', 'Poline', -760, 200, {
-        anchorA: '#28153d',
-        anchorB: '#ff7d8f',
-        anchorC: '#ffd0b1',
-        points: 7,
+      // Plasma scrolls round its palette; one that does not close on itself
+      // drew a hard, jagged edge where its two ends met.
+      studioNode('pal', 'CustomPalette', -760, 200, {
+        colors: ['#140820', '#5a1840', '#ff7d8f', '#ffd0b1', '#ff7d8f', '#5a1840', '#140820'],
+        positions: [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1],
       }),
-      studioNode('plasma', 'Plasma', -420, 200, { speed: 0.12, scale: 0.38 }),
-      studioNode('blend', 'Blend', -100, 60, { blendMode: 'screen', amount: 0.24 }),
+      studioNode('plasma', 'Plasma', -420, 200, { speed: 0.2, scale: 0.38 }),
+      studioNode('blend', 'Blend', -100, 60, { blendMode: 'screen', amount: 0.6 }),
       studioNode('blur', 'Blur2D', 200, 60, { amount: 0.08 }),
       studioNode('sat', 'Saturation', 480, 60, { amount: 1.42 }),
       groupOutput('out', 760, 60),
@@ -307,36 +307,36 @@ const WEBSITE_PATTERN_SEEDS: PatternSeed[] = [
     'Layered diagonal ribbons that feel woven, luminous, and almost textile-like.',
     ['elegant', 'woven', 'gallery'],
     [
-      studioNode('pal', 'Poline', -760, 40, {
-        anchorA: '#131f49',
-        anchorB: '#3ec7ff',
-        anchorC: '#d8cbff',
-        points: 7,
+      // Blue ribbons one way and lilac threads the other, with dark between.
+      studioNode('pal', 'CustomPalette', -760, 40, {
+        colors: ['#02061c', '#0a2a80', '#2090ff', '#0a2a80', '#02061c', '#02061c'],
+        positions: [0, 0.22, 0.4, 0.58, 0.8, 1],
+      }),
+      studioNode('thread', 'CustomPalette', -760, 460, {
+        colors: ['#000000', '#000000', '#a890f0', '#000000', '#000000'],
+        positions: [0, 0.22, 0.5, 0.78, 1],
       }),
       studioNode('grad', 'PaletteGradient', -460, 40, {
         angle: 18,
+        repeat: 3,
+        speed: 0.03,
+      }),
+      studioNode('weft', 'PaletteGradient', -460, 460, {
+        angle: 126,
         repeat: 4,
         speed: 0.03,
       }),
-      studioNode('array', 'Array', -120, 40, {
-        count: 8,
-        offsetX: 1.7,
-        offsetY: 1.4,
-        angle: 60,
-        scale: 0.84,
-        falloff: 0.74,
-        blendMode: 'lighten',
-      }),
-      studioNode('blur', 'Blur2D', 220, 40, { amount: 0.12 }),
-      studioNode('sat', 'Saturation', 500, 40, { amount: 1.38 }),
-      groupOutput('out', 780, 40),
+      studioNode('lace', 'Blend', -120, 40, { blendMode: 'screen', amount: 1 }),
+      studioNode('sat', 'Saturation', 220, 40, { amount: 1.38 }),
+      groupOutput('out', 500, 40),
     ],
     [
       edge('e1', 'pal', 'palette', 'grad', 'paletteIn', '#ff5cf0'),
-      edge('e2', 'grad', 'frame', 'array', 'frame'),
-      edge('e3', 'array', 'frame', 'blur', 'frame'),
-      edge('e4', 'blur', 'frame', 'sat', 'frame'),
-      edge('e5', 'sat', 'frame', 'out', 'frame'),
+      edge('e2', 'thread', 'palette', 'weft', 'paletteIn', '#ff5cf0'),
+      edge('e3', 'grad', 'frame', 'lace', 'a'),
+      edge('e4', 'weft', 'frame', 'lace', 'b'),
+      edge('e5', 'lace', 'frame', 'sat', 'frame'),
+      edge('e6', 'sat', 'frame', 'out', 'frame'),
     ],
   ),
   asset(

@@ -353,25 +353,28 @@ const STANDARD_PATTERN_SEEDS: BundledSeed[] = [
         bB: 116,
         angle: 90,
       }),
-      studioNode('pal', 'Poline', -760, 200, {
-        anchorA: '#1f1b49',
-        anchorB: '#ff8c6b',
-        anchorC: '#ffb64f',
-        points: 6,
+      // The folds slide round their palette, so it closes on itself. Its two
+      // bright folds, coral and gold, have dark plum between them.
+      studioNode('pal', 'CustomPalette', -1080, 200, {
+        colors: ['#0c0828', '#7a2850', '#ff8c6b', '#50204c', '#ffb64f', '#50204c', '#0c0828'],
+        positions: [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1],
       }),
-      studioNode('plasma', 'Plasma', -420, 200, { speed: 0.14 }),
-      studioNode('blend', 'Blend', -100, 60, { blendMode: 'screen', amount: 0.28 }),
+      studioNode('folds', 'PaletteGradient', -760, 200, { angle: 62, repeat: 1, speed: 0.03 }),
+      // A slow swirl bends the straight folds, so the cloth hangs and sways.
+      studioNode('drape', 'FrameWarp', -420, 200, { strength: 2.5, motion: 'swirl', motionSpeed: 0.12 }),
+      studioNode('blend', 'Blend', -100, 60, { blendMode: 'screen', amount: 0.6 }),
       studioNode('blur', 'Blur2D', 200, 60, { amount: 0.08 }),
       studioNode('sat', 'Saturation', 480, 60, { amount: 1.8 }),
       groupOutput('out', 760, 60),
     ],
     [
-      edge('e1', 'pal', 'palette', 'plasma', 'paletteIn', '#ff5cf0'),
+      edge('e1', 'pal', 'palette', 'folds', 'paletteIn', '#ff5cf0'),
       edge('e2', 'backdrop', 'frame', 'blend', 'a'),
-      edge('e3', 'plasma', 'frame', 'blend', 'b'),
+      edge('e3', 'drape', 'frame', 'blend', 'b'),
       edge('e4', 'blend', 'frame', 'blur', 'frame'),
       edge('e5', 'blur', 'frame', 'sat', 'frame'),
       edge('e6', 'sat', 'frame', 'out', 'frame'),
+      edge('e7', 'folds', 'frame', 'drape', 'frame'),
     ],
   ),
   // Blue threads one way and gold the other. The mask is a checker, so each

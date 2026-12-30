@@ -185,6 +185,15 @@ const roseHeartbeat = plain('String Rose Heartbeat', (b) => {
   return 'base'
 })
 
+/** One lantern runs along a string of candles turned low, so it stands out. */
+const lanternChase = plain('String Lantern Chase', (b) => {
+  b.node('base', 'Candle', { mode: 'perPixel', warmth: 0.9 })
+  b.node('bed', 'BrightnessMod', { brightness: 0.3 }).wire('base', 'frame', 'bed', 'frame')
+  b.node('palette', 'Poline', { anchorA: ember[0], anchorB: ember[1], anchorC: ember[2], points: 6 })
+  b.node('overlay', 'Scanner', { width: 4, speed: 0.32, trail: 0.5 }).wire('palette', 'palette', 'overlay', 'paletteIn')
+  return b.blend('mix', 'bed', 'overlay', 'screen')
+})
+
 const standard: (Recipe | Seed)[] = [
   { name: 'String Ocean Drift', colors: ocean, base: { type: 'Pacifica', props: { speed: 0.18, scale: 0.38 } } },
   { name: 'String Ember Scanner', colors: ember, base: { type: 'Scanner', props: { speed: 0.28, width: 3, trail: 0.64, axis: 'horizontal' } } },
@@ -201,31 +210,169 @@ const standard: (Recipe | Seed)[] = [
   { name: 'String Moss Marble', colors: forest, base: { type: 'Plasma', props: { plasmaStyle: 'sineGrid', speed: 0.14, scale: 0.36 } } },
   roseHeartbeat,
   { name: 'String Whitecap Stars', colors: ocean, base: { type: 'Pacifica', props: { speed: 0.26 } }, overlay: { type: 'TwinkleFox', props: { speed: 0.45, density: 0.16, seed: 108 } }, amount: 0.5 },
-  { name: 'String Lantern Chase', colors: ember, base: { type: 'Candle', props: { mode: 'perPixel', warmth: 0.9 } }, overlay: { type: 'Scanner', props: { width: 2, speed: 0.32, trail: 0.56 } }, amount: 0.65 },
+  lanternChase,
   { name: 'String Neon Duet', colors: violet, base: { type: 'Scanner', props: { speed: 0.23, width: 2 } }, overlay: { type: 'Juggle', props: { count: 2, speed: 0.55, seed: 109 } }, amount: 0.8, finish: juggleTails(0.5) },
   { name: 'String Frosted Confetti', colors: ice, base: { type: 'Plasma', props: { plasmaStyle: 'sineGrid', speed: 0.08, scale: 0.24 } }, overlay: { type: 'Confetti', props: { density: 0.13, trail: 0.32, seed: 111 } } },
   { name: 'String Rainbow Spark Train', colors: candy, base: { type: 'Rainbow', props: { speed: 0.45, deltaHue: 18 } }, overlay: { type: 'Juggle', props: { count: 3, speed: 0.62, seed: 112 } }, amount: 0.7, finish: juggleTails(0.39) },
   { name: 'String Midnight Jewels', colors: violet, base: { type: 'TwinkleFox', props: { speed: 0.12, density: 0.35, seed: 113 } }, finish: { type: 'Trails', props: { decay: 0.16 } } },
 ]
 
-const audio: Recipe[] = [
+/** Lime veins in green marble. The mids darken the stone between the veins, so
+ *  they stand out on a phrase; slow loudness sets how fast they wander. */
+const midrangeMarble = custom('String Midrange Marble', (b) => {
+  b.node('fft', 'FFTAnalyzer', { gain: 1.2, smoothing: 0.82 }).wire('audio', 'out', 'fft', 'audio')
+  b.node('phrase', 'Smooth', { response: 0.08, fall: 0.45 }).wire('fft', 'mids', 'phrase', 'value')
+  // Plasma scrolls round its palette, so this one closes on itself.
+  b.stops('palette', ['#10903c', '#18a848', '#30cc68', '#d4ff91', '#30cc68', '#18a848', '#10903c'], [0, 0.28, 0.42, 0.5, 0.58, 0.72, 1])
+  b.node('veins', 'PaletteTransform').wire('palette', 'palette', 'veins', 'paletteIn')
+  b.wire(b.map('open', 'phrase', 'result', 0, 0.3, 0.2, 0.8), 'result', 'veins', 'blackPoint')
+  b.node('base', 'Plasma', { plasmaStyle: 'sineGrid', scale: 0.2 }).wire('veins', 'palette', 'base', 'paletteIn')
+  // Full only well past loud music, so a calm track does not run at the top speed.
+  b.wire(pace(b, 'pace', 0.06, 0.95, 0.8), 'result', 'base', 'speed')
+  return 'base'
+})
+
+/** Violet and pink confetti that hangs in the air: a kick throws a handful,
+ *  and the louder the music, the longer each piece lasts. */
+const confettiSustain = custom('String Confetti Sustain', (b) => {
+  b.node('drums', 'PercussionDetect', { decay: 0.72 }).wire('audio', 'out', 'drums', 'audio')
+  b.node('hit', 'Smooth', { response: 0.08, fall: 0.35 }).wire('drums', 'kick', 'hit', 'value')
+  b.node('palette', 'Poline', { anchorA: '#4a10d0', anchorB: '#d020ff', anchorC: '#ff5098', points: 6 })
+  b.node('base', 'Confetti', { density: 0.24, seed: 207 }).wire('palette', 'palette', 'base', 'paletteIn')
+  b.wire(b.map('burst', 'hit', 'result', 0.18, 0.85, 0.1, 0.7), 'result', 'base', 'density')
+  b.wire(pace(b, 'hold', 0.42, 0.58), 'result', 'base', 'trail')
+  return 'base'
+})
+
+/** Two lanterns cross over a bed of low candles, and swell on every kick. */
+const drumLanterns = custom('String Drum Lanterns', (b) => {
+  b.node('drums', 'PercussionDetect', { decay: 0.72 }).wire('audio', 'out', 'drums', 'audio')
+  b.node('hit', 'Smooth', { response: 0.08, fall: 0.4 }).wire('drums', 'kick', 'hit', 'value')
+  b.node('base', 'Candle', { mode: 'perPixel', warmth: 1, flicker: 0.5 })
+  b.node('bed', 'BrightnessMod', { brightness: 0.4 }).wire('base', 'frame', 'bed', 'frame')
+  b.node('palette', 'Poline', { anchorA: ember[0], anchorB: ember[1], anchorC: ember[2], points: 6 })
+  b.node('lantern', 'Scanner', { trail: 0.45 }).wire('palette', 'palette', 'lantern', 'paletteIn')
+  b.wire(pace(b, 'pace', 0.1, 0.42), 'result', 'lantern', 'speed')
+  b.wire(b.map('swell', 'hit', 'result', 3, 11), 'result', 'lantern', 'width')
+  b.node('pair', 'FrameTransform', { flipX: true }).wire('lantern', 'frame', 'pair', 'frame')
+  b.blend('two', 'lantern', 'pair', 'lighten')
+  return b.blend('mix', 'bed', 'two', 'screen')
+})
+
+/** Jewels in six colours glow on dark velvet. A sung phrase lights more of
+ *  them; slow loudness sets how fast they twinkle. */
+const quietSongJewels = custom('String Quiet Song Jewels', (b) => {
+  b.node('voice', 'Smooth', { response: 0.08, fall: 0.45 }).wire('features', 'vocals', 'voice', 'value')
+  b.stops('jewels', ['#8a10ff', '#ff20a0', '#2040ff', '#c010e0', '#10c0b0', '#ff3060', '#8a10ff'])
+  b.node('base', 'TwinkleFox', { seed: 213 }).wire('jewels', 'palette', 'base', 'paletteIn')
+  b.wire(b.map('sung', 'voice', 'result', 0.35, 0.9), 'result', 'base', 'density')
+  b.wire(pace(b, 'pace', 0.1, 0.8), 'result', 'base', 'speed')
+  b.node('bed', 'GradientFrame', { rA: 16, gA: 6, bA: 60, rB: 44, gB: 0, bB: 62 })
+  return b.blend('mix', 'bed', 'base', 'lighten')
+})
+
+/** A slow reading of one level, for pace and shape: it never jumps on a hit. */
+function slowly(b: PatternGraphBuilder, id: string, source: string, handle: string, out: [number, number], range: [number, number], response = 1.2): string {
+  b.node(`${id}Slow`, 'Smooth', { response }).wire(source, handle, `${id}Slow`, 'value')
+  return b.map(id, `${id}Slow`, 'result', out[0], out[1], range[0], range[1])
+}
+
+/** One level as a pulse: up in 0.08 s, down over `fall`. */
+function pulsing(b: PatternGraphBuilder, id: string, source: string, handle: string, out: [number, number], range: [number, number], fall = 0.4): string {
+  b.node(`${id}Pulse`, 'Smooth', { response: 0.08, fall }).wire(source, handle, `${id}Pulse`, 'value')
+  return b.map(id, `${id}Pulse`, 'result', out[0], out[1], range[0], range[1])
+}
+
+/** The three bands, as node `fft`. */
+function bands(b: PatternGraphBuilder) {
+  b.node('fft', 'FFTAnalyzer', { smoothing: 0.82, gain: 1.2 }).wire('audio', 'out', 'fft', 'audio')
+}
+
+/** Pacifica in the ocean colours, as node `base`. */
+function oceanBed(b: PatternGraphBuilder, scale: number) {
+  b.node('palette', 'Poline', { anchorA: ocean[0], anchorB: ocean[1], anchorC: ocean[2], points: 6 })
+  b.node('base', 'Pacifica', { scale }).wire('palette', 'palette', 'base', 'paletteIn')
+}
+
+/** Blue and aqua tides roll along the string. Slow loudness sets their pace and
+ *  each bass note gives them a push. The wave size stays put: changing it moves
+ *  every wave at once. */
+const bassTide = custom('String Bass Tide', (b) => {
+  bands(b)
+  oceanBed(b, 0.34)
+  b.wire(slowly(b, 'flow', 'features', 'loudness', [0.15, 0.95], [0, 0.9]), 'result', 'base', 'speed')
+  b.stops('swell', ['#0028c0', '#0068c8', '#00d0d0', '#b0fff4', '#0098d8', '#0028c0'])
+  b.node('tide', 'PaletteGradient', { angle: 0, repeat: 1.5 }).wire('swell', 'palette', 'tide', 'paletteIn')
+  const steady = slowly(b, 'pace', 'features', 'loudness', [0.08, 0.7], [0, 0.9])
+  const push = pulsing(b, 'surge', 'fft', 'bass', [0, 0.35], [0.45, 0.95], 0.45)
+  b.node('roll', 'Math', { mathOp: 'add' }).wire(steady, 'result', 'roll', 'a').wire(push, 'result', 'roll', 'b')
+  b.wire('roll', 'result', 'tide', 'speed')
+  b.node('sea', 'Blend', { blendMode: 'screen', amount: 0.4 }).wire('tide', 'frame', 'sea', 'a').wire('base', 'frame', 'sea', 'b')
+  return 'sea'
+})
+
+/** Candy ribbons slide along the string, faster on each swell of the music; the
+ *  mids slowly tighten the weave. */
+const rhythmRibbon = custom('String Rhythm Ribbon', (b) => {
+  bands(b)
+  b.stops('palette', ['#701098', '#d01c9c', '#ff247c', '#ff7a50', '#ffc848', '#ff5a60', '#c81c9c', '#701098'])
+  b.node('base', 'Pride2015').wire('palette', 'palette', 'base', 'paletteIn')
+  b.wire(pulsing(b, 'pace', 'features', 'loudness', [0.12, 0.68], [0, 1]), 'result', 'base', 'speed')
+  b.wire(slowly(b, 'weave', 'fft', 'mids', [0.09, 0.15], [0.1, 0.85]), 'result', 'base', 'scale')
+  return 'base'
+})
+
+/** A rainbow belt that runs at the pace of the loudness, with a pull on each bass
+ *  note; the treble slowly packs its colours closer. */
+const spectrumConveyor = custom('String Spectrum Conveyor', (b) => {
+  bands(b)
+  b.node('base', 'Rainbow')
+  const pull = pulsing(b, 'pull', 'fft', 'bass', [0, 0.3], [0.2, 1])
+  b.wire(slowly(b, 'spread', 'fft', 'treble', [5, 12], [0.1, 0.9]), 'result', 'base', 'deltaHue')
+  const pace = slowly(b, 'pace', 'features', 'loudness', [0.08, 0.6], [0, 0.9])
+  b.node('travel', 'Math', { mathOp: 'add' }).wire(pace, 'result', 'travel', 'a').wire(pull, 'result', 'travel', 'b')
+  b.wire('travel', 'result', 'base', 'speed')
+  return 'base'
+})
+
+/** White crests run over a teal sea at the pace of the loudness. A sung phrase
+ *  brightens them, and the treble brings out green spray. The pace range is wide
+ *  on purpose: slow loudness reads about 0.26 on calm music and 0.74 on driving. */
+const vocalWhitecaps = custom('String Vocal Whitecaps', (b) => {
+  bands(b)
+  oceanBed(b, 0.27)
+  b.wire(slowly(b, 'drift', 'features', 'loudness', [0.12, 1], [0, 0.9]), 'result', 'base', 'speed')
+  b.stops('foam', ['#000000', '#000c18', '#007088', '#d8fff8', '#ffffff', '#000000'], [0, 0.3, 0.7, 0.9, 0.96, 1])
+  b.node('crests', 'PaletteGradient', { angle: 180, repeat: 4 }).wire('foam', 'palette', 'crests', 'paletteIn')
+  b.wire(slowly(b, 'pace', 'features', 'loudness', [0.05, 1], [0, 0.9]), 'result', 'crests', 'speed')
+  b.node('swell', 'Blend', { blendMode: 'screen' }).wire('base', 'frame', 'swell', 'a').wire('crests', 'frame', 'swell', 'b')
+  b.wire(pulsing(b, 'voice', 'features', 'vocals', [0.45, 1], [0.1, 0.95]), 'result', 'swell', 'amount')
+  b.stops('mist', ['#20ffa0', '#60ffd0', '#a0ff80', '#20ffa0'])
+  b.node('overlay', 'TwinkleFox', { speed: 0.3, seed: 208 }).wire('mist', 'palette', 'overlay', 'paletteIn')
+  b.wire(slowly(b, 'spray', 'fft', 'treble', [0.05, 0.9], [0.1, 0.9], 0.6), 'result', 'overlay', 'density')
+  b.wire(b.map('glint', 'driftSlow', 'result', 0.1, 0.9, 0, 0.9), 'result', 'overlay', 'speed')
+  b.node('mix', 'Blend', { blendMode: 'screen', amount: 0.9 }).wire('swell', 'frame', 'mix', 'a').wire('overlay', 'frame', 'mix', 'b')
+  return 'mix'
+})
+
+const audio: (Recipe | Seed)[] = [
   { name: 'String Bass Runner', colors: ember, base: { type: 'Scanner', props: { width: 3, trail: 0.55 } }, mod: [{ source: 'bass', port: 'speed', range: [0.12, 0.8] }] },
   { name: 'String Treble Diamonds', colors: ice, base: { type: 'TwinkleFox', props: { speed: 0.58, seed: 202 } }, mod: [{ source: 'treble', port: 'density', range: [0.06, 0.85] }] },
-  { name: 'String Bass Tide', colors: ocean, base: { type: 'Pacifica' }, mod: [{ source: 'bass', port: 'scale', range: [0.12, 0.65] }, { source: 'energy', port: 'speed', range: [0.08, 0.5] }] },
-  { name: 'String Rhythm Ribbon', colors: candy, base: { type: 'Pride2015' }, mod: [{ source: 'energy', port: 'speed', range: [0.12, 0.75] }, { source: 'mids', port: 'scale', range: [0.15, 0.6] }] },
-  { name: 'String Spectrum Conveyor', colors: candy, base: { type: 'Rainbow' }, mod: [{ source: 'bass', port: 'speed', range: [0.05, 0.7] }, { source: 'treble', port: 'deltaHue', range: [2, 24] }] },
-  { name: 'String Midrange Marble', colors: forest, base: { type: 'Plasma', props: { plasmaStyle: 'sineGrid' } }, mod: [{ source: 'mids', port: 'scale', range: [0.08, 0.65] }, { source: 'energy', port: 'speed', range: [0.06, 0.55] }] },
+  bassTide,
+  rhythmRibbon,
+  spectrumConveyor,
+  midrangeMarble,
   { name: 'String Pulse Plasma', colors: violet, base: { type: 'Plasma' }, finish: { type: 'BrightnessMod' }, mod: [{ source: 'mids', port: 'speed', range: [0.08, 0.7] }, { source: 'bass', target: 'finish', port: 'brightness', range: [0.15, 1] }] },
   { name: 'String Bass Dot Choir', colors: ember, base: { type: 'Juggle', props: { speed: 0.4, seed: 205 } }, mod: [{ source: 'bass', port: 'count', range: [1, 9] }, { source: 'treble', target: 'finish', port: 'decay', range: [trailsDecayForTrail(0.57), trailsDecayForTrail(0.27)] }], finish: juggleTails(0.39) },
   { name: 'String Wide Kick Scanner', colors: violet, base: { type: 'Scanner', props: { speed: 0.3 } }, mod: [{ source: 'bass', port: 'width', range: [1, 12] }, { source: 'mids', port: 'trail', range: [0.49, 0.66] }] },
   { name: 'String Firefly Crescendo', colors: forest, base: { type: 'TwinkleFox', props: { seed: 206 } }, mod: [{ source: 'energy', port: 'density', range: [0.08, 0.9] }, { source: 'vocals', port: 'speed', range: [0.1, 0.65] }] },
-  { name: 'String Confetti Sustain', colors: violet, base: { type: 'Confetti', props: { density: 0.24, seed: 207 } }, mod: [{ source: 'bass', port: 'trail', range: [0.22, 0.57] }, { source: 'treble', port: 'speed', range: [0.18, 0.8] }] },
-  { name: 'String Vocal Whitecaps', colors: ocean, base: { type: 'Pacifica', props: { speed: 0.18 } }, overlay: { type: 'TwinkleFox', props: { speed: 0.48, seed: 208 } }, mod: [{ source: 'vocals', port: 'scale', range: [0.15, 0.7] }, { source: 'treble', target: 'overlay', port: 'density', range: [0.02, 0.6] }] },
-  { name: 'String Drum Lanterns', colors: ember, base: { type: 'Candle', props: { mode: 'perPixel', warmth: 0.85 } }, overlay: { type: 'Scanner', props: { width: 3 } }, amount: 0.8, mod: [{ source: 'bass', target: 'overlay', port: 'speed', range: [0.08, 0.75] }, { source: 'mids', port: 'flicker', range: [0.15, 0.85] }] },
+  confettiSustain,
+  vocalWhitecaps,
+  drumLanterns,
   { name: 'String Stereo Neon Dance', colors: violet, base: { type: 'Scanner', props: { width: 2 } }, overlay: { type: 'Juggle', props: { count: 3, seed: 209 } }, amount: 0.75, mod: [{ source: 'bass', port: 'speed', range: [0.1, 0.65] }, { source: 'treble', target: 'overlay', port: 'speed', range: [0.15, 0.85] }], finish: juggleTails(0.39) },
   { name: 'String Frost Percussion', colors: ice, base: { type: 'Plasma', props: { plasmaStyle: 'sineGrid', speed: 0.12, scale: 0.24 } }, overlay: { type: 'Confetti', props: { seed: 211 } }, mod: [{ source: 'mids', target: 'overlay', port: 'density', range: [0.02, 0.43] }, { source: 'bass', port: 'scale', range: [0.1, 0.5] }] },
   { name: 'String Festival Spark Train', colors: candy, base: { type: 'Rainbow', props: { deltaHue: 14 } }, overlay: { type: 'Juggle', props: { count: 4, seed: 212 } }, amount: 0.8, mod: [{ source: 'energy', port: 'speed', range: [0.08, 0.6] }, { source: 'bass', target: 'overlay', port: 'count', range: [1, 10] }], finish: juggleTails(0.39) },
-  { name: 'String Quiet Song Jewels', colors: violet, base: { type: 'TwinkleFox', props: { speed: 0.16, density: 0.4, seed: 213 } }, finish: { type: 'BrightnessMod' }, mod: [{ source: 'energy', target: 'finish', port: 'brightness', range: [0.04, 1] }, { source: 'vocals', port: 'density', range: [0.1, 0.65] }] },
+  quietSongJewels,
 ]
 
 /** A graph too particular for a recipe: laid out by hand, ending in `out`.
@@ -248,9 +395,9 @@ function custom(name: string, draw: (b: PatternGraphBuilder) => string): Seed {
 
 /** Slow loudness as a speed input: `rest` when quiet, `full` when loud. Gradient
  *  Field doubles it into cycles a second. */
-function pace(b: PatternGraphBuilder, id: string, rest: number, full: number): string {
+function pace(b: PatternGraphBuilder, id: string, rest: number, full: number, loudest = 0.3): string {
   b.node(`${id}Slow`, 'Smooth', { response: 1.2 }).wire('features', 'loudness', `${id}Slow`, 'value')
-  return b.map(id, `${id}Slow`, 'result', rest, full, 0, 0.3)
+  return b.map(id, `${id}Slow`, 'result', rest, full, 0, loudest)
 }
 
 /** A comet with a sharp head and a long tail crosses a dim night sky. A sung
@@ -315,7 +462,7 @@ const singingCandles = custom('String Singing Candles', (b) => {
 
 export const STANDARD_STRING_SEEDS = standard.map((entry) => 'subgraph' in entry ? entry : build(entry, false))
 /** The custom graphs sit at the positions their recipes had: ids are positional. */
-const audioSeeds = audio.map((recipe) => build(recipe, true))
+const audioSeeds = audio.map((entry) => 'subgraph' in entry ? entry : build(entry, true))
 audioSeeds.splice(1, 0, vocalComet)
 audioSeeds.splice(3, 0, snareSprinkles)
 audioSeeds.splice(7, 0, singingCandles)

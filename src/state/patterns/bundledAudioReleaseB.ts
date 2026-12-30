@@ -137,23 +137,25 @@ function interferenceLoom(): AudioReleaseSeed {
 
 function stringMeteorPact(): AudioReleaseSeed {
   const b = new AudioReleaseBuilder('String Meteor Pact', ['string'], ['#06121c', '#0a8fbd', '#ffb77a'])
-  b.node('meteors', 'StringParticles', { mode: 'meteors', track: 'row', count: 32, bed: 0.13, trail: 0.5, seed: 841 })
+  b.node('meteors', 'StringParticles', { mode: 'meteors', track: 'row', count: 32, bed: 0.46, trail: 0.5, seed: 841 })
   b.wire('palette', 'palette', 'meteors', 'paletteIn')
+  // Slow enough to watch a head cross: any faster and it skips LEDs. Its own
+  // slow follower, because the shared drive is full on most driving music.
+  b.node('flightSlow', 'Smooth', { response: 0.8 }).wire('features', 'loudness', 'flightSlow', 'value')
+  b.map('flight', 'flightSlow', 'result', 0.02, 0.36, 0, 0.9)
   const dropSpeed = b.map('dropSpeed', 'dropEnvelope', 'result', 0, 0.3)
   b.node('launchSpeed', 'Math', { mathOp: 'add' })
-  b.wire('motion', 'result', 'launchSpeed', 'a').wire(dropSpeed, 'result', 'launchSpeed', 'b')
+  b.wire('flight', 'result', 'launchSpeed', 'a').wire(dropSpeed, 'result', 'launchSpeed', 'b')
   b.wire('launchSpeed', 'result', 'meteors', 'speed')
-  // A bass spike or drop launches a head and its counter-moving debris.
+  // A beat or drop launches a head and its counter-moving debris.
   b.node('launch', 'Logic', { logicOp: 'or' })
-  b.wire('vibe', 'bassSpike', 'launch', 'a').wire('song', 'drop', 'launch', 'b')
+  b.wire('beat', 'beat', 'launch', 'a').wire('song', 'drop', 'launch', 'b')
   b.wire('launch', 'result', 'meteors', 'trigger')
-  const spawn = b.map('dust', 'band', 'level', 0.015, 0.5)
-  const trail = b.map('chargingTail', 'buildup', 'result', 0.38, 0.68)
+  const spawn = b.map('dust', 'band', 'level', 0.01, 0.06)
+  // A buildup stretches the short tails until they reach across the string.
+  const trail = b.map('chargingTail', 'buildup', 'result', 0.52, 0.9)
   b.wire(spawn, 'result', 'meteors', 'spawn').wire(trail, 'result', 'meteors', 'trail')
-  const sparkle = b.map('impactDust', 'dropEnvelope', 'result', 0, 0.15)
-  b.node('debris', 'Glitter', { r: 145, g: 210, b: 255, seed: 842 })
-  b.wire('meteors', 'frame', 'debris', 'frame').wire(sparkle, 'result', 'debris', 'density')
-  return b.finish('debris')
+  return b.finish('meteors')
 }
 
 function stringStereoLanterns(): AudioReleaseSeed {
@@ -224,7 +226,7 @@ export const RELEASE_AUDIO_B_DESCRIPTIONS: Record<string, string> = {
   'Silk Attractor': 'Turquoise and gold silk hangs in folds round a wandering point. Loudness draws the cloth along, each beat deepens its folds, and buildups raise its sheen. Drops open the cloth; stereo balance tilts it.',
   'Moonflower Release': 'A lavender superformula flower breathes with bass over a bar-synchronised radial texture. Buildups open its petals, then drops expand the entire bloom.',
   'Interference Loom': 'A held, confident pitch selects low integer Lissajous ratios. Energy animates the weave, buildups thicken its strands, and drops turn the loom. Relative treble controls the trailing silk.',
-  'String Meteor Pact': 'A quiet blue dust bed supports meteors with counter-moving debris. Bass spikes and drops launch heads, a presence band adds dust, buildups lengthen tails, and drops scatter a cool sparkle cloud.',
+  'String Meteor Pact': 'A quiet blue dust bed supports meteors with counter-moving debris. Beats and drops launch heads that fly faster as the music gets louder. A presence band adds a little dust, buildups stretch the tails, and drops give the meteors extra speed.',
   'String Stereo Lanterns': 'Warm and cool scanners respond independently to left and right channel levels. Stereo balance mixes the lanterns, buildups widen them, and drops launch a separate turquoise meteor shower.',
   'String Harmonic Tide': 'Confident musical key colours a restrained moving tide. Bar phase scrolls its palette, energy adds folds, and a presence band adds foam. Buildups widen its colour harmony; drops add cold spray.',
 }

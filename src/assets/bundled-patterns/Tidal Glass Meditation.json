@@ -85,40 +85,39 @@
         }
       },
       {
-        "id": "f-poline",
+        "id": "f-glass",
         "type": "studioNode",
         "position": {
           "x": -700,
-          "y": -220
+          "y": -420
         },
         "data": {
-          "label": "Poline Palette",
-          "nodeType": "Poline",
+          "label": "Custom Palette",
+          "nodeType": "CustomPalette",
           "category": "color",
           "properties": {
-            "anchorA": "#08203a",
-            "anchorB": "#58d7ff",
-            "anchorC": "#ffffff",
-            "points": 6,
-            "position": "sinusoidal"
+            "colors": [
+              "#0c3052",
+              "#0a2848",
+              "#1890d0",
+              "#a8ecff",
+              "#0e3c70",
+              "#30c0d8",
+              "#481440",
+              "#0c3052"
+            ],
+            "positions": [
+              0,
+              0.3,
+              0.42,
+              0.5,
+              0.6,
+              0.72,
+              0.84,
+              1
+            ]
           },
-          "inputs": [
-            {
-              "id": "colorA",
-              "label": "Anchor A",
-              "dataType": "color"
-            },
-            {
-              "id": "colorB",
-              "label": "Anchor B",
-              "dataType": "color"
-            },
-            {
-              "id": "colorC",
-              "label": "Anchor C",
-              "dataType": "color"
-            }
-          ],
+          "inputs": [],
           "outputs": [
             {
               "id": "palette",
@@ -132,7 +131,7 @@
         "id": "f-audioFlow",
         "type": "studioNode",
         "position": {
-          "x": -160,
+          "x": 140,
           "y": -60
         },
         "data": {
@@ -140,8 +139,9 @@
           "nodeType": "AudioFlow",
           "category": "pattern",
           "properties": {
+            "treble": 0,
             "speed": 0.28,
-            "scale": 0.5,
+            "scale": 1,
             "palette": "rainbow"
           },
           "inputs": [
@@ -186,35 +186,22 @@
         }
       },
       {
-        "id": "f-sparks",
+        "id": "features",
         "type": "studioNode",
         "position": {
-          "x": -160,
-          "y": 260
+          "x": -700,
+          "y": 480
         },
         "data": {
-          "label": "Treble Sparks",
-          "nodeType": "TrebleSparks",
-          "category": "pattern",
+          "label": "Audio Features",
+          "nodeType": "AudioFeatures",
+          "category": "audio",
           "properties": {
-            "density": 0.46
+            "sensitivity": 0.55,
+            "gate": 0.1,
+            "smoothing": 0.72
           },
           "inputs": [
-            {
-              "id": "treble",
-              "label": "Treble",
-              "dataType": "float"
-            },
-            {
-              "id": "density",
-              "label": "Density",
-              "dataType": "float"
-            },
-            {
-              "id": "paletteIn",
-              "label": "Palette",
-              "dataType": "palette"
-            },
             {
               "id": "audio",
               "label": "Audio",
@@ -223,50 +210,116 @@
           ],
           "outputs": [
             {
-              "id": "frame",
-              "label": "Frame",
-              "dataType": "frame"
+              "id": "loudness",
+              "label": "Loudness",
+              "dataType": "float"
             }
           ]
         }
       },
       {
-        "id": "f-blend",
+        "id": "glow",
         "type": "studioNode",
         "position": {
-          "x": 180,
-          "y": 100
+          "x": -160,
+          "y": 80
         },
         "data": {
-          "label": "Blend",
-          "nodeType": "Blend",
-          "category": "composite",
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
           "properties": {
-            "blendMode": "screen",
-            "amount": 0.18
+            "value": 0,
+            "inMin": 0,
+            "inMax": 1,
+            "outMin": 0.65,
+            "outMax": 1,
+            "clampOutput": true
           },
           "inputs": [
             {
-              "id": "a",
-              "label": "A",
-              "dataType": "frame"
-            },
-            {
-              "id": "b",
-              "label": "B",
-              "dataType": "frame"
-            },
-            {
-              "id": "amount",
-              "label": "Opacity",
+              "id": "value",
+              "label": "Value",
               "dataType": "float"
             }
           ],
           "outputs": [
             {
-              "id": "frame",
-              "label": "Frame",
-              "dataType": "frame"
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "surge",
+        "type": "studioNode",
+        "position": {
+          "x": -430,
+          "y": 880
+        },
+        "data": {
+          "label": "Math",
+          "nodeType": "Math",
+          "category": "math",
+          "properties": {
+            "mathOp": "multiply",
+            "a": 0,
+            "b": 0
+          },
+          "inputs": [
+            {
+              "id": "a",
+              "label": "A",
+              "dataType": "float"
+            },
+            {
+              "id": "b",
+              "label": "B",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "sway",
+        "type": "studioNode",
+        "position": {
+          "x": -160,
+          "y": 1280
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 0.8,
+            "outMin": 0,
+            "outMax": 0.6,
+            "clampOutput": true
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
             }
           ]
         }
@@ -275,8 +328,8 @@
         "id": "f-out",
         "type": "studioNode",
         "position": {
-          "x": 1020,
-          "y": 100
+          "x": 440,
+          "y": -60
         },
         "data": {
           "label": "Group Output",
@@ -294,18 +347,18 @@
         }
       },
       {
-        "id": "smooth-f-fft-bass",
+        "id": "tideSlow",
         "type": "studioNode",
         "position": {
-          "x": -560,
-          "y": 60
+          "x": -430,
+          "y": 480
         },
         "data": {
           "label": "Smooth",
           "nodeType": "Smooth",
           "category": "math",
           "properties": {
-            "response": 0.4
+            "response": 1.5
           },
           "inputs": [
             {
@@ -328,8 +381,8 @@
         "id": "smooth-f-fft-bass-pulse",
         "type": "studioNode",
         "position": {
-          "x": -560,
-          "y": 190
+          "x": -430,
+          "y": 80
         },
         "data": {
           "label": "Smooth",
@@ -337,7 +390,7 @@
           "category": "math",
           "properties": {
             "response": 0.08,
-            "fall": 0.25
+            "fall": 0.45
           },
           "inputs": [
             {
@@ -356,50 +409,23 @@
         }
       },
       {
-        "id": "smooth-f-fft-mids",
+        "id": "tide",
         "type": "studioNode",
         "position": {
-          "x": -420,
-          "y": 60
+          "x": -160,
+          "y": 480
         },
         "data": {
-          "label": "Smooth",
-          "nodeType": "Smooth",
+          "label": "Map Range",
+          "nodeType": "MapRange",
           "category": "math",
           "properties": {
-            "response": 0.4
-          },
-          "inputs": [
-            {
-              "id": "value",
-              "label": "Value",
-              "dataType": "float"
-            }
-          ],
-          "outputs": [
-            {
-              "id": "result",
-              "label": "Result",
-              "dataType": "float"
-            }
-          ]
-        },
-        "selected": false
-      },
-      {
-        "id": "smooth-f-fft-mids-pulse",
-        "type": "studioNode",
-        "position": {
-          "x": -420,
-          "y": 190
-        },
-        "data": {
-          "label": "Smooth",
-          "nodeType": "Smooth",
-          "category": "math",
-          "properties": {
-            "response": 0.08,
-            "fall": 0.25
+            "value": 0,
+            "inMin": 0,
+            "inMax": 0.8,
+            "outMin": 0.2,
+            "outMax": 1,
+            "clampOutput": true
           },
           "inputs": [
             {
@@ -418,19 +444,23 @@
         }
       },
       {
-        "id": "smooth-f-fft-treble",
+        "id": "swim",
         "type": "studioNode",
         "position": {
-          "x": -420,
-          "y": 100
+          "x": -160,
+          "y": 880
         },
         "data": {
-          "label": "Smooth",
-          "nodeType": "Smooth",
+          "label": "Map Range",
+          "nodeType": "MapRange",
           "category": "math",
           "properties": {
-            "response": 0.08,
-            "fall": 0.25
+            "value": 0,
+            "inMin": 0,
+            "inMax": 0.8,
+            "outMin": 0.1,
+            "outMax": 1,
+            "clampOutput": true
           },
           "inputs": [
             {
@@ -446,8 +476,7 @@
               "dataType": "float"
             }
           ]
-        },
-        "selected": false
+        }
       }
     ],
     "edges": [
@@ -464,23 +493,41 @@
         "id": "f-e3",
         "source": "smooth-f-fft-bass-pulse",
         "sourceHandle": "result",
-        "target": "f-audioFlow",
-        "targetHandle": "bass",
+        "target": "surge",
+        "targetHandle": "a",
         "type": "glowEdge",
         "reconnectable": "target"
       },
       {
-        "id": "f-e4",
-        "source": "smooth-f-fft-mids-pulse",
+        "id": "f-e12",
+        "source": "swim",
         "sourceHandle": "result",
-        "target": "f-audioFlow",
-        "targetHandle": "mids",
+        "target": "surge",
+        "targetHandle": "b",
         "type": "glowEdge",
         "reconnectable": "target"
       },
       {
-        "id": "f-e5",
-        "source": "smooth-f-fft-treble",
+        "id": "f-e13",
+        "source": "surge",
+        "sourceHandle": "result",
+        "target": "glow",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "f-e14",
+        "source": "tideSlow",
+        "sourceHandle": "result",
+        "target": "sway",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "f-e15",
+        "source": "sway",
         "sourceHandle": "result",
         "target": "f-audioFlow",
         "targetHandle": "treble",
@@ -488,8 +535,62 @@
         "reconnectable": "target"
       },
       {
+        "id": "f-e4",
+        "source": "glow",
+        "sourceHandle": "result",
+        "target": "f-audioFlow",
+        "targetHandle": "bass",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "f-e5",
+        "source": "f-in",
+        "sourceHandle": "out",
+        "target": "features",
+        "targetHandle": "audio",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
         "id": "f-e6",
-        "source": "smooth-f-fft-mids",
+        "source": "features",
+        "sourceHandle": "loudness",
+        "target": "tideSlow",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "f-e7",
+        "source": "tideSlow",
+        "sourceHandle": "result",
+        "target": "tide",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "f-e8",
+        "source": "f-glass",
+        "sourceHandle": "palette",
+        "target": "f-audioFlow",
+        "targetHandle": "paletteIn",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "f-e9",
+        "source": "tideSlow",
+        "sourceHandle": "result",
+        "target": "swim",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "f-e10",
+        "source": "tide",
         "sourceHandle": "result",
         "target": "f-audioFlow",
         "targetHandle": "speed",
@@ -497,79 +598,13 @@
         "reconnectable": "target"
       },
       {
-        "id": "f-e7",
-        "source": "smooth-f-fft-bass",
-        "sourceHandle": "result",
-        "target": "f-audioFlow",
-        "targetHandle": "scale",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "f-e8",
-        "source": "f-poline",
-        "sourceHandle": "palette",
-        "target": "f-audioFlow",
-        "targetHandle": "paletteIn",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
         "id": "f-e11",
-        "source": "smooth-f-fft-treble",
+        "source": "swim",
         "sourceHandle": "result",
-        "target": "f-sparks",
-        "targetHandle": "treble",
+        "target": "f-audioFlow",
+        "targetHandle": "mids",
         "type": "glowEdge",
         "reconnectable": "target"
-      },
-      {
-        "id": "f-e12",
-        "source": "smooth-f-fft-mids",
-        "sourceHandle": "result",
-        "target": "f-sparks",
-        "targetHandle": "density",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "f-e13",
-        "source": "f-poline",
-        "sourceHandle": "palette",
-        "target": "f-sparks",
-        "targetHandle": "paletteIn",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "f-e14",
-        "source": "f-audioFlow",
-        "sourceHandle": "frame",
-        "target": "f-blend",
-        "targetHandle": "a",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "f-e15",
-        "source": "f-sparks",
-        "sourceHandle": "frame",
-        "target": "f-blend",
-        "targetHandle": "b",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "edge-smooth-f-fft-bass-in",
-        "source": "f-fft",
-        "sourceHandle": "bass",
-        "target": "smooth-f-fft-bass",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        }
       },
       {
         "id": "smooth-f-fft-bass-pulse-in",
@@ -584,44 +619,8 @@
         }
       },
       {
-        "id": "edge-smooth-f-fft-mids-in",
-        "source": "f-fft",
-        "sourceHandle": "mids",
-        "target": "smooth-f-fft-mids",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        }
-      },
-      {
-        "id": "smooth-f-fft-mids-pulse-in",
-        "source": "f-fft",
-        "sourceHandle": "mids",
-        "target": "smooth-f-fft-mids-pulse",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        }
-      },
-      {
-        "id": "edge-smooth-f-fft-treble-in",
-        "source": "f-fft",
-        "sourceHandle": "treble",
-        "target": "smooth-f-fft-treble",
-        "targetHandle": "value",
-        "type": "glowEdge",
-        "reconnectable": "target",
-        "style": {
-          "stroke": "#9aa0a6"
-        }
-      },
-      {
-        "id": "f-e16+f-gamma-spliced",
-        "source": "f-blend",
+        "id": "f-e16",
+        "source": "f-audioFlow",
         "sourceHandle": "frame",
         "target": "f-out",
         "targetHandle": "frame",

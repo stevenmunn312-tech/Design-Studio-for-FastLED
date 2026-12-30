@@ -128,20 +128,20 @@
         }
       },
       {
-        "id": "beat",
+        "id": "features",
         "type": "studioNode",
         "position": {
-          "x": 300,
-          "y": 170
+          "x": 0,
+          "y": -740
         },
         "data": {
-          "label": "Beat Detect",
-          "nodeType": "BeatDetect",
+          "label": "Audio Features",
+          "nodeType": "AudioFeatures",
           "category": "audio",
           "properties": {
-            "threshold": 0.4,
-            "attack": 0.68,
-            "decay": 0.34
+            "sensitivity": 0.55,
+            "gate": 0.1,
+            "smoothing": 0.72
           },
           "inputs": [
             {
@@ -152,13 +152,75 @@
           ],
           "outputs": [
             {
-              "id": "beat",
-              "label": "Beat",
-              "dataType": "bool"
-            },
+              "id": "loudness",
+              "label": "Loudness",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "paceSlow",
+        "type": "studioNode",
+        "position": {
+          "x": 300,
+          "y": -740
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 1.2,
+            "fall": 0
+          },
+          "inputs": [
             {
-              "id": "bpm",
-              "label": "BPM",
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "pace",
+        "type": "studioNode",
+        "position": {
+          "x": 650,
+          "y": -740
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 0.8,
+            "outMin": 0.5,
+            "outMax": 0.85,
+            "clampOutput": true
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
               "dataType": "float"
             }
           ]
@@ -178,7 +240,7 @@
           "properties": {
             "effect": "RGB Blobs",
             "speed": 0.62,
-            "audioAmount": 1.15
+            "audioAmount": 0.9
           },
           "inputs": [
             {
@@ -232,18 +294,29 @@
         }
       },
       {
-        "id": "blob-palette",
+        "id": "soft",
         "type": "studioNode",
         "position": {
           "x": 300,
           "y": 430
         },
         "data": {
-          "label": "Palette Selector",
-          "nodeType": "PaletteSelector",
+          "label": "Custom Palette",
+          "nodeType": "CustomPalette",
           "category": "color",
           "properties": {
-            "palette": "party"
+            "colors": [
+              "#000000",
+              "#000000",
+              "#ffffff",
+              "#ffffff"
+            ],
+            "positions": [
+              0,
+              0.18,
+              0.34,
+              1
+            ]
           },
           "inputs": [],
           "outputs": [
@@ -268,11 +341,11 @@
           "category": "pattern",
           "properties": {
             "palette": "party",
-            "count": 12,
-            "size": 1.25,
-            "decay": 1,
-            "spawnSpread": 0.75,
-            "blendMode": "add"
+            "count": 4,
+            "size": 0.9,
+            "decay": 0.45,
+            "spawnSpread": 0.6,
+            "blendMode": "max"
           },
           "inputs": [
             {
@@ -306,10 +379,273 @@
         }
       },
       {
-        "id": "blend",
+        "id": "hit",
+        "type": "studioNode",
+        "position": {
+          "x": 650,
+          "y": 560
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 0.08,
+            "fall": 0.4
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "loom",
         "type": "studioNode",
         "position": {
           "x": 1030,
+          "y": 560
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0.25,
+            "inMax": 0.65,
+            "outMin": 0,
+            "outMax": 1,
+            "clampOutput": true
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "round",
+        "type": "studioNode",
+        "position": {
+          "x": 1030,
+          "y": 170
+        },
+        "data": {
+          "label": "Blend",
+          "nodeType": "Blend",
+          "category": "composite",
+          "properties": {
+            "blendMode": "add",
+            "amount": 1
+          },
+          "inputs": [
+            {
+              "id": "a",
+              "label": "A",
+              "dataType": "frame"
+            },
+            {
+              "id": "b",
+              "label": "B",
+              "dataType": "frame"
+            },
+            {
+              "id": "amount",
+              "label": "Opacity",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "swell",
+        "type": "studioNode",
+        "position": {
+          "x": 1400,
+          "y": 170
+        },
+        "data": {
+          "label": "Brightness",
+          "nodeType": "BrightnessMod",
+          "category": "composite",
+          "properties": {
+            "brightness": 1
+          },
+          "inputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            },
+            {
+              "id": "brightness",
+              "label": "Brightness",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "gap",
+        "type": "studioNode",
+        "position": {
+          "x": 1770,
+          "y": 0
+        },
+        "data": {
+          "label": "Invert",
+          "nodeType": "Invert",
+          "category": "composite",
+          "properties": {},
+          "inputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "clear",
+        "type": "studioNode",
+        "position": {
+          "x": 2140,
+          "y": -330
+        },
+        "data": {
+          "label": "Mask",
+          "nodeType": "Mask",
+          "category": "composite",
+          "properties": {},
+          "inputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            },
+            {
+              "id": "mask",
+              "label": "Mask",
+              "dataType": "frame"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "amber",
+        "type": "studioNode",
+        "position": {
+          "x": 1770,
+          "y": 430
+        },
+        "data": {
+          "label": "Solid Color",
+          "nodeType": "SolidColor",
+          "category": "pattern",
+          "properties": {
+            "r": 255,
+            "g": 200,
+            "b": 110
+          },
+          "inputs": [],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "blob",
+        "type": "studioNode",
+        "position": {
+          "x": 2140,
+          "y": 170
+        },
+        "data": {
+          "label": "Mask",
+          "nodeType": "Mask",
+          "category": "composite",
+          "properties": {},
+          "inputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            },
+            {
+              "id": "mask",
+              "label": "Mask",
+              "dataType": "frame"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
+            }
+          ]
+        }
+      },
+      {
+        "id": "blend",
+        "type": "studioNode",
+        "position": {
+          "x": 2510,
           "y": -100
         },
         "data": {
@@ -317,8 +653,8 @@
           "nodeType": "Blend",
           "category": "composite",
           "properties": {
-            "blendMode": "screen",
-            "amount": 0.72
+            "blendMode": "add",
+            "amount": 1
           },
           "inputs": [
             {
@@ -350,8 +686,8 @@
         "id": "group-output",
         "type": "studioNode",
         "position": {
-          "x": 1690,
-          "y": 0
+          "x": 2880,
+          "y": -100
         },
         "data": {
           "label": "Group Output",
@@ -389,10 +725,10 @@
         "reconnectable": "target"
       },
       {
-        "id": "edge-2-audio-in-beat",
+        "id": "edge-2-audio-in-features",
         "source": "audio-in",
         "sourceHandle": "out",
-        "target": "beat",
+        "target": "features",
         "targetHandle": "audio",
         "type": "glowEdge",
         "reconnectable": "target"
@@ -425,38 +761,29 @@
         "reconnectable": "target"
       },
       {
-        "id": "edge-6-drums-anim",
-        "source": "drums",
-        "sourceHandle": "kick",
-        "target": "anim",
-        "targetHandle": "kick",
+        "id": "edge-6-features-paceSlow",
+        "source": "features",
+        "sourceHandle": "loudness",
+        "target": "paceSlow",
+        "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target"
       },
       {
-        "id": "edge-7-drums-anim",
-        "source": "drums",
-        "sourceHandle": "snare",
-        "target": "anim",
-        "targetHandle": "snare",
+        "id": "edge-7-paceSlow-pace",
+        "source": "paceSlow",
+        "sourceHandle": "result",
+        "target": "pace",
+        "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target"
       },
       {
-        "id": "edge-8-drums-anim",
-        "source": "drums",
-        "sourceHandle": "hihat",
+        "id": "edge-8-pace-anim",
+        "source": "pace",
+        "sourceHandle": "result",
         "target": "anim",
-        "targetHandle": "hihat",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "edge-9-beat-anim",
-        "source": "beat",
-        "sourceHandle": "beat",
-        "target": "anim",
-        "targetHandle": "beat",
+        "targetHandle": "speed",
         "type": "glowEdge",
         "reconnectable": "target"
       },
@@ -470,26 +797,8 @@
         "reconnectable": "target"
       },
       {
-        "id": "edge-11-drums-blobs",
-        "source": "drums",
-        "sourceHandle": "snare",
-        "target": "blobs",
-        "targetHandle": "snare",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "edge-12-drums-blobs",
-        "source": "drums",
-        "sourceHandle": "hihat",
-        "target": "blobs",
-        "targetHandle": "hihat",
-        "type": "glowEdge",
-        "reconnectable": "target"
-      },
-      {
-        "id": "edge-13-blob-palette-blobs",
-        "source": "blob-palette",
+        "id": "edge-13-soft-blobs",
+        "source": "soft",
         "sourceHandle": "palette",
         "target": "blobs",
         "targetHandle": "paletteIn",
@@ -497,8 +806,107 @@
         "reconnectable": "target"
       },
       {
-        "id": "edge-14-anim-blend",
+        "id": "edge-14-drums-hit",
+        "source": "drums",
+        "sourceHandle": "kick",
+        "target": "hit",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-15-hit-loom",
+        "source": "hit",
+        "sourceHandle": "result",
+        "target": "loom",
+        "targetHandle": "value",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-17-blobs-round-a",
+        "source": "blobs",
+        "sourceHandle": "frame",
+        "target": "round",
+        "targetHandle": "a",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-18-blobs-round-b",
+        "source": "blobs",
+        "sourceHandle": "frame",
+        "target": "round",
+        "targetHandle": "b",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-19-round-swell",
+        "source": "round",
+        "sourceHandle": "frame",
+        "target": "swell",
+        "targetHandle": "frame",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-20-loom-swell",
+        "source": "loom",
+        "sourceHandle": "result",
+        "target": "swell",
+        "targetHandle": "brightness",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-21-swell-gap",
+        "source": "swell",
+        "sourceHandle": "frame",
+        "target": "gap",
+        "targetHandle": "frame",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-22-anim-clear",
         "source": "anim",
+        "sourceHandle": "frame",
+        "target": "clear",
+        "targetHandle": "frame",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-23-gap-clear",
+        "source": "gap",
+        "sourceHandle": "frame",
+        "target": "clear",
+        "targetHandle": "mask",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-24-amber-blob",
+        "source": "amber",
+        "sourceHandle": "frame",
+        "target": "blob",
+        "targetHandle": "frame",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-25-swell-blob",
+        "source": "swell",
+        "sourceHandle": "frame",
+        "target": "blob",
+        "targetHandle": "mask",
+        "type": "glowEdge",
+        "reconnectable": "target"
+      },
+      {
+        "id": "edge-26-clear-blend",
+        "source": "clear",
         "sourceHandle": "frame",
         "target": "blend",
         "targetHandle": "a",
@@ -506,8 +914,8 @@
         "reconnectable": "target"
       },
       {
-        "id": "edge-15-blobs-blend",
-        "source": "blobs",
+        "id": "edge-27-blob-blend",
+        "source": "blob",
         "sourceHandle": "frame",
         "target": "blend",
         "targetHandle": "b",

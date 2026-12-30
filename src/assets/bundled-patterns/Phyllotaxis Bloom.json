@@ -115,8 +115,8 @@
        "dataType": "float"
       },
       {
-       "id": "energy",
-       "label": "Energy",
+       "id": "loudness",
+       "label": "Loudness",
        "dataType": "float"
       },
       {
@@ -227,9 +227,9 @@
      "nodeType": "Poline",
      "category": "color",
      "properties": {
-      "anchorA": "#01030c",
+      "anchorA": "#a030d0",
       "anchorB": "#ff7a18",
-      "anchorC": "#38e8ff",
+      "anchorC": "#ffb030",
       "points": 7,
       "position": "sinusoidal"
      },
@@ -273,9 +273,9 @@
      "properties": {
       "formulaType": "phyllotaxis",
       "speed": 0.36,
-      "dotSize": 1.5,
+      "dotSize": 1.2,
       "palette": "rainbow",
-      "count": 120,
+      "count": 150,
       "trail": 0.5,
       "freqA": 3,
       "freqB": 2,
@@ -284,6 +284,11 @@
       "preset": "classic"
      },
      "inputs": [
+      {
+       "id": "speed",
+       "label": "Speed",
+       "dataType": "float"
+      },
       {
        "id": "paletteIn",
        "label": "Palette",
@@ -300,11 +305,11 @@
     }
    },
    {
-    "id": "zoom",
+    "id": "bud",
     "type": "studioNode",
     "position": {
-     "x": -440,
-     "y": 300
+     "x": -680,
+     "y": 80
     },
     "data": {
      "label": "Map Range",
@@ -312,10 +317,11 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "inMin": 0.05,
+      "inMin": 0.2,
       "inMax": 0.9,
-      "outMin": 1,
-      "outMax": 1.14
+      "outMin": 0.25,
+      "outMax": 0,
+      "clampOutput": true
      },
      "inputs": [
       {
@@ -354,75 +360,103 @@
     }
    },
    {
-    "id": "pulse",
+    "id": "hueSlow",
     "type": "studioNode",
     "position": {
-     "x": 120,
-     "y": -80
+     "x": -900,
+     "y": -660
     },
     "data": {
-     "label": "Frame Feedback",
-     "nodeType": "FrameFeedback",
-     "category": "composite",
+     "label": "Smooth",
+     "nodeType": "Smooth",
+     "category": "math",
      "properties": {
-      "delayFrames": 1,
-      "fade": 0.12,
-      "amount": 0.45,
-      "blendMode": "lighten",
-      "feedbackTransform": "scale",
-      "offsetX": 0,
-      "offsetY": 0,
-      "angle": 0,
-      "scale": 1.05
+      "value": 0,
+      "response": 2,
+      "fall": 0
      },
      "inputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
-      },
-      {
-       "id": "amount",
-       "label": "Opacity",
-       "dataType": "float"
-      },
-      {
-       "id": "fade",
-       "label": "Fade",
-       "dataType": "float"
-      },
-      {
-       "id": "offsetX",
-       "label": "Offset X",
-       "dataType": "float"
-      },
-      {
-       "id": "offsetY",
-       "label": "Offset Y",
-       "dataType": "float"
-      },
-      {
-       "id": "angle",
-       "label": "Angle",
-       "dataType": "float"
-      },
-      {
-       "id": "scale",
-       "label": "Scale",
+       "id": "value",
+       "label": "Value",
        "dataType": "float"
       }
      ],
      "outputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
       }
      ]
     }
    },
    {
-    "id": "lift",
+    "id": "hit",
+    "type": "studioNode",
+    "position": {
+     "x": -900,
+     "y": 80
+    },
+    "data": {
+     "label": "Smooth",
+     "nodeType": "Smooth",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "response": 0.08,
+      "fall": 0.4
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "turnSlow",
+    "type": "studioNode",
+    "position": {
+     "x": -900,
+     "y": 440
+    },
+    "data": {
+     "label": "Smooth",
+     "nodeType": "Smooth",
+     "category": "math",
+     "properties": {
+      "value": 0,
+      "response": 1.2,
+      "fall": 0
+     },
+     "inputs": [
+      {
+       "id": "value",
+       "label": "Value",
+       "dataType": "float"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "result",
+       "label": "Result",
+       "dataType": "float"
+      }
+     ]
+    }
+   },
+   {
+    "id": "turn",
     "type": "studioNode",
     "position": {
      "x": -440,
@@ -434,10 +468,11 @@
      "category": "math",
      "properties": {
       "value": 0,
-      "inMin": 0.05,
-      "inMax": 0.7,
-      "outMin": 0.45,
-      "outMax": 1.15
+      "inMin": 0,
+      "inMax": 0.3,
+      "outMin": 0.15,
+      "outMax": 0.9,
+      "clampOutput": true
      },
      "inputs": [
       {
@@ -476,36 +511,40 @@
     }
    },
    {
-    "id": "dim",
+    "id": "open",
     "type": "studioNode",
     "position": {
-     "x": 380,
-     "y": -80
+     "x": -440,
+     "y": 80
     },
     "data": {
-     "label": "Brightness",
-     "nodeType": "BrightnessMod",
-     "category": "composite",
+     "label": "Palette Transform",
+     "nodeType": "PaletteTransform",
+     "category": "color",
      "properties": {
+      "paletteIn": "rainbow",
+      "reverse": false,
+      "offset": 0,
+      "blackPoint": 0,
       "brightness": 1
      },
      "inputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
+       "id": "paletteIn",
+       "label": "Palette",
+       "dataType": "palette"
       },
       {
-       "id": "brightness",
-       "label": "Brightness",
+       "id": "blackPoint",
+       "label": "Black Point",
        "dataType": "float"
       }
      ],
      "outputs": [
       {
-       "id": "frame",
-       "label": "Frame",
-       "dataType": "frame"
+       "id": "palette",
+       "label": "Palette",
+       "dataType": "palette"
       }
      ]
     }
@@ -514,7 +553,7 @@
     "id": "sat",
     "type": "studioNode",
     "position": {
-     "x": 900,
+     "x": 160,
      "y": -80
     },
     "data": {
@@ -549,8 +588,8 @@
     "id": "out",
     "type": "studioNode",
     "position": {
-     "x": 1200,
-     "y": 0
+     "x": 460,
+     "y": -80
     },
     "data": {
      "label": "Group Output",
@@ -624,6 +663,15 @@
     "id": "e6",
     "source": "hue",
     "sourceHandle": "hue",
+    "target": "hueSlow",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e2",
+    "source": "hueSlow",
+    "sourceHandle": "result",
     "target": "accent",
     "targetHandle": "h",
     "type": "glowEdge",
@@ -642,17 +690,17 @@
     "id": "e8",
     "source": "pal",
     "sourceHandle": "palette",
-    "target": "seed",
+    "target": "open",
     "targetHandle": "paletteIn",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e9",
-    "source": "seed",
-    "sourceHandle": "frame",
-    "target": "pulse",
-    "targetHandle": "frame",
+    "source": "open",
+    "sourceHandle": "palette",
+    "target": "seed",
+    "targetHandle": "paletteIn",
     "type": "glowEdge",
     "reconnectable": "target"
    },
@@ -660,44 +708,53 @@
     "id": "e10",
     "source": "fft",
     "sourceHandle": "bass",
-    "target": "zoom",
+    "target": "hit",
     "targetHandle": "value",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e11",
-    "source": "zoom",
+    "source": "hit",
     "sourceHandle": "result",
-    "target": "pulse",
-    "targetHandle": "scale",
+    "target": "bud",
+    "targetHandle": "value",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e12",
-    "source": "pulse",
-    "sourceHandle": "frame",
-    "target": "dim",
-    "targetHandle": "frame",
+    "source": "bud",
+    "sourceHandle": "result",
+    "target": "open",
+    "targetHandle": "blackPoint",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e13",
     "source": "feat",
-    "sourceHandle": "energy",
-    "target": "lift",
+    "sourceHandle": "loudness",
+    "target": "turnSlow",
     "targetHandle": "value",
     "type": "glowEdge",
     "reconnectable": "target"
    },
    {
     "id": "e14",
-    "source": "lift",
+    "source": "turnSlow",
     "sourceHandle": "result",
-    "target": "dim",
-    "targetHandle": "brightness",
+    "target": "turn",
+    "targetHandle": "value",
+    "type": "glowEdge",
+    "reconnectable": "target"
+   },
+   {
+    "id": "e16",
+    "source": "turn",
+    "sourceHandle": "result",
+    "target": "seed",
+    "targetHandle": "speed",
     "type": "glowEdge",
     "reconnectable": "target"
    },
@@ -711,8 +768,8 @@
     "reconnectable": "target"
    },
    {
-    "id": "e15+e17",
-    "source": "dim",
+    "id": "e17",
+    "source": "seed",
     "sourceHandle": "frame",
     "target": "sat",
     "targetHandle": "frame",

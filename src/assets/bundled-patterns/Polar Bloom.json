@@ -126,20 +126,20 @@
         }
       },
       {
-        "id": "beat",
+        "id": "features",
         "type": "studioNode",
         "position": {
           "x": -740,
-          "y": 480
+          "y": -400
         },
         "data": {
-          "label": "Beat Detect",
-          "nodeType": "BeatDetect",
+          "label": "Audio Features",
+          "nodeType": "AudioFeatures",
           "category": "audio",
           "properties": {
-            "threshold": 0.4,
-            "attack": 0.55,
-            "decay": 0.25
+            "sensitivity": 0.55,
+            "gate": 0.1,
+            "smoothing": 0.72
           },
           "inputs": [
             {
@@ -150,39 +150,146 @@
           ],
           "outputs": [
             {
-              "id": "beat",
-              "label": "Beat",
-              "dataType": "bool"
+              "id": "loudness",
+              "label": "Loudness",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "paceSlow",
+        "type": "studioNode",
+        "position": {
+          "x": -500,
+          "y": -400
+        },
+        "data": {
+          "label": "Smooth",
+          "nodeType": "Smooth",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "response": 1.2,
+            "fall": 0
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "pace",
+        "type": "studioNode",
+        "position": {
+          "x": -200,
+          "y": -400
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 0.3,
+            "outMin": 0.4,
+            "outMax": 1,
+            "clampOutput": true
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "depth",
+        "type": "studioNode",
+        "position": {
+          "x": 120,
+          "y": -400
+        },
+        "data": {
+          "label": "Map Range",
+          "nodeType": "MapRange",
+          "category": "math",
+          "properties": {
+            "value": 0,
+            "inMin": 0,
+            "inMax": 0.3,
+            "outMin": 0.9,
+            "outMax": 1.4,
+            "clampOutput": true
+          },
+          "inputs": [
+            {
+              "id": "value",
+              "label": "Value",
+              "dataType": "float"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "result",
+              "label": "Result",
+              "dataType": "float"
+            }
+          ]
+        }
+      },
+      {
+        "id": "deep",
+        "type": "studioNode",
+        "position": {
+          "x": 700,
+          "y": 250
+        },
+        "data": {
+          "label": "Gamma",
+          "nodeType": "Gamma",
+          "category": "composite",
+          "properties": {
+            "gamma": 1.4
+          },
+          "inputs": [
+            {
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
             },
             {
-              "id": "bpm",
-              "label": "BPM",
+              "id": "gamma",
+              "label": "Gamma",
               "dataType": "float"
-            },
+            }
+          ],
+          "outputs": [
             {
-              "id": "flux",
-              "label": "Flux",
-              "dataType": "float"
-            },
-            {
-              "id": "onset",
-              "label": "Onset",
-              "dataType": "float"
-            },
-            {
-              "id": "contrast",
-              "label": "Contrast",
-              "dataType": "float"
-            },
-            {
-              "id": "threshold",
-              "label": "Threshold",
-              "dataType": "float"
-            },
-            {
-              "id": "cooldownMs",
-              "label": "Cooldown (ms)",
-              "dataType": "float"
+              "id": "frame",
+              "label": "Frame",
+              "dataType": "frame"
             }
           ]
         }
@@ -200,7 +307,7 @@
           "category": "math",
           "properties": {
             "value": 0,
-            "response": 0.2
+            "response": 1
           },
           "inputs": [
             {
@@ -231,7 +338,7 @@
           "category": "math",
           "properties": {
             "value": 0,
-            "response": 0.2
+            "response": 1
           },
           "inputs": [
             {
@@ -250,11 +357,11 @@
         }
       },
       {
-        "id": "sm-treble",
+        "id": "hit",
         "type": "studioNode",
         "position": {
           "x": -500,
-          "y": 160
+          "y": 380
         },
         "data": {
           "label": "Smooth",
@@ -262,7 +369,8 @@
           "category": "math",
           "properties": {
             "value": 0,
-            "response": 0.2
+            "response": 0.08,
+            "fall": 0.4
           },
           "inputs": [
             {
@@ -294,7 +402,7 @@
           "properties": {
             "effect": "Polar Waves",
             "speed": 0.6,
-            "audioAmount": 1
+            "audioAmount": 0.8
           },
           "inputs": [
             {
@@ -362,7 +470,7 @@
             "value": 0,
             "inMin": 0,
             "inMax": 1,
-            "outMin": 4,
+            "outMin": 6.5,
             "outMax": 9
           },
           "inputs": [
@@ -464,11 +572,11 @@
             "aspect": 1,
             "sides": 6,
             "rotation": 0,
-            "thickness": 1.5,
+            "thickness": 0,
             "wrap": false,
             "filled": true,
-            "fill": "#00e0ff",
-            "edge": "#ff3080"
+            "fill": "#00a0c0",
+            "edge": "#00a0c0"
           },
           "inputs": [
             {
@@ -548,8 +656,8 @@
             "offsetY": 0,
             "angle": 60,
             "scale": 0.9,
-            "falloff": 0.75,
-            "blendMode": "add"
+            "falloff": 0.8,
+            "blendMode": "lighten"
           },
           "inputs": [
             {
@@ -609,8 +717,8 @@
           "nodeType": "Blend",
           "category": "composite",
           "properties": {
-            "blendMode": "add",
-            "amount": 0.65
+            "blendMode": "lighten",
+            "amount": 1
           },
           "inputs": [
             {
@@ -687,10 +795,10 @@
         }
       },
       {
-        "id": "e136-gi-audio-out-beat-audio",
+        "id": "e136-gi-audio-out-features-audio",
         "source": "gi-audio",
         "sourceHandle": "out",
-        "target": "beat",
+        "target": "features",
         "targetHandle": "audio",
         "type": "glowEdge",
         "reconnectable": "target",
@@ -723,10 +831,10 @@
         }
       },
       {
-        "id": "e139-fft-treble-sm-treble-value",
-        "source": "fft",
-        "sourceHandle": "treble",
-        "target": "sm-treble",
+        "id": "e139-perc-kick-hit-value",
+        "source": "perc",
+        "sourceHandle": "kick",
+        "target": "hit",
         "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target",
@@ -759,11 +867,11 @@
         }
       },
       {
-        "id": "e142-sm-treble-result-anim-treble",
-        "source": "sm-treble",
+        "id": "e142-pace-result-anim-speed",
+        "source": "pace",
         "sourceHandle": "result",
         "target": "anim",
-        "targetHandle": "treble",
+        "targetHandle": "speed",
         "type": "glowEdge",
         "reconnectable": "target",
         "style": {
@@ -771,11 +879,11 @@
         }
       },
       {
-        "id": "e143-perc-kick-anim-kick",
-        "source": "perc",
-        "sourceHandle": "kick",
-        "target": "anim",
-        "targetHandle": "kick",
+        "id": "e143-features-loudness-paceSlow-value",
+        "source": "features",
+        "sourceHandle": "loudness",
+        "target": "paceSlow",
+        "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target",
         "style": {
@@ -783,11 +891,11 @@
         }
       },
       {
-        "id": "e144-perc-snare-anim-snare",
-        "source": "perc",
-        "sourceHandle": "snare",
-        "target": "anim",
-        "targetHandle": "snare",
+        "id": "e144-paceSlow-result-pace-value",
+        "source": "paceSlow",
+        "sourceHandle": "result",
+        "target": "pace",
+        "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target",
         "style": {
@@ -795,11 +903,11 @@
         }
       },
       {
-        "id": "e145-perc-hihat-anim-hihat",
-        "source": "perc",
-        "sourceHandle": "hihat",
-        "target": "anim",
-        "targetHandle": "hihat",
+        "id": "e145-paceSlow-result-depth-value",
+        "source": "paceSlow",
+        "sourceHandle": "result",
+        "target": "depth",
+        "targetHandle": "value",
         "type": "glowEdge",
         "reconnectable": "target",
         "style": {
@@ -807,11 +915,11 @@
         }
       },
       {
-        "id": "e146-beat-beat-anim-beat",
-        "source": "beat",
-        "sourceHandle": "beat",
-        "target": "anim",
-        "targetHandle": "beat",
+        "id": "e146-depth-result-deep-gamma",
+        "source": "depth",
+        "sourceHandle": "result",
+        "target": "deep",
+        "targetHandle": "gamma",
         "type": "glowEdge",
         "reconnectable": "target",
         "style": {
@@ -819,8 +927,8 @@
         }
       },
       {
-        "id": "e147-sm-bass-result-mapr-value",
-        "source": "sm-bass",
+        "id": "e147-hit-result-mapr-value",
+        "source": "hit",
         "sourceHandle": "result",
         "target": "mapr",
         "targetHandle": "value",
@@ -891,8 +999,20 @@
         }
       },
       {
-        "id": "e154-blend-frame-flash-frame+e155-flash-frame-go-frame",
+        "id": "e153-blend-frame-deep-frame",
         "source": "blend",
+        "sourceHandle": "frame",
+        "target": "deep",
+        "targetHandle": "frame",
+        "type": "glowEdge",
+        "reconnectable": "target",
+        "style": {
+          "stroke": "#5ad1ff"
+        }
+      },
+      {
+        "id": "e154-deep-frame-go-frame",
+        "source": "deep",
         "sourceHandle": "frame",
         "target": "go",
         "targetHandle": "frame",
