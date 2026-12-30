@@ -48,13 +48,13 @@ const issue = ({ nodes, edges, groups }: ReturnType<typeof player>) =>
 describe('SD player static RAM', () => {
   // Global variables arduino-cli reported on 2026-12-27; an overflowing sketch
   // is the linker's region plus the overflow it named. The rows from pattern 81
-  // on were measured again on 2026-12-30, after audio string and matrix patterns
-  // in that range were rebuilt: about 10 to 16 KB less than before.
+  // on and classic 154-175 were measured on 2026-12-30, after the audio patterns
+  // were rebuilt.
   it.each([
     [S3, 1, 40, 60_420], [S3, 41, 60, 64_684], [S3, 61, 80, 54_572],
-    [S3, 81, 153, 182_300], [S3, 154, 213, 159_764], [S3, 81, 190, 218_252],
-    [CLASSIC, 1, 10, 46_404], [CLASSIC, 41, 60, 66_396], [CLASSIC, 154, 175, 111_660],
-    [CLASSIC, 81, 105, 125_460], [CLASSIC, 81, 153, 184_020],
+    [S3, 81, 153, 156_668], [S3, 154, 213, 159_764], [S3, 81, 190, 198_236],
+    [CLASSIC, 1, 10, 46_404], [CLASSIC, 41, 60, 66_396], [CLASSIC, 154, 175, 101_732],
+    [CLASSIC, 81, 105, 104_716], [CLASSIC, 81, 153, 184_020],
   ])('%s, patterns %i-%i: within 8 KB of the measured %i bytes', (profileId, first, last, measured) => {
     expect(Math.abs(staticBytes(player(profileId, first, last))! - measured)).toBeLessThan(8 * 1024)
   })
@@ -62,7 +62,7 @@ describe('SD player static RAM', () => {
   it('refuses the shows that overflowed the linker and passes the ones that linked', () => {
     // Since the audio patterns were rebuilt, every pattern from 81 on links in one
     // ESP32-S3 player (252,748 bytes); all 213 overflow its region by 5,416.
-    for (const [profileId, first, last] of [[S3, 1, 213], [CLASSIC, 81, 105]] as const) {
+    for (const [profileId, first, last] of [[S3, 1, 213], [CLASSIC, 81, 153]] as const) {
       const show = player(profileId, first, last)
       const found = issue(show)
       expect(found?.message).toContain('Take some patterns out of the Pattern Collection')
@@ -70,6 +70,7 @@ describe('SD player static RAM', () => {
     }
     expect(issue(player(S3, 81, 190))).toBeNull()
     expect(issue(player(CLASSIC, 154, 175))).toBeNull()
+    expect(issue(player(CLASSIC, 81, 105))).toBeNull()
   })
 
   it('counts Code arrays and audio history inside groups', () => {

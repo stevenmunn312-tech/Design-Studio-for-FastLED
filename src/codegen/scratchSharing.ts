@@ -20,7 +20,9 @@ export interface ScratchSharing {
   loop: string[]
 }
 
-interface Span { name: string; type: RenderBufferType; first: number; last: number }
+/** When a buffer is needed: from its first reference to its last, on any one scale. */
+export interface BufferSpan { type: RenderBufferType; first: number; last: number }
+interface Span extends BufferSpan { name: string }
 interface Seed { from: string; to: string; line: number; text: string }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -71,6 +73,25 @@ function statementOf(code: readonly string[]): number[] | null {
     if (!/^(?:else|while)\b/.test(next)) statement++
   }
   return depth === 0 ? out : null
+}
+
+/** Whether the generator can tell these lines' statements apart; it shares nothing in a loop where it cannot. */
+export const statementsReadable = (lines: readonly string[]): boolean => statementOf(codeOf(lines)) !== null
+
+/**
+ * The slot each span takes: the first of its type free by the time it starts.
+ * `spans` come sorted by `first`, so a type uses as many slots as the most of
+ * its spans that ever overlap, and never more. The RAM estimate counts slots
+ * with this same function, over spans no shorter than the sketch's.
+ */
+export function storageSlots(spans: readonly BufferSpan[]): number[] {
+  const slots: { type: RenderBufferType; last: number }[] = []
+  return spans.map(({ type, first, last }) => {
+    let slot = slots.findIndex((s) => s.type === type && s.last < first)
+    if (slot < 0) slot = slots.push({ type, last }) - 1
+    slots[slot].last = last
+    return slot
+  })
 }
 
 /**
@@ -152,8 +173,7 @@ export function shareScratchBuffers(
     kept.add(seed)
   }
 
-  // Everything outside the `leds` chain takes the first slot of its type
-  // free by the time its group starts.
+  // Everything outside the `leds` chain takes a slot for its whole group.
   const groups = new Map<string, Span[]>()
   for (const span of spans.values()) {
     if (ledsChain.has(span.name)) continue
@@ -163,18 +183,17 @@ export function shareScratchBuffers(
   const ordered = [...groups.values()]
     .map((members) => members.sort((a, b) => a.first - b.first))
     .sort((a, b) => a[0].first - b[0].first)
-  const slots: { type: RenderBufferType; head: string; last: number }[] = []
+  const slots = storageSlots(ordered.map((members) => (
+    { type: members[0].type, first: members[0].first, last: Math.max(...members.map((m) => m.last)) })))
+  const heads = new Map<number, string>()
   const aliases = new Map<string, string>()
   for (const name of ledsChain) aliases.set(name, 'leds')
   if (ledsAlias) aliases.set(ledsAlias, 'leds')
-  for (const members of ordered) {
-    const { type, first } = members[0]
-    const last = Math.max(...members.map((m) => m.last))
-    let slot = slots.find((s) => s.type === type && s.last < first)
-    if (!slot) slots.push(slot = { type, head: members[0].name, last })
-    slot.last = last
-    for (const m of members) if (m.name !== slot.head) aliases.set(m.name, slot.head)
-  }
+  ordered.forEach((members, i) => {
+    const head = heads.get(slots[i]) ?? members[0].name
+    heads.set(slots[i], head)
+    for (const m of members) if (m.name !== head) aliases.set(m.name, head)
+  })
 
   const out = [...loop]
   for (const seed of kept) out[seed.line] = out[seed.line].replace(new RegExp(`${escape(seed.text)} ?`), '')

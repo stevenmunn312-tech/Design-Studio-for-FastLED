@@ -16,14 +16,17 @@ import { fieldFormulaReadsPrev } from '../nodes/shared/formulaLang'
 import { buildXYTable } from '../state/output/xyLayout'
 import { leadingOutputRoutes, renderBufferDims } from '../state/output/outputRouting'
 import { renderScaleHalf, wantsSupersample } from '../state/output/renderScale'
+import { MAX_STRING_PARTICLES } from '../state/evaluator/stringTrack'
 import { usesPositions } from '../state/output/stringPositions'
 import { OLED_PANEL_RAM_BYTES } from '../codegen/displays/infoDisplayCpp'
 import { SEGMENT_DISPLAY_RAM_BYTES } from '../codegen/displays/segmentDisplayCpp'
 import { TFT_PANEL_RAM_BYTES } from '../codegen/displays/tftDisplayCpp'
 import { CUSTOM_DISPLAY_LVGL_HEAP_BYTES } from '../codegen/displays/customDisplayLvglCpp'
 import { customDisplayRamBytes } from '../codegen/displays/customDisplayRam'
-import { PERSISTENT_FRAME_NODE_TYPES } from '../codegen/renderBuffers'
-import { COSTLY_INVARIANT_NODE_TYPES, frameInvariantNodeIds } from '../codegen/frameInvariance'
+import { orderingEdges, reachableFromOutputs, TERMINAL_NODE_TYPES, topoSort } from '../codegen/emitOrder'
+import { frameInvariantNodeIds, frozenNodeIds } from '../codegen/frameInvariance'
+import { PERSISTENT_FIELD_NODE_TYPES, PERSISTENT_FRAME_NODE_TYPES } from '../codegen/renderBuffers'
+import { statementsReadable, storageSlots, type BufferSpan } from '../codegen/scratchSharing'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import { customDisplayMountPlan } from '../state/displays/mountedDisplays'
 import type { PhysicalBoardProfile } from '../build/boards/boardProfiles'
@@ -45,9 +48,10 @@ export interface FirmwareRamEstimate {
   ledCount: number
   /** The physical `leds` CRGB array — always internal RAM, never PSRAM. */
   ledsArrayBytes: number
-  /** Per-node `buf_<id>` CRGB render buffers reachable from MatrixOutput. */
+  /** The `buf_<id>` CRGB render buffers the sketch declares, those sharing
+   *  storage counted once. */
   frameBufferBytes: number
-  /** Per-node `field_<id>` float buffers reachable from MatrixOutput. */
+  /** The `field_<id>` float buffers the sketch declares, counted the same way. */
   fieldBufferBytes: number
   /** Known simulation-node state beyond their own render buffer (heat maps,
    *  Game of Life cell grids, Reaction-Diffusion's u/v grids, particle pools,
@@ -223,6 +227,15 @@ const STATEFUL_EXTRA_BYTES_PER_LED: Record<string, number> = {
 // coloured by life when drawn, so the pool keeps no colour.
 const PARTICLE_BYTES_PER_SLOT = 24
 
+// Pools of a fixed size whatever the matrix or the Count property:
+// - Boids: 80 slots of six floats, and an int more when coloured by density,
+//   which every flock is charged, so the others err 320 bytes high.
+// - String Particles: MAX_STRING_PARTICLES slots of four floats and a byte.
+const FIXED_POOL_BYTES: Record<string, number> = {
+  Boids: 80 * 28,
+  StringParticles: MAX_STRING_PARTICLES * 17,
+}
+
 // One float history per rail plus the aligned StereoVuState emitted by
 // stereoVuMeterCpp.ts. The two CRGB rail arrays are counted as physical LED
 // storage below, not as state.
@@ -238,14 +251,15 @@ function emittedStereoVuMeters(nodes: StudioNode[], edges: readonly StudioEdge[]
 
 /** What one graph allocates, before PSRAM placement and the `leds` array. */
 interface GraphAllocations {
-  /** CRGB render buffers, persistent ones included. */
+  /** CRGB render buffers, persistent ones included and scratch as it shares storage. */
   frameBufferBytes: number
   /** The part of `frameBufferBytes` owned by node types that can keep pixels
    *  between frames. A collected pattern keeps these; the rest is pooled. */
   persistentFrameBytes: number
   fieldBufferBytes: number
-  /** The part of `fieldBufferBytes` a Field Formula keeps between frames by
-   *  reading `prev`. A collected pattern keeps these; the rest is pooled. */
+  /** The part of `fieldBufferBytes` a node keeps between frames: a Field
+   *  Formula reading `prev`, Reaction Diffusion's V. A collected pattern keeps
+   *  these; the rest is pooled. */
   persistentFieldBytes: number
   statefulBytes: number
   /** Frame Feedback history rings, placed with the render buffers. */
@@ -273,38 +287,107 @@ function reachableFrom(roots: readonly string[], edges: readonly StudioEdge[]): 
   return reachable
 }
 
+/** The nodes in the order codegen emits them, from the graph it emits. */
+function emissionOrder(nodes: readonly StudioNode[], edges: readonly StudioEdge[]): StudioNode[] {
+  const graph = [...nodes], wires = [...edges]
+  return topoSort(reachableFromOutputs(graph, wires), orderingEdges(graph, wires))
+}
+
+/** A buffer and the wires that read it. */
+interface ScratchBuffer { owner: string; type: BufferSpan['type']; readers: readonly string[] }
+
+/**
+ * How many buffers of each type hold `buffers`, once those never live together
+ * share storage as scratchSharing.ts lets them.
+ *
+ * The generator measures lifetimes in the statements it wrote; there are none
+ * here, so a lifetime runs over whole nodes in emission order, from the node
+ * that draws the buffer to the last one reading it. The slots are then dealt
+ * by the generator's own `storageSlots`. Every approximation errs high:
+ * - A node's reads and its own drawing always overlap, though the statements
+ *   may not, and though the generator lets a node that starts from a copy of
+ *   its source work on the source's array in place (or in `leds`).
+ * - A buffer a sink reads is held to the end of the loop, because a sink may
+ *   read it from code emitted after the nodes, or end on a preprocessor line
+ *   that runs its last statement into the next node's.
+ * - Nothing is shared when `order` is null, or when a Code node's text names a
+ *   buffer itself or leaves the generator unable to tell statements apart,
+ *   which stop it sharing.
+ */
+function sharedScratch(
+  buffers: readonly ScratchBuffer[], order: readonly StudioNode[] | null,
+): Record<BufferSpan['type'], number> {
+  const count = { CRGB: 0, float: 0 }
+  const readable = order?.every((n) => {
+    if (n.data.nodeType !== 'Code') return true
+    const { code, globalCode } = n.data.properties as Record<string, unknown>
+    return statementsReadable(String(code ?? '').split('\n')) && !/\b(?:buf|field)_\w/.test(`${code}\n${globalCode}`)
+  })
+  if (!order || !readable) {
+    for (const buffer of buffers) count[buffer.type]++
+    return count
+  }
+  const position = new Map(order.map((n, i) => [n.id, i]))
+  const end = order.length
+  const spans = buffers.map(({ owner, type, readers }): BufferSpan => {
+    const first = position.get(owner) ?? 0
+    const last = position.has(owner) ? Math.max(first, ...readers.map((id) => {
+      const at = position.get(id)
+      return at === undefined ? first : TERMINAL_NODE_TYPES.has(String(order[at].data.nodeType)) ? end : at
+    })) : end
+    return { type, first, last }
+  }).sort((a, b) => a.first - b.first)
+  const slots = storageSlots(spans)
+  for (const type of ['CRGB', 'float'] as const) {
+    count[type] = new Set(slots.filter((_, i) => spans[i].type === type)).size
+  }
+  return count
+}
+
 function graphAllocations(
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
   reachable: ReadonlySet<string>,
   dims: { w: number; h: number },
   aliasedTerminalId: string | null,
+  /** Emission order, or null where the sketch's buffers are not known to share. */
+  order: readonly StudioNode[] | null,
+  /** Nodes that may be drawn once and then keep their buffer. */
+  frozen: ReadonlySet<string> = new Set(),
 ): GraphAllocations {
   const { w, h } = dims
   const renderLedCount = w * h
   const byId = new Map(nodes.map((n) => [n.id, n]))
-  let frameBufferBytes = 0, persistentFrameBytes = 0, fieldBufferBytes = 0, persistentFieldBytes = 0, statefulBytes = 0, feedbackBytes = 0
+  let persistentFrameBytes = 0, persistentFieldBytes = 0, statefulBytes = 0, feedbackBytes = 0
+  const scratch: ScratchBuffer[] = []
+  const readersByOutput = new Map<string, string[]>()
+  for (const e of edges) {
+    const key = `${e.source}:${e.sourceHandle}`
+    readersByOutput.set(key, [...(readersByOutput.get(key) ?? []), e.target])
+  }
   for (const id of reachable) {
     const n = byId.get(id)
     if (!n) continue
     const outputTypes = OUTPUT_DATATYPES_BY_NODE_TYPE.get(n.data.nodeType)
     if (outputTypes?.has('frame') && id !== aliasedTerminalId) {
-      frameBufferBytes += renderLedCount * 3
-      if (PERSISTENT_FRAME_NODE_TYPES.has(n.data.nodeType)) persistentFrameBytes += renderLedCount * 3
+      if (PERSISTENT_FRAME_NODE_TYPES.has(n.data.nodeType) || frozen.has(id)) persistentFrameBytes += renderLedCount * 3
+      else scratch.push({ owner: id, type: 'CRGB', readers: readersByOutput.get(`${id}:frame`) ?? [] })
     }
     if (outputTypes?.has('field')) {
       const wiredExtras = (EXTRA_FIELD_OUTPUTS_BY_NODE_TYPE.get(n.data.nodeType) ?? [])
-        .filter((port) => edges.some((e) => e.source === id && e.sourceHandle === port)).length
-      fieldBufferBytes += renderLedCount * 4 * (1 + wiredExtras)
-      if (n.data.nodeType === 'FieldFormula'
-        && fieldFormulaReadsPrev(String((n.data.properties as Record<string, unknown>).formula ?? ''))) {
-        persistentFieldBytes += renderLedCount * 4
+        .filter((port) => readersByOutput.has(`${id}:${port}`))
+      const keepsField = PERSISTENT_FIELD_NODE_TYPES.has(n.data.nodeType)
+        || (n.data.nodeType === 'FieldFormula'
+          && fieldFormulaReadsPrev(String((n.data.properties as Record<string, unknown>).formula ?? '')))
+      for (const port of ['field', ...wiredExtras]) {
+        if (frozen.has(id) || (port === 'field' && keepsField)) persistentFieldBytes += renderLedCount * 4
+        else scratch.push({ owner: id, type: 'float', readers: readersByOutput.get(`${id}:${port}`) ?? [] })
       }
     }
     // ColorTrails' separable subpixel advection needs one intermediate CRGB
     // frame in addition to its persistent output buffer. Codegen declares it
     // as a normal render buffer, so PSRAM moves it together with the others.
-    if (n.data.nodeType === 'ColorTrails') frameBufferBytes += renderLedCount * 3
+    if (n.data.nodeType === 'ColorTrails') scratch.push({ owner: id, type: 'CRGB', readers: [] })
     if (n.data.nodeType === 'SpectrumVisualizer') {
       // levels, peaks, peak velocity (float) + peak hold deadline (uint32)
       // are one value per rendered column; the waterfall reuses its frame buffer.
@@ -313,6 +396,7 @@ function graphAllocations(
 
     const extraPerLed = STATEFUL_EXTRA_BYTES_PER_LED[n.data.nodeType]
     if (extraPerLed) statefulBytes += renderLedCount * extraPerLed
+    statefulBytes += FIXED_POOL_BYTES[n.data.nodeType] ?? 0
     // The summed-area table's extra row and column beyond one float per LED.
     if (n.data.nodeType === 'TuringField') statefulBytes += (w + h + 1) * 4
     // A blending Palette Bank keeps its working CRGBPalette16 between frames.
@@ -359,6 +443,9 @@ function graphAllocations(
       namedPalettes.add(String(preset ?? 'rainbow').toLowerCase())
     }
   }
+  const shared = sharedScratch(scratch, order)
+  const frameBufferBytes = persistentFrameBytes + shared.CRGB * renderLedCount * 3
+  const fieldBufferBytes = persistentFieldBytes + shared.float * renderLedCount * 4
   return { frameBufferBytes, persistentFrameBytes, fieldBufferBytes, persistentFieldBytes, statefulBytes, feedbackBytes, namedPalettes, builderPalettes }
 }
 
@@ -385,8 +472,16 @@ function patternAllocations(
   const terminals = group.nodes.filter((n) => n.data.nodeType === 'GroupOutput').map((n) => n.id)
   const byId = new Map(group.nodes.map((n) => [n.id, n]))
   const feed = group.edges.find((e) => terminals.includes(e.target) && e.targetHandle === 'frame')
+  // The show generator ends the pattern at an LED output it adds after every
+  // other node, and the order nodes come in decides the order they are emitted.
+  const ordered = [
+    ...group.nodes.filter((n) => n.data.nodeType !== 'GroupOutput'),
+    ...group.nodes.filter((n) => n.data.nodeType === 'GroupOutput')
+      .map((n) => ({ ...n, data: { ...n.data, nodeType: 'MatrixOutput' } })),
+  ]
   return graphAllocations(group.nodes, group.edges, reachableFrom(terminals, group.edges), dims,
-    terminals.length === 1 ? terminalAliasSource(feed, byId, group.edges) : null)
+    terminals.length === 1 ? terminalAliasSource(feed, byId, group.edges) : null,
+    emissionOrder(ordered, group.edges))
 }
 
 /** What one pattern asks of firmware RAM at a canvas size, split the way a
@@ -451,8 +546,9 @@ export function patternRamBudget(nodes: StudioNode[]): PatternRamBudget | undefi
 
 /**
  * What the patterns of every reachable Pattern Collection add to a show
- * sketch. Only one pattern renders at a time, so scratch buffers are pooled
- * at the largest pattern's size (showGenerator's `_pool_*`). Persistent
+ * sketch. Only one pattern renders at a time, so scratch buffers, already
+ * shared within each pattern (`sharedScratch`), are pooled at the largest
+ * pattern's count of each type (showGenerator's `_pool_*`). Persistent
  * buffers, Frame Feedback rings, simulation state and palettes are each
  * pattern's own, so they add up. Two transition frames (`showA`/`showB`) are
  * counted whenever there is a collection, which over-counts a show without
@@ -553,6 +649,15 @@ export function estimateFirmwareRam(
   // which is the safe direction for a budget. The compile-check meter remains
   // the authority on actual usage. A node type that can persist is never
   // aliased: whether this one does depends on its variant, so assume it does.
+  // Null for a show or player, whose own generator does not emit this graph.
+  const order = resolveBuildMode(nodes, edges).mode === 'sketch' ? emissionOrder(nodes, edges) : null
+  // Only a plain sketch draws a still node once and keeps its buffer. Asked
+  // with empty blocks, the rule cannot see what a node's text reads, so it
+  // names every node codegen could freeze and possibly more. A frozen buffer
+  // is one no other shares, so naming too many errs high.
+  const frozen = !order ? new Set<string>() : frozenNodeIds(
+    order.map((n) => ({ id: n.id, nodeType: n.data.nodeType, block: [''], ownsBuffer: true })),
+    edges, frameInvariantNodeIds(nodes, edges))
   const aliasedTerminalId = (() => {
     if (outputs.length !== 1) return null
     const output = outputs[0]
@@ -561,17 +666,20 @@ export function estimateFirmwareRam(
     if (outputForm(p) === 'hub75') return null
     if (buildXYTable(w, h, p)) return null
     const source = terminalAliasSource((incomingByTarget.get(output.id) ?? []).find((e) => e.targetHandle === 'frame'), byId, edges)
-    // A costly node drawing the same pixels every frame is drawn once into a
-    // buffer of its own (frameInvariance.ts); the graph rule can only
-    // over-count, since codegen also requires its text to read nothing varying.
-    // A show's patterns freeze nothing, so their alias skips this.
-    if (source && COSTLY_INVARIANT_NODE_TYPES.has(String(byId.get(source)?.data.nodeType))
-      && frameInvariantNodeIds(nodes, edges).has(source)) return null
+    // A node drawn once keeps a buffer of its own. A show's patterns freeze
+    // nothing, so their alias skips this.
+    if (source && frozen.has(source)) return null
     return source
   })()
 
   const dims = { w, h }
-  const root = graphAllocations(nodes, edges, reachable, dims, aliasedTerminalId)
+  // A plain sketch shares scratch as a pattern does. The nodes after a show
+  // engine compile as a separate pass whose order this does not model, so
+  // theirs are charged one buffer each, which errs high. What feeds another
+  // sink of a plain sketch, such as a Frame Stream, is drawn beside the rest
+  // and is counted with it.
+  const emitted = order ? new Set([...reachable, ...order.map((n) => n.id)]) : reachable
+  const root = graphAllocations(nodes, edges, emitted, dims, aliasedTerminalId, order, frozen)
   const patterns = groups ? collectionAllocations(nodes, edges, reachable, groups, dims) : null
   const frameBufferBytes = root.frameBufferBytes + (patterns?.frameBufferBytes ?? 0)
   const fieldBufferBytes = root.fieldBufferBytes + (patterns?.fieldBufferBytes ?? 0)

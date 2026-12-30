@@ -16,7 +16,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateCpp } from '../cppGenerator'
 import { generateShowSketch } from '../showGenerator'
-import { PERSISTENT_FRAME_NODE_TYPES, parseBufferDecl } from '../renderBuffers'
+import { PERSISTENT_FIELD_NODE_TYPES, PERSISTENT_FRAME_NODE_TYPES, parseBufferDecl } from '../renderBuffers'
 import { NODE_LIBRARY, libraryDefaults, propertyOptions } from '../../state/nodeLibrary'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 
@@ -161,6 +161,16 @@ describe('persistent render buffers', () => {
       if (cpp.split('\n').map(parseBufferDecl).some((entry) => entry?.name === name && entry.persists)) persisting.add(type)
     }
     expect([...persisting].sort()).toEqual([...PERSISTENT_FRAME_NODE_TYPES].sort())
+  })
+
+  // A Field Formula is not listed: the estimate reads its formula for `prev`.
+  it('lists the node types whose field persists', () => {
+    const persisting = new Set<string>()
+    for (const { cpp, name, type } of cases()) {
+      if (!name.startsWith('field_n') || type === 'FieldFormula') continue
+      if (cpp.split('\n').map(parseBufferDecl).some((entry) => entry?.name === name && entry.persists)) persisting.add(type)
+    }
+    expect([...persisting].sort()).toEqual([...PERSISTENT_FIELD_NODE_TYPES].sort())
   })
 
   it('tells a whole write from a read', () => {

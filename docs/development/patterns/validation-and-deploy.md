@@ -66,6 +66,10 @@ Record new patterns for this area here.
   a show that overflows DRAM reaches the linker. `collectionAllocations`
   mirrors `buildPatternRenderers`: scratch pooled at the largest pattern,
   persistent buffers, Frame Feedback rings and static state summed per pattern.
+  Scratch buffers count as they share storage (`sharedScratch`, for a plain
+  sketch too), over whole-node lifetimes dealt into slots by the generator's own
+  `storageSlots`, so the buffer count never falls below what the sketch declares.
+  `sharedScratchRam.test.ts` holds that against every bundled pattern's C++.
 
 - Deploy blocking is one list: **`findDeployBlockingErrors(nodes, edges, selectedFqbn)`** in `validateGraph.ts` holds every graph rule that must stop a build, flash or export. `validateGraph` and `MatrixOutputDeployPopup` both read it; the popup adds only measured facts (display-asset preparation, live capacity overflow, RAM budget) and dedupes, since a control-routing error arrives from two sources. Never assemble the list in a component: rules went missing from the buttons that way. Graph shape stays out because which port must be wired depends on the action.
   - `deployGates.test.ts` provokes one graph per failure class and asserts the gate refuses it, the message names the node/pin/property, Graph Health explains it with a repair, and `validateGraph` and the gate agree exactly. The last assertion is load-bearing: an error with no diagnostic blocks Upload with nothing in the drawer to explain it.

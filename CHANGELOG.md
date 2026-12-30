@@ -152,6 +152,10 @@ share link, migrating it where a shape has changed.
 - With a full station list, the Music Player now says why stations cannot be
   added.
 - The encoder dial's tooltip now mentions its keyboard controls.
+- A Music Player show of field-heavy patterns is no longer refused for memory it
+  does not use. The memory estimate counted a buffer for every field and frame
+  node, where the sketch lets buffers that are never in use together share one.
+  It also now counts the particles that Boids and String Particles keep.
 - The Music Player's memory check now counts patterns that use groups, and
   collections placed inside a group, so it no longer under-reports the memory a
   show needs.
