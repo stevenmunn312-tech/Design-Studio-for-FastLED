@@ -507,12 +507,38 @@ export function duplicateDisplayWidget(document: DisplayDocument, widgetId: stri
   return adoptDisplayWidgets({ ...document, widgets: [...document.widgets, duplicate] }, [duplicate.id])
 }
 
+/**
+ * How far a pasted group moves along one axis. A group that fits the canvas
+ * moves as one piece, so its layout holds; a larger one is left to the
+ * per-widget bounds rule.
+ */
+function groupShift(length: number, start: number, end: number, offset: number, grid: number): number {
+  if (end - start > length) return offset
+  const held = end + offset > length ? Math.floor((length - end) / grid) * grid : offset
+  return Math.max(-start, held)
+}
+
+/** A widget's properties, without what the canvas it is pasted onto has no use for. */
+function pastedProperties(document: DisplayDocument, widget: DisplayWidget): DisplayWidget['properties'] {
+  const properties = { ...widget.properties }
+  if (document.surface === 'phone') {
+    delete properties.source
+    delete properties.controlRole
+  } else if (widget.type === 'Toggle') {
+    // Only a phone Toggle keeps a start; a panel's reads it off the wire.
+    delete properties.initial
+  }
+  return properties
+}
+
 export function pasteDisplayWidgets(
   document: DisplayDocument,
   copiedWidgets: readonly DisplayWidget[],
   offset = document.gridSize,
   /** The screen the copies land on; each keeps its own when omitted. */
   screenId?: string,
+  /** The copies were taken from a phone page. */
+  fromPhone = false,
 ): { document: DisplayDocument; widgetIds: string[] } {
   // All or none: part of a paste can split a container from its children.
   if (copiedWidgets.length === 0 || copiedWidgets.length > displayWidgetRoom(document)) return { document, widgetIds: [] }
@@ -521,6 +547,15 @@ export function pasteDisplayWidgets(
   // A child copied with its container goes in the copy of that container;
   // any other copy finds its container by where it lands.
   const copies = new Map<string, string>()
+  // A paste from one panel to another holds each widget inside on its own.
+  const boxes = document.surface === 'phone' || fromPhone
+    ? copiedWidgets.filter(isPlacedWidget).map((widget) => widget.bounds)
+    : []
+  const shift = (length: number, starts: number[], ends: number[]) => starts.length === 0
+    ? offset
+    : groupShift(length, Math.min(...starts), Math.max(...ends), offset, document.gridSize)
+  const dx = shift(document.designSize.width, boxes.map((box) => box.x), boxes.map((box) => box.x + box.width))
+  const dy = shift(document.designSize.height, boxes.map((box) => box.y), boxes.map((box) => box.y + box.height))
   for (const source of copiedWidgets) {
     const id = nextDisplayWidgetId(working, source.type)
     copies.set(source.id, id)
@@ -533,12 +568,12 @@ export function pasteDisplayWidgets(
       ...(isPlacedWidget(source) ? {
         bounds: constrainDisplayWidgetBounds(document, source.type, {
           ...source.bounds,
-          x: source.bounds.x + offset,
-          y: source.bounds.y + offset,
+          x: source.bounds.x + dx,
+          y: source.bounds.y + dy,
         }),
         screenId: editingScreenId(document, screenId ?? source.screenId),
       } : {}),
-      properties: { ...source.properties },
+      properties: pastedProperties(document, source),
     }
     pasted.push(copy)
     working = { ...working, widgets: [...working.widgets, copy] }

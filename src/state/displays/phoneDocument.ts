@@ -28,8 +28,15 @@ import {
   type DisplayWidgetProperty,
   type DisplayWidgetType,
 } from './displayDocument'
-import { createDisplayDocument, displayLayoutIssues, removeDisplayWidgets, unplaceDisplayWidgets } from './displayEditor'
-import { displayWidgetDefinition } from './displayRegistry'
+import {
+  createDisplayDocument,
+  displayLayoutIssues,
+  displayWidgetLimitMessage,
+  displayWidgetRoom,
+  removeDisplayWidgets,
+  unplaceDisplayWidgets,
+} from './displayEditor'
+import { displayWidgetDefinition, displayWidgetIsBound } from './displayRegistry'
 import { PHONE_CANVAS, PHONE_TEXT_MAX, phoneCanvasHeight } from './phoneWidgets'
 
 export { PHONE_CANVAS, PHONE_TEXT_MAX }
@@ -84,6 +91,35 @@ export function phoneControlRefusal(
   return room === 0
     ? `This page has all ${MAX_WEB_REMOTE_CONTROLS} controls it can hold. Remove one to add another.`
     : `This page can hold ${MAX_WEB_REMOTE_CONTROLS} controls and has room for ${room} more, not ${controls}. Remove some first.`
+}
+
+/** Whether a widget shows a reading from the graph, which a phone page cannot yet do. */
+function isLiveWidget(widget: Pick<DisplayWidget, 'type' | 'properties'>): boolean {
+  if (phoneWidgetGroup(widget.type) === 'Live items') return true
+  return (widget.type === 'Text' || widget.type === 'Marquee') && displayWidgetIsBound(widget)
+}
+
+/**
+ * Why the page cannot take these widgets as well, or null when it can. Every
+ * add and paste asks here, and takes all of them or none.
+ */
+export function phoneEditRefusal(
+  document: DisplayDocument,
+  adding: readonly Pick<DisplayWidget, 'type' | 'properties'>[],
+  /** The live input handles that have a wire. */
+  wiredHandles: ReadonlySet<string>,
+): string | null {
+  // Read once live items are offered: a Text or Marquee will then count as
+  // live only while it is wired or bound.
+  void wiredHandles
+  if (adding.length > displayWidgetRoom(document)) return displayWidgetLimitMessage(document, adding.length)
+  const live = adding.find(isLiveWidget)
+  if (live) {
+    const name = displayWidgetDefinition(live.type).label
+    const what = phoneWidgetGroup(live.type) === 'Live items' ? name : `${name} that reads a source`
+    return `A phone page cannot show live items yet, so it cannot take the ${what}. Leave that widget out.`
+  }
+  return phoneControlRefusal(document, adding)
 }
 
 /** Add an unplaced control, or return the page unchanged when it has no room. */

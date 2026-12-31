@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, within, type RenderResult } from '@tes
 import DisplayEditor from '../DisplayEditor'
 import { PhoneCanvasControls } from '../PhoneCanvasControls'
 import type { DisplayDocument, DisplayWidget, DisplayWidgetType } from '../../../state/displays/displayDocument'
-import { displayLayoutIssues } from '../../../state/displays/displayEditor'
+import { createDisplayDocument, displayLayoutIssues } from '../../../state/displays/displayEditor'
 import { defaultDisplayWidgetProperties } from '../../../state/displays/displayRegistry'
 import { createPhoneDocument } from '../../../state/displays/phoneDocument'
 import { useGraphStore, type StudioEdge, type StudioNode } from '../../../state/graphStore'
@@ -328,5 +328,31 @@ describe('DisplayEditor on a phone page', () => {
     expect(widget('level')!.label).toBe('Warm glow')
     expect(field.value).toBe('Warm glow')
     expect(field.maxLength).toBe(40)
+  })
+
+  it('pastes a panel\'s widgets as new controls in one undo step, with no wires', () => {
+    const panel = {
+      ...createDisplayDocument('panel', 240, 320),
+      widgets: [placed('slider', 'Slider', 16, 16, 160, 48), placed('box', 'Container', 0, 160, 200, 120)],
+    }
+    useGraphStore.getState().loadGraph(
+      [node('tft', 'TransportDisplay', { tftLayout: 'Custom design', displayId: 'panel' })], [], { displayDocuments: { panel } } as never)
+    useUiStore.getState().openDisplayWorkspace('panel')
+    const source = render(<DisplayEditor />)
+    click(source, 'Select all')
+    click(source, 'Copy')
+    cleanup()
+
+    const view = open()
+    click(view, 'Paste')
+    const controls = () => (useGraphStore.getState().nodes[0].data.properties.controls as WebRemoteControl[])
+      .map((control) => control.id)
+    expect(page().widgets.map(({ id }) => id)).toEqual(['level', 'on', 'slider', 'container'])
+    expect(controls()).toEqual(['level', 'on', 'slider'])
+    expect(wires()).toEqual(['remote:level'])
+    undo()
+    expect(page().widgets.map(({ id }) => id)).toEqual(['level', 'on'])
+    expect(controls()).toEqual(['level', 'on'])
+    expect(useGraphStore.temporal.getState().pastStates).toHaveLength(0)
   })
 })

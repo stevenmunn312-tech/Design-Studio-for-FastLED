@@ -99,7 +99,7 @@ import {
   phoneBackgroundAssetId,
 } from '../../state/displays/displayThemePresets'
 import {
-  isPhoneDocument, PHONE_CANVAS, PHONE_TEXT_MAX, phoneControlRefusal, phoneWidgetGroup, resizePhoneDocument,
+  isPhoneDocument, PHONE_CANVAS, PHONE_TEXT_MAX, phoneEditRefusal, phoneWidgetGroup, resizePhoneDocument,
 } from '../../state/displays/phoneDocument'
 import { nodeDisplayLabel } from '../../state/nodeLibrary'
 import { parseWebRemotePortId, WEB_REMOTE_LABEL_MAX } from '../../state/peripherals/webRemote'
@@ -146,6 +146,11 @@ type Gesture = {
 }
 
 let displayWidgetClipboard: DisplayWidget[] = []
+// A paste from a phone page keeps a group's layout on a panel too.
+let displayClipboardFromPhone = false
+
+// Live items are not offered yet, so a phone page has no live input to wire.
+const NO_LIVE_WIRES: ReadonlySet<string> = new Set()
 
 const CONTROL_LABELS: Readonly<Record<string, string>> = {
   'play-pause': 'Play / Pause',
@@ -465,13 +470,13 @@ export default function DisplayEditor() {
   }
 
   /** Why the design cannot take these widgets as well, or null when it can. Every add asks here. */
-  const addRefusal = (adding: readonly Pick<DisplayWidget, 'type'>[]): string | null => {
-    if (adding.length > displayWidgetRoom(document)) return displayWidgetLimitMessage(document, adding.length)
-    return isPhone ? phoneControlRefusal(document, adding) : null
+  const addRefusal = (adding: readonly Pick<DisplayWidget, 'type' | 'properties'>[]): string | null => {
+    if (isPhone) return phoneEditRefusal(document, adding, NO_LIVE_WIRES)
+    return adding.length > displayWidgetRoom(document) ? displayWidgetLimitMessage(document, adding.length) : null
   }
 
   /** Whether there is room for these widgets; says why not when there is not. */
-  const roomFor = (adding: readonly Pick<DisplayWidget, 'type'>[]) => {
+  const roomFor = (adding: readonly Pick<DisplayWidget, 'type' | 'properties'>[]) => {
     const refusal = addRefusal(adding)
     if (refusal === null) return true
     setAnnouncement(refusal)
@@ -479,7 +484,7 @@ export default function DisplayEditor() {
   }
 
   const add = (type: DisplayWidgetType) => {
-    if (!roomFor([{ type }])) return
+    if (!roomFor([{ type, properties: {} }])) return
     const next = addDisplayWidget(document, type, currentScreenId)
     const widget = next.widgets.at(-1)!
     commit(next, widget.bounds
@@ -511,7 +516,7 @@ export default function DisplayEditor() {
     const type: DisplayWidgetType = TOGGLE_CONTROL_ICONS.has(iconName)
       ? 'Toggle'
       : 'Button'
-    if (!roomFor([{ type }])) return
+    if (!roomFor([{ type, properties: {} }])) return
     const next = addDisplayWidget(document, type, currentScreenId)
     const widget = next.widgets.at(-1)!
     const label = CONTROL_LABELS[iconName] ?? iconName
@@ -811,13 +816,16 @@ export default function DisplayEditor() {
   const copySelection = () => {
     const ids = new Set(withChildren(selectedIds))
     displayWidgetClipboard = document.widgets.filter((widget) => ids.has(widget.id)).map((widget) => structuredClone(widget))
+    displayClipboardFromPhone = isPhone
     setAnnouncement(`${displayWidgetClipboard.length} ${displayWidgetClipboard.length === 1 ? 'widget' : 'widgets'} copied.`)
   }
 
   const pasteSelection = () => {
     // Onto the screen being drawn, wherever the copies came from.
     if (displayWidgetClipboard.length === 0 || !roomFor(displayWidgetClipboard)) return
-    const result = pasteDisplayWidgets(document, displayWidgetClipboard, document.gridSize, currentScreenId)
+    const result = pasteDisplayWidgets(
+      document, displayWidgetClipboard, document.gridSize, currentScreenId, displayClipboardFromPhone,
+    )
     if (result.widgetIds.length === 0) return
     commit(result.document, `${result.widgetIds.length} ${result.widgetIds.length === 1 ? 'widget' : 'widgets'} pasted.`)
     setSelectedIds(result.widgetIds)
@@ -911,6 +919,7 @@ export default function DisplayEditor() {
       displayWidgetClipboard = current.widgets
         .filter((widget) => doomed.includes(widget.id))
         .map((widget) => structuredClone(widget))
+      displayClipboardFromPhone = isPhone
     }
     commit(
       removeDisplayWidgets(current, doomed),
@@ -1404,8 +1413,8 @@ export default function DisplayEditor() {
             )}
             {isPhone ? (
               <>
-                {phonePalette('Controls', 'What a finger changes. Each sends its value to the graph.', addRefusal([{ type: 'Button' }]))}
-                {phonePalette('Layout', 'Words, pictures and frames.', addRefusal([{ type: 'Container' }]))}
+                {phonePalette('Controls', 'What a finger changes. Each sends its value to the graph.', addRefusal([{ type: 'Button', properties: {} }]))}
+                {phonePalette('Layout', 'Words, pictures and frames.', addRefusal([{ type: 'Container', properties: {} }]))}
               </>
             ) : (
               <>
