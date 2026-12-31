@@ -74,7 +74,12 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   templates, orientation, Try it live, Grid, Reads and the LVGL pool warning are
   hidden by `isPhone`. `displayLayoutIssues` drops the panel limits, round glass
   and glyph check itself for `surface: 'phone'` and keeps the touch rules. Every
-  add asks `addRefusal` in the editor. `phoneWidgetGroup` groups the palette.
+  add asks `addRefusal` in the editor, which for a page is
+  `phoneEditRefusal`; a refused phone edit is also shown above the workbench.
+  A paste onto or from a page moves the copied group as one piece
+  (`pasteDisplayWidgets`, `fromPhone`), and drops `source` and `controlRole`
+  going onto a page and a Toggle's `initial` going onto a panel.
+  `phoneWidgetGroup` groups the palette.
   `DisplayWidgetPreview`'s `phone` flag draws in `--font-phone` with no
   `displayPanelText`. A page's label is stored trimmed, so its field keeps the
   typed text until it is left.

@@ -63,6 +63,9 @@ function open(controls: WebRemoteControl[] = [LEVEL, ON], edit: (document: Displ
   return view
 }
 
+/** The refusal drawn on screen. The same words are announced by the status region, not by this. */
+const shown = (view: RenderResult) => view.container.querySelector('p[aria-hidden="true"]')?.textContent ?? null
+
 describe('DisplayEditor on a phone page', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { cleanup(); vi.useRealTimers() })
@@ -354,5 +357,95 @@ describe('DisplayEditor on a phone page', () => {
     expect(page().widgets.map(({ id }) => id)).toEqual(['level', 'on'])
     expect(controls()).toEqual(['level', 'on'])
     expect(useGraphStore.temporal.getState().pastStates).toHaveLength(0)
+  })
+
+  it('shows a cleared default label again once the field is left', () => {
+    const view = open([{ ...LEVEL, label: 'Slider 1' }])
+    click(view, 'Place Slider 1 on the screen')
+    const field = view.getByLabelText('Label') as HTMLInputElement
+    act(() => { field.focus() })
+    fireEvent.change(field, { target: { value: '' } })
+    fireEvent.blur(field)
+    expect(widget('level')!.label).toBe('Slider 1')
+    expect(field.value).toBe('Slider 1')
+    expect(view.getByRole('button', { name: /^Slider, Slider 1\. Position/ })).toBeTruthy()
+  })
+
+  it('shows why an add, paste or duplicate was refused until the next edit', () => {
+    const many = Array.from({ length: 32 }, (_, index) => ({ ...ON, id: `t${index}`, label: `T${index}` }))
+    const view = open(many, (document) => ({
+      ...document,
+      widgets: document.widgets.map((entry, index) => (index === 0
+        ? { ...entry, bounds: { x: 0, y: 0, width: 96, height: 48 }, screenId: 'main' } : entry)),
+    }))
+    expect(shown(view)).toBeNull()
+    click(view, 'Add Button widget')
+    expect(shown(view)).toContain('32 controls')
+    expect(view.getAllByRole('status').filter((status) => status.textContent?.includes('32 controls'))).toHaveLength(1)
+    click(view, 'Add Container widget')
+    expect(shown(view)).toBeNull()
+
+    const first = view.getByRole('button', { name: /^Toggle, T0\. Position/ })
+    fireEvent.click(first)
+    fireEvent.keyDown(first, { key: 'd', ctrlKey: true })
+    expect(shown(view)).toContain('32 controls')
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    expect(shown(view)).toBeNull()
+    fireEvent.keyDown(first, { key: 'c', ctrlKey: true })
+    fireEvent.keyDown(first, { key: 'v', ctrlKey: true })
+    expect(shown(view)).toContain('32 controls')
+  })
+
+  it('refuses a widget past 64', () => {
+    const view = open([], (document) => ({
+      ...document,
+      widgets: Array.from({ length: 64 }, (_, index) => placed(`box${index}`, 'Container', 0, 0, 96, 48)),
+    }))
+    const full = page()
+    click(view, 'Add Text widget')
+    expect(page()).toBe(full)
+    expect(announced(view)).toContain('all 64')
+    expect(shown(view)).toContain('all 64')
+  })
+
+  it('names the screen whose widget stops Shorter page', () => {
+    const view = open([], (document) => ({
+      ...document,
+      designSize: { width: 360, height: 704 },
+      screens: [{ id: 'main', name: 'Main' }, { id: 'sound', name: 'Sound' }],
+      widgets: [placed('low', 'Text', 0, 656, 96, 48, { screenId: 'sound' })],
+    }))
+    const before = page()
+    click(view, 'Shorter page')
+    expect(page()).toBe(before)
+    expect(announced(view)).toContain('a widget on Sound')
+    expect(shown(view)).toContain('a widget on Sound')
+    fireEvent.click(view.getByRole('tab', { name: 'Sound' }))
+    click(view, 'Shorter page')
+    expect(shown(view)).not.toContain('Sound')
+    click(view, 'Longer page')
+    expect(shown(view)).toBeNull()
+  })
+
+  it('offers to delete only a wired control with its connection', () => {
+    const view = open()
+    expect(view.getByRole('button', { name: 'Delete Level and its connection' })).toBeTruthy()
+    expect(view.getByRole('button', { name: 'Delete On' }).title).toBe('Delete this control')
+  })
+
+  it('cuts a wired control with its wire, and undo brings back both', async () => {
+    const view = open()
+    const confirm = vi.fn().mockResolvedValue(true)
+    act(() => { useUiStore.setState({ requestConfirm: confirm }) })
+    click(view, 'Place Level on the screen')
+    flush()
+    const level = view.getByRole('button', { name: /^Slider, Level\. Position/ })
+    await act(async () => { fireEvent.keyDown(level, { key: 'x', ctrlKey: true }) })
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Cut and disconnect' }))
+    expect(widget('level')).toBeUndefined()
+    expect(wires()).toEqual([])
+    undo()
+    expect(widget('level')!.bounds).toBeTruthy()
+    expect(wires()).toEqual(['remote:level'])
   })
 })

@@ -696,6 +696,15 @@
   line-height: 1.35;
 }
 
+/* Why the last edit was refused, across the top of the workbench. */
+.refusal {
+  padding: calc(var(--space-0) * 1.5) calc(var(--space-0) * 3);
+  border-left: 3px solid var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

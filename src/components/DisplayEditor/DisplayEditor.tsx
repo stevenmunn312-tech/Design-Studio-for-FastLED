@@ -65,6 +65,8 @@ import {
   displayScreens,
   displayWidgetParent,
   isPlacedWidget,
+  displayWidgetScreenId,
+  placedWidgets,
   screenWidgets,
   type DisplayBounds,
   type DisplayDocument,
@@ -260,14 +262,19 @@ function portSentence(port: DisplayWidgetPortRole): string {
  * A phone control's label. The page stores it trimmed, and a blank one as its
  * type and number, so the field keeps what is being typed until it is left.
  */
-function PhoneLabelField({ label, onLabel }: { label: string; onLabel: (label: string) => void }) {
+function PhoneLabelField({ label, onLabel, onLeave }: {
+  label: string
+  onLabel: (label: string) => void
+  /** Show what was stored: a default label put back changes nothing in the store. */
+  onLeave: () => void
+}) {
   const [typed, setTyped] = useState<string | null>(null)
   return (
     <input
       value={typed ?? label}
       maxLength={WEB_REMOTE_LABEL_MAX}
       onChange={(event) => { setTyped(event.target.value); onLabel(event.target.value) }}
-      onBlur={() => setTyped(null)}
+      onBlur={() => { setTyped(null); onLeave() }}
     />
   )
 }
@@ -358,6 +365,8 @@ export default function DisplayEditor() {
   // stops covering the screen they are about to fill. Per visit on purpose:
   // reopening an empty screen offers the templates again.
   const [startDismissed, setStartDismissed] = useState(false)
+  // Why the last edit of a phone page was refused, until the design changes.
+  const [refusal, setRefusal] = useState<string | null>(null)
   const firstWidgetButtonRef = useRef<HTMLButtonElement>(null)
   const graphNodes = useGraphStore((state) => rootGraphNodes(state))
   const graphEdges = useGraphStore((state) => rootGraphEdges(state))
@@ -383,6 +392,8 @@ export default function DisplayEditor() {
     enterDisplayHistoryScope(displayId)
     return () => leaveDisplayHistoryScope(displayId)
   }, [displayId])
+
+  useEffect(() => { setRefusal(null) }, [persisted])
 
   useEffect(() => {
     if (!gesture.current) {
@@ -450,11 +461,24 @@ export default function DisplayEditor() {
   // The pixels this view draws and edits: the screen being drawn, only.
   const onScreen = screenWidgets(document, currentScreenId)
 
+  const resetDraft = () => {
+    if (gesture.current) return
+    const stored = useGraphStore.getState().displayDocuments[displayId] ?? null
+    draftRef.current = stored
+    setDraft(stored)
+  }
+
   const commit = (next: DisplayDocument, message?: string) => {
     draftRef.current = next
     setDraft(next)
     setDisplayDocument(next)
     if (message) setAnnouncement(message)
+  }
+
+  /** Say why nothing happened. A phone page shows the reason as well as announcing it. */
+  const refuse = (reason: string) => {
+    setAnnouncement(reason)
+    if (isPhone) setRefusal(reason)
   }
 
   const select = (widgetId: string | null, additive = false) => {
@@ -477,9 +501,9 @@ export default function DisplayEditor() {
 
   /** Whether there is room for these widgets; says why not when there is not. */
   const roomFor = (adding: readonly Pick<DisplayWidget, 'type' | 'properties'>[]) => {
-    const refusal = addRefusal(adding)
-    if (refusal === null) return true
-    setAnnouncement(refusal)
+    const reason = addRefusal(adding)
+    if (reason === null) return true
+    refuse(reason)
     return false
   }
 
@@ -973,11 +997,24 @@ export default function DisplayEditor() {
       commit(next, `Every screen is now ${next.designSize.height} px long.`)
       return
     }
-    setAnnouncement(height > document.designSize.height
+    refuse(height > document.designSize.height
       ? `The page is at its longest, ${PHONE_CANVAS.maxHeight} px.`
       : document.designSize.height === PHONE_CANVAS.height
         ? `The page is at its shortest, ${PHONE_CANVAS.height} px.`
-        : 'The page cannot be shorter: a widget reaches its end. Move it up first.')
+        : shorterPageBlocked())
+  }
+
+  /** Which widget holds the end of the page down, naming its screen when another is open. */
+  const shorterPageBlocked = () => {
+    const atEnd = placedWidgets(document)
+      .filter(({ bounds }) => bounds.y + bounds.height > document.designSize.height - PHONE_CANVAS.grid)
+    const here = atEnd.some((widget) => displayWidgetScreenId(document, widget) === currentScreenId)
+    const elsewhere = here || atEnd.length === 0
+      ? undefined
+      : screens.find((screen) => screen.id === displayWidgetScreenId(document, atEnd[0]))
+    return elsewhere
+      ? `The page cannot be shorter: a widget on ${elsewhere.name} reaches its end. Open that screen and move it up first.`
+      : 'The page cannot be shorter: a widget reaches its end. Move it up first.'
   }
 
   const openScreen = (screenId: string, message?: string) => {
@@ -1350,6 +1387,9 @@ export default function DisplayEditor() {
         </button>
       </nav>
 
+      {/* The announcement below says this already, so it is read out once. */}
+      {refusal && <p className={styles.refusal} aria-hidden="true">{refusal}</p>}
+
       <div className={styles.body}>
         <aside className={styles.palette} aria-label="Widget palette">
             {/*
@@ -1367,6 +1407,8 @@ export default function DisplayEditor() {
                     const edge = controlEdges.get(widget.id)
                     const drives = edge ? controlDestination(edge, graphNodes) : null
                     const name = widget.label || widget.type
+                    const wired = controlWires.has(widget.id)
+                      || wiresInto(useGraphStore.getState(), document, [widget.id]).length > 0
                     /*
                      * The property is dropped from the caption when the widget
                      * is already named after it, which a wire-first control
@@ -1399,8 +1441,8 @@ export default function DisplayEditor() {
                         <button
                           type="button"
                           className={styles.connectedRemove}
-                          aria-label={`Delete ${name} and its connection`}
-                          title="Delete this control and its connection"
+                          aria-label={wired ? `Delete ${name} and its connection` : `Delete ${name}`}
+                          title={wired ? 'Delete this control and its connection' : 'Delete this control'}
                           onClick={() => void removeSelection([widget.id], 'deleted')}
                         >
                           ×
@@ -1612,7 +1654,7 @@ export default function DisplayEditor() {
               <h3 id="display-inspector-appearance">Appearance</h3>
               <p className={styles.sectionHint}>How it looks on the screen. Nothing here changes what it is connected to.</p>
               <label>Label{isPhone
-                ? <PhoneLabelField key={selected.id} label={selected.label} onLabel={(label) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label })))} />
+                ? <PhoneLabelField key={selected.id} label={selected.label} onLeave={resetDraft} onLabel={(label) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label })))} />
                 : <input value={selected.label} maxLength={80} onChange={(event) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label: event.target.value })))} />}</label>
               <label className={styles.check}>
                 <input
