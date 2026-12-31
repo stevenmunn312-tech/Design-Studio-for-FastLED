@@ -232,6 +232,46 @@ describe('preview worker', () => {
     expect(level[3]).toBe(0)
   })
 
+  it('returns live values in every worker answer', () => {
+    const reading = { widgetId: 'level', type: 'Numeric Readout', dataType: 'float', field: null }
+    const bars = { widgetId: 'bars', type: 'Spectrum', dataType: 'audio', field: null, bars: 4 }
+    const remote = node('remote', 'WebRemoteInput', {
+      displayId: 'remote', phoneLive: [reading, { ...reading, widgetId: 'lit', field: 'level' }, bars],
+      controls: [{ id: 'dim', type: 'Slider', label: 'Brightness', properties: { min: 0, max: 1, step: 0.01, initial: 0.25 } }],
+    })
+    const nodes = [remote, node('mic', 'MicInput'), node('audio', 'Audio', { sourceId: 'mic' }),
+      node('out', 'MatrixOutput', { width: 4, height: 4 }), node('list', 'WebRemoteInput')]
+    const edges = [
+      edge('remote', 'remote:dim', 'out', 'brightness'), edge('remote', 'remote:dim', 'remote', 'widget:level:value'),
+      edge('out', 'display', 'remote', 'display'), edge('audio', 'audio', 'remote', 'widget:bars:value'),
+    ]
+    quieten()
+    const spectrum = Array.from({ length: 32 }, () => 0.5)
+    storeNamed('useAudioStore').setState({
+      active: true, micActive: true, spectrum, detectorSpectrum: spectrum, micSpectrum: spectrum, micDetectorSpectrum: spectrum,
+    })
+    const sentState = snapshotLiveState()
+    quieten()
+    const handle = createPreviewWorkerHandler()
+    const request = (tick: number, fullPass: boolean, first: boolean): PreviewWorkerRequest => structuredClone({
+      ...(first ? { nodes: { order: nodes.map((n) => n.id), changed: nodes }, edges } : {}),
+      trusted: true, tick, elapsedTick: tick, gridW: 4, gridH: 4, fullPass, selectedRouteId: '', streamOutputId: undefined,
+      live: sentState, openGroupAudioKind: null, returned: [],
+    })
+    // The worker's screen designs throw when read, which would be an error here.
+    expect(Object.keys(sentState.graphReader)).toEqual(['graphs'])
+    for (const [tick, fullPass] of [[1, false], [2, true], [3, false]] as const) {
+      const response = structuredClone(handle(request(tick, fullPass, tick === 1)))
+      quieten()
+      expect(response.error).toBeUndefined()
+      expect(response.outputs === null).toBe(!fullPass)
+      const sent = new Map(response.liveOutputs)
+      // A remote with nothing live adds nothing to the answer.
+      expect([...sent.keys()]).toEqual(['remote'])
+      expect(sent.get('remote')).toEqual({ 'remote:dim': 0.25, phoneLive: { l: [0.25, 25, null], f: [128, 128, 128, 128] } })
+    }
+  })
+
   it('hears the microphone through the snapshot alone, beats included', () => {
     const starter = STARTER_TEMPLATES.find((entry) => entry.id === 'audio-spectrum')!.build()
     const audioNode = starter.nodes.find((entry) => entry.data.nodeType === 'Audio')!

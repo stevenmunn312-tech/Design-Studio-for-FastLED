@@ -2,6 +2,7 @@ import type { StudioNode, StudioEdge } from '../state/graphStore'
 import { NODE_LIBRARY, isSinkDefinition } from '../state/nodeLibrary'
 import { BOARD_LINK_OUT_NODE_TYPE } from '../build/boardLinks'
 import { parseDisplayWidgetPortId } from '../state/displays/displayRegistry'
+import { isPhoneLiveInput } from '../state/displays/phoneLive'
 
 /** Topological sort: dependencies before dependents */
 export function topoSort(nodes: StudioNode[], edges: StudioEdge[]): StudioNode[] {
@@ -47,16 +48,21 @@ export function topoSort(nodes: StudioNode[], edges: StudioEdge[]): StudioNode[]
  * value *after* the block that reads it: a sketch naming an undeclared
  * variable, which every text-level test reads as correct.
  *
+ * A Web Remote's page is the same vertex twice over: its controls are read
+ * before the graph and its live items after it, the Display input included, so
+ * no wire into one orders anything.
+ *
  * A genuine feedback loop cannot be ordered at all: `findSignalLoops` finds it
  * over these same edges, and the deploy gate blocks it.
  */
 export function orderingEdges(nodes: StudioNode[], edges: StudioEdge[]): StudioEdge[] {
   const nodeMap = new Map(nodes.map((n) => [n.id, n]))
   return statusPanelsBeforeTheirOutputs(nodeMap, edges
-    .filter((edge) => (
-      nodeMap.get(edge.target)?.data.nodeType !== 'TransportDisplay'
-        || !parseDisplayWidgetPortId(String(edge.targetHandle ?? ''))
-    ))
+    .filter((edge) => {
+      const type = nodeMap.get(edge.target)?.data.nodeType
+      return !isPhoneLiveInput(type, edge.targetHandle)
+        && (type !== 'TransportDisplay' || !parseDisplayWidgetPortId(String(edge.targetHandle ?? '')))
+    })
     /*
      * A Touch node emits nothing of its own.
      *

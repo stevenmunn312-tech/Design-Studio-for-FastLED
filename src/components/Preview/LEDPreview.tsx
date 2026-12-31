@@ -31,6 +31,7 @@ import { graphConsumesAudio } from './previewAudioUsage'
 import { graphAudioCapabilityKind } from '../../state/audio/audioCapabilities'
 import { useDecoderAudioStore } from '../../state/audio/decoderAudioStore'
 import { consumeLiveBeats } from '../../state/audio/liveAudioSignal'
+import { publishPhoneLiveOutputs } from '../../state/evaluator/phoneLive'
 import { releaseWebRemotePresses } from '../../state/peripherals/webRemoteRuntime'
 import PreviewSpectrum from './PreviewSpectrum'
 import {
@@ -826,6 +827,9 @@ export default function LEDPreview() {
             }
         const { outputs, terminalFrame, routedByOutput, sawBeat } = pass
         const publishFullPass = pass.fullPass
+        // For Phone preview. A worker's answer counts once, when it arrives.
+        if (!workerFrame) publishPhoneLiveOutputs(graphNodes, graphNodes, outputs)
+        else if (arrived) publishPhoneLiveOutputs(graphNodes, workerClient!.answeredNodes, outputs)
         // For the first-launch showcase; see terminalFrameTap.ts. The worker
         // path has already set it.
         if (!workerFrame) terminalFrameTap.frame = terminalFrame

@@ -569,6 +569,13 @@ export function displaySpectrumHeights(spectrum: readonly number[], bars: number
   })
 }
 
+/** The heights a Spectrum draws for an audio value, or null when it is not one. */
+export function displayAudioHeights(value: unknown, bars: number): number[] | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const audio = value as { detectorSpectrum?: number[]; spectrum?: number[] }
+  return displaySpectrumHeights(audio.detectorSpectrum ?? audio.spectrum ?? [], bars)
+}
+
 /**
  * The words a Toggle shows on and off. The preview and `_cdToggleLabel` on the
  * glass both show the one its state names; a missing label reads as the

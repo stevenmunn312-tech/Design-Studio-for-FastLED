@@ -17,6 +17,11 @@ vi.mock('../previewEvaluation', async (importActual) => {
 import LEDPreview from '../LEDPreview'
 import { useGraphStore, type StudioNode } from '../../../state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../../state/nodeLibrary'
+import { createPhoneDocument } from '../../../state/displays/phoneDocument'
+import {
+  applyWebRemoteSnapshot, readPhoneLive, resetWebRemoteRuntime, snapshotWebRemotes, writeWebRemoteControl,
+} from '../../../state/peripherals/webRemoteRuntime'
+import { createPreviewWorkerHandler, type PreviewWorkerRequest } from '../previewWorker'
 
 const drawn = new Map<HTMLCanvasElement, number>()
 const fakeContext = (hit: () => void) => {
@@ -105,5 +110,73 @@ describe('the preview render loop', () => {
     expect(ticks.length).toBeGreaterThan(10)
     const settled = ticks.slice(3)
     expect(settled).toEqual(settled.map(() => settled[0]))
+  })
+})
+
+describe('live values for a phone page', () => {
+  const wire = (source: string, sourceHandle: string, target: string, targetHandle: string) => (
+    { id: `${source}-${target}-${targetHandle}`, source, sourceHandle, target, targetHandle })
+  /** A page whose Slider dims the output, and shows its own value. */
+  const loadPage = () => act(() => {
+    useGraphStore.getState().loadGraph(
+      [node('r', 'WebRemoteInput', { displayId: 'r' }), node('fill', 'SolidColor'), node('out', 'MatrixOutput', { width: 4, height: 4 })],
+      [wire('fill', 'frame', 'out', 'frame'), wire('r', 'remote:level', 'out', 'brightness'), wire('r', 'remote:level', 'r', 'widget:reading:value')],
+      { displayDocuments: { r: { ...createPhoneDocument('r', []), widgets: [
+        { id: 'level', type: 'Slider', label: 'Level', properties: { min: 0, max: 1, step: 0.01, initial: 0.25 } },
+        { id: 'reading', type: 'Numeric Readout', label: 'Reading', properties: {} },
+      ] } } } as never,
+    )
+  })
+  /** A worker that evaluates a request when the test says so. */
+  class HeldWorker {
+    static last: HeldWorker | null = null
+    onmessage: ((event: { data: unknown }) => void) | null = null
+    private readonly handle = createPreviewWorkerHandler()
+    private request: PreviewWorkerRequest | null = null
+    constructor() { HeldWorker.last = this }
+    postMessage(request: PreviewWorkerRequest) { this.request = structuredClone(request) }
+    terminate() {}
+    answer() {
+      const { request } = this
+      this.request = null
+      if (!request) return
+      // A real worker's controls are a copy of its own.
+      const controls = snapshotWebRemotes()
+      const response = structuredClone(this.handle(request))
+      applyWebRemoteSnapshot(controls)
+      this.onmessage?.({ data: response })
+    }
+  }
+  afterEach(() => { resetWebRemoteRuntime(); HeldWorker.last = null })
+
+  it('are kept from every pass on this thread', () => {
+    loadPage()
+    render(<LEDPreview />)
+    frames(2)
+    expect(readPhoneLive('r')).toEqual({ l: [0.25], f: null })
+    writeWebRemoteControl('r', 'level', 0.5)
+    frames(1)
+    expect(readPhoneLive('r')).toEqual({ l: [0.5], f: null })
+  })
+
+  it('are kept from the worker\'s answers, and not from one that comes after the remote went', () => {
+    vi.stubGlobal('Worker', HeldWorker)
+    loadPage()
+    render(<LEDPreview />)
+    frames(2)
+    writeWebRemoteControl('r', 'level', 0.75)
+    // The first answer was asked for before the drag, the second after it.
+    HeldWorker.last!.answer()
+    frames(1)
+    expect(readPhoneLive('r')).toEqual({ l: [0.25], f: null })
+    HeldWorker.last!.answer()
+    frames(1)
+    expect(readPhoneLive('r')).toEqual({ l: [0.75], f: null })
+
+    HeldWorker.last!.answer()
+    act(() => { useGraphStore.getState().onNodesChange([{ type: 'remove', id: 'r' }]) })
+    expect(readPhoneLive('r')).toBeNull()
+    frames(3)
+    expect(readPhoneLive('r')).toBeNull()
   })
 })

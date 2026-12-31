@@ -4,6 +4,8 @@ import { inputClampRange, resolveNodeNumericProperties, bypassPort, NODE_LIBRARY
 import { type Palette, type RGB, type Frame, samplePalette } from './palettes/ledColor'
 import { getCodeError as getCodeErrorFromSandbox } from './codeSandboxRuntime'
 import { DEFAULT_W, DEFAULT_H } from './evaluator/frames'
+import { evaluatePhoneLive, hasPhoneLive, PHONE_LIVE_OUTPUT } from './evaluator/phoneLive'
+import { isPhoneLiveInput } from './displays/phoneLive'
 import { inFramePass, markStateUsed, maybePruneEvaluatorState, withFramePass } from './evaluator/memory'
 import type { GroupRegistry, PortValue, AudioOverride, EvalContext, NodeEvaluator } from './evaluator/types'
 import { AUDIO_EVALUATORS } from '../nodes/audio/evaluate'
@@ -236,7 +238,7 @@ function createEvalNode(
     return out
   }
 
-  return evalNode
+  return { evalNode, input }
 }
 
 // ── Public entry points ───────────────────────────────────────────────────────
@@ -249,9 +251,9 @@ const evaluateGroup: EvalContext['evaluateGroup'] = (
 ) => {
   const terminal = nodes.find((node) => node.data.nodeType === 'GroupOutput')
   if (!terminal) return {}
-  const evaluate = createEvalNode(nodes, edges, tick, gridW, gridH, groups,
+  const { evalNode } = createEvalNode(nodes, edges, tick, gridW, gridH, groups,
     instancePrefix, groupStack, groupInputs, audioOverride, null, trusted, capabilityNodes, elapsedTick, groupInputTypes)
-  return evaluate(terminal.id)
+  return evalNode(terminal.id)
 }
 
 export function evaluateGraph(
@@ -285,7 +287,7 @@ export function evaluateGraph(
   // the pooled one. A nested call returns the pooled frame to its pass.
   const outermost = !inFramePass()
   return withFramePass(() => {
-    const evalNode = createEvalNode(nodes, edges, tick, gridW, gridH, groups, instancePrefix, groupStack, groupInputs, audioOverride, null, trusted, capabilityNodes, elapsedTick, groupInputTypes)
+    const { evalNode } = createEvalNode(nodes, edges, tick, gridW, gridH, groups, instancePrefix, groupStack, groupInputs, audioOverride, null, trusted, capabilityNodes, elapsedTick, groupInputTypes)
     // Render only what reaches an explicit terminal: a GroupOutput inside a group
     // subgraph, or a MatrixOutput at the root, each passing through its `frame`
     // input. A graph with no terminal previews nothing — the canvas falls back to
@@ -324,7 +326,7 @@ export function evaluateScalarSeries(
   if (nodes.length === 0) return ticks.map(() => 0)
   const shared = buildEvalMaps(nodes, edges)
   return ticks.map((tick) => withFramePass(() => {
-    const evalNode = createEvalNode(nodes, edges, tick, gridW, gridH, {}, '__scope__/', new Set(), {}, null, shared, trusted)
+    const { evalNode } = createEvalNode(nodes, edges, tick, gridW, gridH, {}, '__scope__/', new Set(), {}, null, shared, trusted)
     const v = evalNode(nodeId)?.[portId]
     return typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : 0
   }))
@@ -387,9 +389,12 @@ function hotNodeIds(nodes: StudioNode[], edges: StudioEdge[]): Set<string> {
     // case to what HOT_NODE_TYPES covers.
     const liveCustomDisplay = nodeType === 'TransportDisplay'
       && edges.some((edge) => edge.target === n.id && edge.targetHandle?.startsWith('widget:'))
+    // So does a phone page with something wired into a live item.
+    const livePhonePage = hasPhoneLive(n)
+      && edges.some((edge) => edge.target === n.id && isPhoneLiveInput(nodeType, edge.targetHandle))
     // Authored group terminals are not NODE_LIBRARY definitions. Their typed
     // outputs still need every frame while the group itself is open for editing.
-    if (HOT_NODE_TYPES.has(nodeType) || liveCustomDisplay || nodeType === 'GroupOutput') {
+    if (HOT_NODE_TYPES.has(nodeType) || liveCustomDisplay || livePhonePage || nodeType === 'GroupOutput') {
       hot.add(n.id)
       pending.push(n.id)
     }
@@ -449,13 +454,19 @@ export function evaluateGraphFull(
   return withFramePass(() => {
     const outputs = new Map<string, Record<string, unknown>>()
     if (nodes.length === 0) return { frame: null, outputs }
-    const evalNode = createEvalNode(
+    const { evalNode, input } = createEvalNode(
       nodes, edges, tick, gridW, gridH, groups, instancePrefix, new Set(), groupInputs, audioOverride, null, trusted, nodes, elapsedTick,
     )
     const hot = auxNodes ? null : hotNodeIds(nodes, edges)
     for (const n of nodes) {
       if (hot && !hot.has(n.id)) continue
       outputs.set(n.id, evalNode(n.id))
+    }
+    // After every node, so a page can show what its own controls did.
+    for (const n of nodes) {
+      const ports = outputs.get(n.id)
+      if (!ports || !hasPhoneLive(n)) continue
+      outputs.set(n.id, { ...ports, [PHONE_LIVE_OUTPUT]: evaluatePhoneLive(n, (portId) => input(n.id, portId, null)) })
     }
     const outputNode = nodes.find(n => {
       const nt = (n.data as { nodeType?: string }).nodeType

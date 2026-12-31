@@ -5,6 +5,7 @@ import { EVALUATOR_STORES } from './evaluatorStores'
 import { playerPositionMs, usePlayerTransport, type PreviewPlayerCommand } from '../../state/player/playerTransport'
 import { graphReadState, setGraphReader, type GraphReadState } from '../../state/graphReader'
 import { applyWebRemoteSnapshot, snapshotWebRemotes, type WebRemoteSnapshot } from '../../state/peripherals/webRemoteRuntime'
+import { PHONE_LIVE_OUTPUT } from '../../state/evaluator/phoneLive'
 import type { AudioCapabilityKind } from '../../state/audio/audioCapabilities'
 import { openGroupInputsFor } from '../../state/evaluator/openGroupInputs'
 import { evaluatePreviewPasses, selectPreviewRoute, type PreviewRouteBuffers } from './previewEvaluation'
@@ -113,7 +114,8 @@ export interface PreviewWorkerResponse {
   sawBeat: boolean
   /** Every evaluated node's ports, on a full pass or a beat, frames packed. */
   outputs: [string, Record<string, unknown>][] | null
-  /** The ports of Master Speed and the Stereo VU, on every pass. */
+  /** The ports of Master Speed, the Stereo VU and every Web Remote with live
+   *  items, on every pass. */
   liveOutputs: [string, Record<string, unknown>][]
   /** Presses this pass made on the player transport, for the main thread. */
   playerCommands: PreviewPlayerCommand[]
@@ -356,7 +358,8 @@ export function createPreviewWorkerHandler(): (request: PreviewWorkerRequest) =>
       const liveOutputs: [string, Record<string, unknown>][] = []
       for (const [id, ports] of result.outputs) {
         const type = String(nodeById.get(id)?.data.nodeType ?? '')
-        if (EVERY_FRAME_OUTPUT_TYPES.has(type)) liveOutputs.push([id, postablePorts(ports, take)])
+        // Phone preview runs on the main thread, whatever the pass was for.
+        if (EVERY_FRAME_OUTPUT_TYPES.has(type) || PHONE_LIVE_OUTPUT in ports) liveOutputs.push([id, postablePorts(ports, take)])
       }
       return {
         ...base,

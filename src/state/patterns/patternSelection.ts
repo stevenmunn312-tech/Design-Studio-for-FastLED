@@ -124,6 +124,13 @@ export function isPatternSelect(value: unknown): value is PatternSelectValue {
     && typeof (value as PatternSelectValue).activeIndex === 'number'
 }
 
+/** The running pattern as a Pattern Browser shows it, its place counted from one, or null with none running. */
+export function shownPattern(value: unknown): { name: string; place: number; count: number } | null {
+  if (!isPatternSelect(value) || !(value.activeIndex >= 0)) return null
+  const { names, ids, activeIndex, count } = value
+  return { name: names[activeIndex] || ids[activeIndex] || 'Unnamed pattern', place: activeIndex + 1, count }
+}
+
 export function blankPatternCursor(): PatternCursor {
   return { id: '', index: -1 }
 }

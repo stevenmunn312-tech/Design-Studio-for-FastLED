@@ -3,6 +3,8 @@ import { render } from '@testing-library/react'
 import DisplayWidgetPreview from '../DisplayWidgetPreview'
 import { DEFAULT_DISPLAY_THEME, type DisplayWidget } from '../../../state/displays/displayDocument'
 import { DISPLAY_WIDGET_LIBRARY } from '../../../state/displays/displayRegistry'
+import { displayWidgetVisualState } from '../../../state/displays/displayTheme'
+import { PHONE_LIVE_VECTORS } from '../../../state/peripherals/__tests__/phoneLiveVectors'
 
 const PLAY = 'control:01-neon-orbit:play-pause'
 
@@ -265,5 +267,35 @@ describe('display widget preview, as the glass draws it', () => {
     expect(browser.container.textContent).toBe('Blaze2 of 2')
     expect(browser.container.textContent).not.toContain('✦')
     expect(draw(widget('Pattern Browser', { showOrdinal: false })).container.textContent).toBe('No patterns')
+  })
+})
+
+/*
+ * The phone page is held to `shown` in the live value table, so the table is
+ * held to what this component draws. Left out: a missing number or colour,
+ * for which the designer draws an example, and text longer than the board
+ * keeps, which is cut before the glass and not here.
+ */
+describe('the live value table', () => {
+  const drawnRows = PHONE_LIVE_VECTORS.filter(({ item, value, encoded }) => (
+    typeof encoded === 'string' ? encoded === value
+      : encoded !== null ? !(Array.isArray(encoded) && encoded[0].length > 40)
+        : ['Text', 'Marquee', 'Pattern Browser', 'Status Indicator'].includes(item.type)
+          || (item.type === 'Numeric Readout' && value !== null)))
+
+  it.each(drawnRows)('names the words a panel draws: $name', ({ item, properties, value, shown }) => {
+    const drawn = widget(item.type, properties)
+    const { container } = render(
+      <DisplayWidgetPreview
+        widget={drawn}
+        renderer={DISPLAY_WIDGET_LIBRARY[item.type].previewRenderer}
+        theme={DEFAULT_DISPLAY_THEME}
+        state={displayWidgetVisualState(drawn, value)}
+        value={item.type === 'Chart' ? [value] : value ?? undefined}
+        phone
+      />,
+    )
+    // A Pattern Browser draws its two lines as two elements.
+    expect(container.textContent).toBe(item.type === 'Pattern Browser' ? shown.replace('\n', '') : shown)
   })
 })

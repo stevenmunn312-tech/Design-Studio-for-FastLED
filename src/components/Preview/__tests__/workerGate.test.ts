@@ -147,6 +147,18 @@ describe('preview worker gate', () => {
     }
   })
 
+  it('keeps a graph with a Web Remote in the worker', () => {
+    const remote = node('r', 'WebRemoteInput', { displayId: 'r', phoneLive: [
+      { widgetId: 'level', type: 'Numeric Readout', dataType: 'float', field: null },
+      { widgetId: 'lit', type: 'Status Indicator', dataType: 'bool', field: 'lit' },
+    ] })
+    const graph = [remote, node('sum', 'Math'), node('out', 'MatrixOutput')]
+    const edges = [edge('sum', 'result', 'r', 'widget:level:value'), edge('out', 'display', 'r', 'display')]
+    expect(workerEvaluable(graph, edges, {})).toEqual({ groupIds: [] })
+    // Its live items read no store of their own, either.
+    expect(unsentReadsWhile(() => { evaluateGraphFull(graph, edges, 1, 4, 4) })).toEqual([])
+  })
+
   it('follows groups and refuses one that holds a refused type', () => {
     const inner = { nodes: [node('i', 'Plasma'), node('o', 'GroupOutput')], edges: [] }
     const deep = { nodes: [node('m', 'TouchInput')], edges: [] }

@@ -12,8 +12,13 @@
  *
  * The preview worker has a copy of its own, filled from the snapshot each
  * request carries: nothing in the worker writes a control.
+ *
+ * The page's live values go the other way: the last pass's, kept here for the
+ * phone. They change on most frames, so they move no revision and a reader
+ * polls them, as a phone does.
  */
 
+import type { PhoneLiveValues } from '../displays/phoneLive'
 import type { PhoneState } from './phonePage/phonePageHtml'
 import { webRemoteStartState, type WebRemoteControl, type WebRemoteState } from './webRemote'
 
@@ -28,6 +33,7 @@ interface ControlRuntime {
 }
 
 const remotes = new Map<string, Map<string, ControlRuntime>>()
+const liveValues = new Map<string, PhoneLiveValues>()
 const revisions = new Map<string, number>()
 const listeners = new Map<string, Set<() => void>>()
 
@@ -138,8 +144,25 @@ export function forgetWebRemoteControl(nodeId: string, controlId: string): void 
   if (remotes.get(nodeId)?.delete(controlId)) bump(nodeId)
 }
 
+/** Keep what a pass read for the live items of a remote's page. */
+export function publishPhoneLive(nodeId: string, values: PhoneLiveValues): void {
+  liveValues.set(nodeId, values)
+}
+
+/** The last values of a remote's live items, or null before the first pass. */
+export function readPhoneLive(nodeId: string): PhoneLiveValues | null {
+  return liveValues.get(nodeId) ?? null
+}
+
+/** Forget the live values of one remote, or of every remote. */
+export function forgetPhoneLive(nodeId?: string): void {
+  if (nodeId === undefined) liveValues.clear()
+  else liveValues.delete(nodeId)
+}
+
 /** Clear one remote, or every remote. */
 export function resetWebRemoteRuntime(nodeId?: string): void {
+  forgetPhoneLive(nodeId)
   if (nodeId === undefined) {
     const ids = [...remotes.keys()]
     remotes.clear()

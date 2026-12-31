@@ -301,6 +301,14 @@ Design context: [networking](../../design/networking.md#web-remote).
   `pageWireRefusal` first. The limits are held at edits and wires, never at
   load, so a file past them opens whole and still takes edits that add no live
   item.
+- **Live values are a second phase** (`evaluator/phoneLive.ts`). The remote's own
+  evaluator samples controls only; `evaluateGraphFull` reads the live inputs after
+  every node, and `orderingEdges` drops the wires into them, so a control may feed
+  a reading on its own page. Read `phoneLive` through `heldPhoneLive`, which bounds
+  a damaged list and keeps each item's index. A reading crosses to the phone as
+  `encodePhoneLiveValue` makes it, and `phoneLiveVectors.ts` is the one table the
+  preview, page script and firmware are held to. The preview's last values live in
+  `webRemoteRuntime.ts` and go with the node, its item list or the project.
 - **Undo.** A page's wires are graph history, unlike a Touch node's: a designer
   undo returns only those of the controls and live items it brings back, and
   either kind of step leaves out a wire that would pass the live item limit

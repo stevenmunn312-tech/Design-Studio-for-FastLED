@@ -71,6 +71,12 @@ export class PreviewWorkerClient {
     return !this.inFlight && !this.failed
   }
 
+  /** The nodes the newest answer was evaluated from: one request is in
+   *  flight at a time, and its answer is taken before the next is posted. */
+  get answeredNodes(): readonly StudioNode[] {
+    return this.lastNodes ?? []
+  }
+
   post(frame: PreviewWorkerFrame): void {
     if (!this.idle) return
     const request: PreviewWorkerRequest = {

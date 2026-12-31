@@ -82,6 +82,7 @@ import {
   appendPhoneControl, carryPhoneControls, createPhoneDocument, isPhoneDocument, NO_PAGE_ROOM, patchPhoneControl,
   phoneDocumentControls,
 } from './displays/phoneDocument'
+import { samePhoneLive } from './displays/phoneLive'
 import {
   placeTouchControlIn,
   touchControlDisplayId,
@@ -128,7 +129,7 @@ import {
   type WebRemoteControl,
   type WebRemoteControlType,
 } from './peripherals/webRemote'
-import { forgetWebRemoteControl, writeWebRemoteControl } from './peripherals/webRemoteRuntime'
+import { forgetPhoneLive, forgetWebRemoteControl, writeWebRemoteControl } from './peripherals/webRemoteRuntime'
 import { STEREO_VU_RAIL_COUNT_KEYS } from './audio/stereoVuSizing'
 import { audioCapabilityIntent, type AudioCapabilityKind } from './audio/audioCapabilities'
 import type { RtcTimeSource } from './peripherals/rtc'
@@ -4581,32 +4582,39 @@ useGraphStore.subscribe((state, previous) => {
   useDisplayRuntimeStore.getState().retainDisplayWidgets(live)
 })
 
-/** Every Web Remote's saved control list, the open graph read from the canvas. */
-function webRemoteControlLists(
+/** Every Web Remote's properties, the open graph read from the canvas. */
+function webRemoteProperties(
   state: Pick<GraphState, 'nodes' | 'graphData' | 'activeGraphId'>,
-): Map<string, unknown> {
+): Map<string, Record<string, unknown>> {
   const closed = Object.entries(state.graphData)
     .filter(([graphId]) => graphId !== state.activeGraphId)
     .flatMap(([, graph]) => graph.nodes)
   return new Map([...state.nodes, ...closed]
     .filter((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE)
-    .map((node) => [node.id, (node.data.properties as Record<string, unknown>).controls]))
+    .map((node) => [node.id, node.data.properties as Record<string, unknown>]))
 }
 
 /*
  * A preview value lasts as long as its control. A new control can take the id
  * of a removed one, and the node, the designer, undo and a load can each drop
- * one, so this compares the lists rather than trusting each writer.
+ * one, so this compares the lists rather than trusting each writer. The page's
+ * live values are a list by place, so they last as long as the whole list.
  */
 useGraphStore.subscribe((state, previous) => {
   if (state.nodes === previous.nodes && state.graphData === previous.graphData) return
-  const now = webRemoteControlLists(state)
-  for (const [nodeId, before] of webRemoteControlLists(previous)) {
-    const after = now.get(nodeId)
+  // Another project can have the same remote with the same items.
+  if (state.workspaceLoadCount !== previous.workspaceLoadCount) forgetPhoneLive()
+  const now = webRemoteProperties(state)
+  for (const [nodeId, held] of webRemoteProperties(previous)) {
+    const kept = now.get(nodeId)
+    if (kept === held) continue
+    if (!samePhoneLive(kept?.phoneLive, held.phoneLive)) forgetPhoneLive(nodeId)
+    const before = held.controls
+    const after = kept?.controls
     if (after === before) continue
-    const kept = new Set(normalizeWebRemoteControls(after).map((control) => control.id))
+    const ids = new Set(normalizeWebRemoteControls(after).map((control) => control.id))
     for (const { id } of normalizeWebRemoteControls(before)) {
-      if (!kept.has(id)) forgetWebRemoteControl(nodeId, id)
+      if (!ids.has(id)) forgetWebRemoteControl(nodeId, id)
     }
   }
 })

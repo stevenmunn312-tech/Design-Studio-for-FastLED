@@ -244,6 +244,18 @@ export function formatNumberText(value: number, format: NumberTextFormat): strin
   return format.prefix + sign + wholeText + fractionText + format.suffix
 }
 
+/** A Timecode's seconds as M:SS, or H:MM:SS past an hour. `_cdFormatTime` prints the same. */
+export function formatTimecodeText(seconds: number, showHours: boolean): string {
+  if (!Number.isFinite(seconds)) return DISPLAY_TEXT_NO_READING
+  const whole = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(whole / 3600)
+  const minutes = Math.floor((whole % 3600) / 60)
+  const rest = whole % 60
+  return showHours || hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
+    : `${minutes}:${String(rest).padStart(2, '0')}`
+}
+
 /** The clock readings `FormatDateTime` can render. */
 export type DateTimeTextMode =
   | 'HH:MM'

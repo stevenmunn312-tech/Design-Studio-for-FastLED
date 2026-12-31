@@ -94,7 +94,9 @@ store-reading helper (colour imports `toggleTapPress`, which reads
   `post`) and only by the main-thread pass otherwise, so each beat is in
   exactly one pass. A beat seen in the worker returns as `sawBeat` and the
   answer then carries every node's ports so previews publish on that frame.
-- **Master Speed and the VU** come back on every answer (`liveOutputs`). A
+- **Master Speed, the VU and a Web Remote's live values** come back on every
+  answer (`liveOutputs`). Live values are a list by place, so the loop drops an
+  answer whose graph held another list (`answeredNodes`). A
   group open on the canvas runs in the worker too: the main thread resolves the
   root graph's audio source (`openGroupAudioKind`) and the worker binds the
   group's audio inputs (`openGroupInputsFor`).

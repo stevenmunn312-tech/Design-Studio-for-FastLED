@@ -15,7 +15,7 @@ import {
   displayChartPoints,
   displayChartUnit,
   displaySpectrumBars,
-  displaySpectrumHeights,
+  displayAudioHeights,
   displayTextEntryStart,
   displayStepDecimals,
   displayStepKeyWidth,
@@ -35,9 +35,9 @@ import {
 import { rangePosition } from '../../state/rangeScale'
 import { displayAsset, displayAssetUrl } from '../../state/displays/displayAssets'
 import { displayWidgetTextTokens, resolveDisplayThemeTokens } from '../../state/displays/displayTheme'
-import { displayPanelText, formatNumberText, normalizeNumberFormat } from '../../state/displays/displayText'
+import { displayPanelText, formatNumberText, formatTimecodeText, normalizeNumberFormat } from '../../state/displays/displayText'
 import { hexToRgb, rgbToHex } from '../../state/palettes/customPalette'
-import { isPatternSelect } from '../../state/patterns/patternSelection'
+import { shownPattern } from '../../state/patterns/patternSelection'
 import styles from './DisplayWidgetPreview.module.css'
 
 /**
@@ -210,16 +210,6 @@ function colorValue(value: unknown): string {
   return '#36c8ff'
 }
 
-function timecode(seconds: number, showHours: boolean): string {
-  const whole = Math.max(0, Math.floor(seconds))
-  const hours = Math.floor(whole / 3600)
-  const minutes = Math.floor((whole % 3600) / 60)
-  const rest = whole % 60
-  return showHours || hours > 0
-    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
-    : `${minutes}:${String(rest).padStart(2, '0')}`
-}
-
 /**
  * The optional icon a Button or Toggle carries, honouring its `presentation`.
  *
@@ -333,7 +323,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
       return <span className={styles.numeric} style={textStyle}>{glass(formatNumberText(reading, normalizeNumberFormat(widget.properties)))}</span>
     }
     case 'timecode':
-      return <span className={styles.numeric} style={textStyle}>{timecode(numericValue(value, 83), boolProperty(widget, 'showHours'))}</span>
+      return <span className={styles.numeric} style={textStyle}>{formatTimecodeText(numericValue(value, 83), boolProperty(widget, 'showHours'))}</span>
     case 'progress':
       return <span className={styles.track} style={fillStyle}><span className={styles.fill} /></span>
     case 'meter': {
@@ -358,12 +348,9 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
       )
     }
     case 'pattern-browser': {
-      const selection = isPatternSelect(value) ? value : null
-      const index = selection ? selection.activeIndex : -1
-      const name = selection && index >= 0
-        ? selection.names[index] || selection.ids[index] || 'Unnamed pattern'
-        : DISPLAY_PATTERN_BROWSER_EMPTY
-      const ordinal = selection && index >= 0 ? displayPatternOrdinal(index + 1, selection.count) : displayPatternOrdinal(0, 0)
+      const shown = shownPattern(value)
+      const name = shown?.name ?? DISPLAY_PATTERN_BROWSER_EMPTY
+      const ordinal = displayPatternOrdinal(shown?.place ?? 0, shown?.count ?? 0)
       // One label in one size on the glass: the name, and under it its place.
       return (
         <span className={styles.pattern} style={textStyle}>
@@ -528,12 +515,8 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
     }
     case 'spectrum': {
       const bars = displaySpectrumBars(widget)
-      const audio = value && typeof value === 'object' && !Array.isArray(value)
-        ? value as { detectorSpectrum?: number[]; spectrum?: number[] }
-        : null
-      const heights = audio
-        ? displaySpectrumHeights(audio.detectorSpectrum ?? audio.spectrum ?? [], bars)
-        : Array.from({ length: bars }, (_, index) => 0.85 * (1 - index / bars) + 0.1)
+      const heights = displayAudioHeights(value, bars)
+        ?? Array.from({ length: bars }, (_, index) => 0.85 * (1 - index / bars) + 0.1)
       return (
         <svg className={styles.chart} viewBox={`0 0 ${bars} 1`} preserveAspectRatio="none" aria-hidden="true">
           {heights.map((height, index) => (

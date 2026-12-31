@@ -27,7 +27,9 @@ import type { DisplayDocument } from '../displays/displayDocument'
 import { NODE_LIBRARY, libraryDefaults } from '../nodeLibrary'
 import { normalizeWebRemoteControls } from '../peripherals/webRemote'
 import { useUiStore } from '../uiStore'
-import { readWebRemoteControl, resetWebRemoteRuntime, writeWebRemoteControl } from '../peripherals/webRemoteRuntime'
+import {
+  publishPhoneLive, readPhoneLive, readWebRemoteControl, resetWebRemoteRuntime, writeWebRemoteControl,
+} from '../peripherals/webRemoteRuntime'
 import { captureWorkspace } from '../workspacePersistence'
 import { generateCpp } from '../../codegen/cppGenerator'
 import { buildProjectSnapshot, parseProjectFile, serializeProject } from '../../utils/projectFileIO'
@@ -1400,5 +1402,37 @@ describe('the preview values of controls that leave a remote', () => {
     expect(value(id)).toBe(true)
     removeWebRemoteControl('r', id)
     expect(value(id)).toBe('start')
+  })
+})
+
+describe('the preview\'s live values', () => {
+  const VALUES = { l: [5], f: null }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetWebRemoteRuntime()
+    load([node('r', 'WebRemoteInput', { controls: [LEVEL] }), node('sum', 'Math')])
+    createPhoneDesign('r')
+    design((page) => addDisplayWidget(page, 'Numeric Readout'))
+    settle()
+    publishPhoneLive('r', VALUES)
+  })
+  afterEach(() => { vi.useRealTimers(); resetWebRemoteRuntime() })
+
+  it('stay through an edit that leaves the live items as they are', () => {
+    updateWebRemoteControl('r', 'level', { label: 'Glow' })
+    design((page) => place(page, 'level', 80))
+    expect(readPhoneLive('r')).toEqual(VALUES)
+  })
+
+  it.each<[string, () => void]>([
+    ['the page gains a live item', () => design((page) => addDisplayWidget(page, 'Arc Gauge'))],
+    ['an undo takes the live item away', undo],
+    ['the design is removed', () => removePhoneDesign('r')],
+    ['the remote is deleted', () => store().onNodesChange([{ type: 'remove', id: 'r' }])],
+    ['a project with the same remote and items is opened', () => reload(save())],
+    ['the remote\'s runtime is reset', () => resetWebRemoteRuntime('r')],
+  ])('go when %s', (_what, change) => {
+    change()
+    expect(readPhoneLive('r')).toBeNull()
   })
 })
