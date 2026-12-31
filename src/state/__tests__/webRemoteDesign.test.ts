@@ -21,6 +21,7 @@ import {
   addDisplayScreen, addDisplayWidget, createDisplayDocument, removeDisplayScreen, removeDisplayWidget,
 } from '../displays/displayEditor'
 import { createPhoneDocument, patchPhoneControl, phoneDocumentControls } from '../displays/phoneDocument'
+import { phoneLiveInputs, phoneLiveItems } from '../displays/phoneLive'
 import { ownsDesign, panelsNamingDocument, phoneRemoteFor } from '../displays/mountedDisplays'
 import type { DisplayDocument } from '../displays/displayDocument'
 import { NODE_LIBRARY, libraryDefaults } from '../nodeLibrary'
@@ -28,6 +29,7 @@ import { normalizeWebRemoteControls } from '../peripherals/webRemote'
 import { useUiStore } from '../uiStore'
 import { readWebRemoteControl, resetWebRemoteRuntime, writeWebRemoteControl } from '../peripherals/webRemoteRuntime'
 import { captureWorkspace } from '../workspacePersistence'
+import { generateCpp } from '../../codegen/cppGenerator'
 import { buildProjectSnapshot, parseProjectFile, serializeProject } from '../../utils/projectFileIO'
 
 type Workspace = ReturnType<typeof captureWorkspace>
@@ -98,7 +100,14 @@ function expectWhole() {
   expect(Object.keys(documents()).sort()).toEqual([...named].sort())
   for (const entry of store().nodes) {
     const page = documents()[String(entry.data.properties.displayId ?? '')]
-    if (entry.data.nodeType === 'WebRemoteInput' && page) expect(controls(entry.id)).toEqual(phoneDocumentControls(page))
+    if (entry.data.nodeType !== 'WebRemoteInput') continue
+    if (page) expect(controls(entry.id)).toEqual(phoneDocumentControls(page))
+    // Its inputs and live items are the page's, and every wire in has its input.
+    const wired = new Set(store().edges.filter(({ target }) => target === entry.id).map((wire) => wire.targetHandle!))
+    const inputs = (entry.data.inputs as { id: string }[]).map((port) => port.id)
+    expect(inputs.sort()).toEqual((page ? phoneLiveInputs(page) : []).map((port) => port.id).sort())
+    expect(entry.data.properties.phoneLive).toEqual(page ? phoneLiveItems(page, wired) : undefined)
+    for (const handle of wired) expect(inputs).toContain(handle)
   }
   const inputs = store().edges.map((entry) => `${entry.target}:${entry.targetHandle}`)
   expect(new Set(inputs).size).toBe(inputs.length)
@@ -141,7 +150,7 @@ const place = (page: DisplayDocument, id: string, y: number, more = {}): Display
 const widgetOf = (id: string) => doc().widgets.find((widget) => widget.id === id)
 const removeLevel = () => { settle(); removeWebRemoteControl('r', 'level'); settle() }
 /** Everything a step on a designed remote holds. */
-const state = () => structuredClone({ page: doc(), node: propsOf('r'), ports: ports(), wires: wires().sort() })
+const state = () => structuredClone({ page: doc(), node: propsOf('r'), ports: ports(), inputs: nodeOf('r').data.inputs, wires: wires().sort() })
 
 let before: ReturnType<typeof wires>
 
@@ -708,6 +717,7 @@ describe('a Web Remote page design', () => {
       load([
         node('r', 'WebRemoteInput', { controls: [LEVEL, ON] }),
         node('out', 'MatrixOutput'), node('lit', 'MatrixOutput', { enabled: true }), node('correct', 'Gamma'),
+        node('math', 'Math'), node('words', 'FormatNumber'), node('clock', 'RTCInput'),
       ], [edge('r', 'remote:level', 'out', 'brightness')])
       const some = () => controls()[pick(controls().length)]?.id
       const past = () => useGraphStore.temporal.getState().pastStates.length
@@ -738,6 +748,14 @@ describe('a Web Remote page design', () => {
         () => store().edges[0] && store().onEdgesChange([{ type: 'remove', id: store().edges[pick(store().edges.length)].id }]),
         () => createPhoneDesign('r'),
         () => createPhoneDesign('r'),
+        () => {
+          const inputs = nodeOf('r').data.inputs as { id: string; dataType: string }[]
+          const into = inputs[pick(inputs.length || 1)]
+          if (!into) return
+          const [source, sourceHandle] = into.dataType === 'display' ? ['clock', 'display']
+            : into.dataType === 'string' ? ['words', 'text'] : ['math', 'result']
+          store().onConnect({ source, sourceHandle, target: 'r', targetHandle: into.id })
+        },
         () => pick(3) === 0 && removePhoneDesign('r'),
       ]
       const turns: (() => unknown)[] = [
@@ -745,6 +763,17 @@ describe('a Web Remote page design', () => {
         () => redesign((page) => (some() ? place(page, some(), 80 * pick(4)) : page)),
         () => redesign((page) => (some() ? removeDisplayWidget(page, some()) : page)),
         () => redesign((page) => addDisplayWidget(page, (['Dial', 'Text', 'Container', 'Toggle'] as const)[pick(4)])),
+        () => redesign((page) => addDisplayWidget(page, (['Numeric Readout', 'Marquee', 'Pattern Browser'] as const)[pick(3)])),
+        () => redesign((page) => {
+          const at = pick(page.widgets.length || 1)
+          return page.widgets[at] ? removeDisplayWidget(page, page.widgets[at].id) : page
+        }),
+        () => redesign((page) => ({
+          ...page,
+          widgets: page.widgets.map((widget) => (widget.type === 'Text' || widget.type === 'Numeric Readout'
+            ? { ...widget, properties: { ...widget.properties, source: ['graph', widget.type === 'Text' ? 'time' : 'hour'][pick(2)] } }
+            : widget)),
+        })),
         () => redesign((page) => (page.screens.length > 1
           ? removeDisplayScreen(page, page.screens[1].id) : addDisplayScreen(page).document)),
         () => {
@@ -929,6 +958,274 @@ describe('a Web Remote page design', () => {
     expect(controls()).toMatchObject([{ id: 'on', label: 'Power', properties: { initial: true } }])
     expect(ports().map((port) => port.id)).not.toContain('remote:level')
     expect(wires()).toEqual([['r', 'remote:on', 'lit', 'enabled']])
+  })
+})
+
+describe('live wires into a designed remote', () => {
+  const NEW_WIDGETS = ['Numeric Readout', 'Status Indicator', 'Text'] as const
+  const inputs = (id = 'r') => (nodeOf(id).data.inputs as { id: string }[]).map((port) => port.id)
+  const live = (id = 'r') => (propsOf(id).phoneLive as { widgetId: string }[]).map((item) => item.widgetId)
+  const VALUE = 'widget:numeric-readout:value'
+  const WORDS = 'widget:text:value'
+  const connect = (source: string, sourceHandle: string, target: string, targetHandle: string) => (
+    store().onConnect({ source, sourceHandle, target, targetHandle }))
+  const into = () => wires().filter(([, , target]) => target === 'r').map((wire) => wire[3]).sort()
+  const bind = (page: DisplayDocument, id: string, source: string): DisplayDocument => ({
+    ...page, widgets: page.widgets.map((widget) => (widget.id === id ? { ...widget, properties: { ...widget.properties, source } } : widget)),
+  })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useGraphStore.setState({
+      activeGraphId: ROOT_GRAPH_ID, graphs: { [ROOT_GRAPH_ID]: { id: ROOT_GRAPH_ID, name: 'Main' } }, graphData: {},
+    })
+    load([
+      node('r', 'WebRemoteInput', { controls: [LEVEL, ON] }), node('out', 'MatrixOutput'),
+      node('math', 'Math'), node('words', 'FormatNumber'), node('clock', 'RTCInput'), node('more', 'FormatNumber'),
+    ], [edge('r', 'remote:level', 'out', 'brightness')])
+    createPhoneDesign('r')
+    design((page) => NEW_WIDGETS.reduce((next, type) => addDisplayWidget(next, type), page))
+    connect('math', 'result', 'r', VALUE)
+    connect('words', 'text', 'r', WORDS)
+    settle()
+  })
+
+  afterEach(() => { settle(); vi.useRealTimers() })
+
+  it('puts the inputs, live items and sources on the node', () => {
+    expect(inputs()).toEqual([VALUE, 'widget:status-indicator:value', WORDS])
+    expect(live()).toEqual(['numeric-readout', 'status-indicator', 'text'])
+    expect(remote().widgetSources).toEqual({})
+    design((page) => bind(page, 'status-indicator', 'valid'))
+    expect(inputs()).toEqual(['display', VALUE, WORDS])
+    expect(remote().widgetSources).toEqual({ 'status-indicator': { field: 'valid', roles: ['value'] } })
+  })
+
+  it.each<[string, () => void]>([
+    ['its wire is removed', () => store().removeEdge(store().edges.find((e) => e.targetHandle === WORDS)!.id)],
+    ['its wire is deleted by key', () => store().onEdgesChange([{ type: 'remove', id: store().edges.find((e) => e.targetHandle === WORDS)!.id }])],
+    ['its input is disconnected', () => store().disconnectInput('r', WORDS)],
+    ['its source is disconnected', () => store().disconnectNode('words')],
+    ['its source is deleted', () => store().deleteNode('words')],
+    ['its source is deleted from the bench', () => store().removeNodeCompletely('words')],
+  ])('stops counting a Text when %s, and undo counts it again', (_how, unwire) => {
+    unwire()
+    expect(live()).toEqual(['numeric-readout', 'status-indicator'])
+    expect(into()).toEqual([VALUE])
+    undo()
+    expect(live()).toContain('text')
+    expect(into()).toEqual([VALUE, WORDS])
+  })
+
+  it('counts a Text wired from another view, and one whose wire was moved', () => {
+    store().removeEdge(store().edges.find((e) => e.targetHandle === WORDS)!.id)
+    store().connectRoot({ source: 'more', sourceHandle: 'text', target: 'r', targetHandle: WORDS })
+    expect(live()).toContain('text')
+    design((page) => addDisplayWidget(page, 'Marquee'))
+    const wire = store().edges.find((e) => e.targetHandle === WORDS)!
+    store().reconnectNoodle(wire, { source: 'more', sourceHandle: 'text', target: 'r', targetHandle: 'widget:marquee:value' })
+    expect(live()).toEqual(['numeric-readout', 'status-indicator', 'marquee'])
+  })
+
+  it('keeps live wires through save and load', () => {
+    design((page) => bind(page, 'status-indicator', 'valid'))
+    connect('clock', 'display', 'r', 'display')
+    const held = wires()
+    const ports = nodeOf('r').data.inputs
+    const properties = structuredClone(remote())
+    reload(save())
+    expect(wires()).toEqual(held)
+    expect(nodeOf('r').data.inputs).toEqual(ports)
+    expect(remote()).toEqual(properties)
+  })
+
+  it('keeps the order Tidy gave its inputs through a load and an edit', () => {
+    const turned = [...(nodeOf('r').data.inputs as unknown[])].reverse()
+    useGraphStore.setState((s) => ({
+      nodes: s.nodes.map((entry) => (entry.id === 'r' ? { ...entry, data: { ...entry.data, inputs: turned } } : entry)) as StudioNode[],
+    }))
+    reload(save())
+    expect(nodeOf('r').data.inputs).toEqual(turned)
+    design((page) => ({ ...page, gridSize: 8, widgets: page.widgets.map((widget) => ({ ...widget, label: `${widget.label}!` })) }))
+    expect(inputs()).toEqual((turned as { id: string }[]).map((port) => port.id))
+  })
+
+  it('drops a live wire when its widget is bound or removed', () => {
+    design((page) => bind(page, 'text', 'time'))
+    expect(into()).toEqual([VALUE])
+    design((page) => removeDisplayWidget(page, 'numeric-readout'))
+    expect(into()).toEqual([])
+    expect(live()).toEqual(['status-indicator', 'text'])
+    expect(wires()).toEqual([['r', 'remote:level', 'out', 'brightness']])
+  })
+
+  it('drops the live wire of a widget that now shows another kind of value', () => {
+    design((page) => ({ ...page, widgets: page.widgets.map((widget) => (
+      widget.id === 'numeric-readout' ? { ...widget, type: 'Text' as const, properties: {} } : widget)) }))
+    expect(inputs()).toContain(VALUE)
+    expect(into()).toEqual([WORDS])
+  })
+
+  it('takes the live wires with a removed design in one step, and undo returns both', () => {
+    const held = state()
+    const count = steps()
+    removePhoneDesign('r')
+    expect(steps()).toBe(count + 1)
+    expect(into()).toEqual([])
+    expect(wires()).toEqual([['r', 'remote:level', 'out', 'brightness']])
+    expect(nodeOf('r').data.inputs).toEqual([])
+    for (const key of ['displayId', 'phoneLive', 'widgetSources']) expect(remote()).not.toHaveProperty(key)
+    undo()
+    expect(state()).toEqual(held)
+  })
+
+  it('leaves nothing of a design whose document is gone', () => {
+    store().removeDisplayDocument('r')
+    expect(remote()).not.toHaveProperty('phoneLive')
+    expect(into()).toEqual([])
+  })
+
+  it('never drops a live wire on duplicate or undo', async () => {
+    const held = into()
+    useGraphStore.setState((s) => ({ nodes: s.nodes.map((entry) => ({ ...entry, selected: ['r', 'math', 'words'].includes(entry.id) })) }))
+    settle()
+    store().copySelection()
+    store().duplicateSelection()
+    const second = () => copy().id
+    const copied = () => wires().filter(([, , target]) => target === second()).map((wire) => wire[3]).sort()
+    expect(copied()).toEqual(held)
+    expect(live(second())).toEqual(live())
+    expect(into()).toEqual(held)
+    undo()
+    expect(into()).toEqual(held)
+    store().pasteNode({ x: 0, y: 0 })
+    expect(copied()).toEqual(held)
+    expect(live(second())).toEqual(live())
+    undo()
+    store().duplicateNode('r')
+    // Alone it brings no wires, so its Text is a heading again.
+    expect(live(second())).toEqual(['numeric-readout', 'status-indicator'])
+    expect(into()).toEqual(held)
+    undo()
+    for (const [, visit] of visits) {
+      await visit()
+      connect('clock', 'hour', 'out', 'brightness')
+      undo()
+      expect(into()).toEqual(held)
+      expect(live()).toContain('text')
+    }
+  })
+
+  it('copies a remote without its page as a plain list with no live wires', () => {
+    const others = panelDesigns(7)
+    useGraphStore.setState((s) => ({
+      nodes: [...s.nodes, ...others.nodes].map((entry) => ({ ...entry, selected: ['r', 'math'].includes(entry.id) })),
+      displayDocuments: { ...s.displayDocuments, ...others.documents },
+    }))
+    store().duplicateSelection()
+    expect(copy().data.inputs).toEqual([])
+    expect(copy().data.properties).not.toHaveProperty('phoneLive')
+    expect(wires().filter(([, , target]) => target === copy().id)).toEqual([])
+  })
+
+  it.each(visits)('undoes a designer\'s deletion with its wire after a visit to %s', async (_where, visit) => {
+    const held = state()
+    design((page) => removeDisplayWidget(page, 'numeric-readout'))
+    expect(into()).toEqual([WORDS])
+    await visit()
+    enterDisplayHistoryScope('r')
+    undo()
+    leaveDisplayHistoryScope('r')
+    expect(state()).toEqual(held)
+    expectWhole()
+  })
+
+  it('brings back the Display wire with the widget that needed it', () => {
+    design((page) => bind(page, 'status-indicator', 'valid'))
+    connect('clock', 'display', 'r', 'display')
+    settle()
+    const held = state()
+    design((page) => removeDisplayWidget(page, 'status-indicator'))
+    expect(into()).not.toContain('display')
+    enterDisplayHistoryScope('r')
+    undo()
+    leaveDisplayHistoryScope('r')
+    expect(state()).toEqual(held)
+  })
+
+  it('undoes making the page after its designer added live items', () => {
+    load([node('r', 'WebRemoteInput', { controls: [ON] })])
+    createPhoneDesign('r')
+    design((page) => addDisplayWidget(page, 'Chart'))
+    expect(inputs()).toEqual(['widget:chart:value'])
+    undo()
+    expect(remote()).not.toHaveProperty('displayId')
+    expect(remote()).not.toHaveProperty('phoneLive')
+    expect(inputs()).toEqual([])
+    redo()
+    expect(inputs()).toEqual(['widget:chart:value'])
+  })
+
+  describe('at 16 live items', () => {
+    beforeEach(() => {
+      // Three so far, one of them the wired Text.
+      design((page) => Array.from({ length: 13 }).reduce<DisplayDocument>((next) => addDisplayWidget(next, 'Arc Gauge'), addDisplayWidget(page, 'Marquee')))
+      expect(live()).toHaveLength(16)
+    })
+
+    it.each<[string, () => void]>([
+      ['a new wire', () => connect('more', 'text', 'r', 'widget:marquee:value')],
+      ['a wire from the bench', () => store().connectRoot({ source: 'more', sourceHandle: 'text', target: 'r', targetHandle: 'widget:marquee:value' })],
+      ['a moved wire', () => {
+        store().onConnect({ source: 'more', sourceHandle: 'text', target: 'out', targetHandle: 'frame' })
+        settle()
+        store().reconnectNoodle(store().edges.at(-1)!, { source: 'more', sourceHandle: 'text', target: 'r', targetHandle: 'widget:marquee:value' })
+      }],
+    ])('refuses %s that would add one, and says why', async (_how, act) => {
+      const setStatus = vi.spyOn(useUiStore.getState(), 'setStatus')
+      act()
+      expect(into()).toEqual([VALUE, WORDS])
+      await Promise.resolve()
+      expect(setStatus).toHaveBeenCalledWith(expect.stringContaining('16 live items'), 'error')
+      setStatus.mockRestore()
+    })
+
+    it('takes a wire that adds none, and one moved from the Text to the Marquee', () => {
+      connect('math', 'result', 'r', 'widget:arc-gauge:value')
+      connect('more', 'text', 'r', WORDS)
+      const wire = store().edges.find((e) => e.targetHandle === WORDS)!
+      store().reconnectNoodle(wire, { source: 'more', sourceHandle: 'text', target: 'r', targetHandle: 'widget:marquee:value' })
+      expect(into()).toEqual(['widget:arc-gauge:value', 'widget:marquee:value', VALUE])
+      expect(live()).toHaveLength(16)
+    })
+
+    it('loads an edited file past the limits whole, and edits it', () => {
+      const saved = save()
+      const held = saved.displayDocuments!.r
+      held.widgets.push(...['a', 'b'].map((id) => ({ id, type: 'Spectrum' as const, label: id, properties: {} })))
+      reload(saved)
+      expect(live()).toHaveLength(18)
+      expect(into()).toEqual([VALUE, WORDS])
+      updateWebRemoteControl('r', 'on', { label: 'Power' })
+      design((page) => removeDisplayWidget(page, 'a'))
+      expect(live()).toHaveLength(17)
+      expect(control('on').label).toBe('Power')
+    })
+  })
+
+  it('takes a design an edited file left behind off a remote that has none', () => {
+    const saved = save()
+    saved.displayDocuments = {}
+    reload(saved)
+    expect(remote()).not.toHaveProperty('phoneLive')
+    expect(nodeOf('r').data.inputs).toEqual([])
+    expect(into()).toEqual([])
+  })
+
+  it('generates a sketch from a design with live wires, which it does not send yet', () => {
+    const { nodes, edges, displayDocuments } = store()
+    const cpp = generateCpp(nodes, edges, {}, { displayDocuments })
+    expect(cpp).toContain('WebServer')
   })
 })
 

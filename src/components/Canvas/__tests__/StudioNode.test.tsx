@@ -1765,6 +1765,25 @@ describe('StudioNode', () => {
     })
   })
 
+  it('folds the live inputs of a minimized Web Remote with its controls', () => {
+    const controls = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, type: 'Slider', label: `Level ${i}`, properties: {} }))
+    const node = { ...makeNode('WebRemoteInput', { controls }), id: 'remote-live' }
+    node.data.minimized = true
+    node.data.inputs = ['a', 'b'].map((id) => ({ id: `widget:${id}:value`, label: id, dataType: 'float' }))
+    const view = renderNode(node)
+    const sockets = () => [...view.container.querySelectorAll('[data-handle^="target:"]')]
+      .map((handle) => handle.getAttribute('data-handle'))
+    expect(sockets()).toEqual([])
+    act(() => useGraphStore.setState({ edges: [{ id: 'e-b', source: 'x', sourceHandle: 'value', target: 'remote-live', targetHandle: 'widget:b:value' }] }))
+    expect(sockets()).toEqual(['target:widget:b:value'])
+    act(() => useUiStore.getState().setWebRemoteUnwiredShown('remote-live', true))
+    expect(sockets()).toEqual(['target:widget:a:value', 'target:widget:b:value'])
+    act(() => {
+      useUiStore.getState().setWebRemoteUnwiredShown('remote-live', false)
+      useGraphStore.setState({ edges: [] })
+    })
+  })
+
   // The readout follows the node's configured source, so an unusable Manual
   // seed reads as broken here rather than only after a flash.
   it('shows a Manual RTC seed as invalid when it is not a real date', () => {

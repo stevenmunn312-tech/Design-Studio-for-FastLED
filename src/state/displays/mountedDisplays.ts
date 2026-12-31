@@ -97,6 +97,11 @@ export function panelDisplaySourceKind(
   return (source && DISPLAY_SOURCE_NODE_TYPES[source.data.nodeType]) ?? null
 }
 
+/** The first panel showing this design, or the Web Remote whose page it is: the node with its Display input. */
+function documentHost(documentId: string, nodes: readonly StudioNode[]): StudioNode | null {
+  return panelsShowingDocument(documentId, nodes)[0] ?? phoneRemoteFor(documentId, nodes)
+}
+
 /**
  * What the panel showing this design is showing.
  *
@@ -112,7 +117,7 @@ export function documentDisplaySourceKind(
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
 ): DisplaySignalKind | null {
-  const panel = panelsShowingDocument(documentId, nodes)[0]
+  const panel = documentHost(documentId, nodes)
   return panel ? panelDisplaySourceKind(panel, nodes, edges) : null
 }
 
@@ -131,7 +136,7 @@ export function documentDisplaySourceLabel(
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
 ): string {
-  const panel = panelsShowingDocument(documentId, nodes)[0]
+  const panel = documentHost(documentId, nodes)
   const edge = panel && edges.find((candidate) =>
     candidate.target === panel.id && candidate.targetHandle === 'display')
   const source = edge && nodes.find((node) => node.id === edge.source)

@@ -93,15 +93,16 @@ describe('paste between a touch screen and a phone page', () => {
     expect(phoneEditRefusal(page, [placed('c', 'Container', 0, 0, 96, 48)], none)).toContain('64')
   })
 
-  it('refuses live widgets until they are offered', () => {
+  it('takes a panel\'s live widgets with what they read, up to 16 of them', () => {
     const page = createPhoneDocument('r', [])
-    const chart = placed('c', 'Chart', 0, 0, 160, 96)
-    expect(phoneEditRefusal(page, [placed('s', 'Slider', 0, 0, 160, 48), chart], none)).toContain('Chart')
-    const text = placed('n', 'Text', 0, 0, 96, 32)
-    expect(phoneEditRefusal(page, [text, placed('m', 'Marquee', 0, 48, 160, 32)], none)).toBeNull()
-    for (const type of ['Text', 'Marquee'] as const) {
-      const bound = placed('n', type, 0, 0, 160, 32, { properties: { source: 'title' } })
-      expect(phoneEditRefusal(page, [bound], none)).toContain(type)
-    }
+    const title = placed('title', 'Text', 0, 104, 160, 32, { properties: { source: 'title' } })
+    const copied = [placed('c', 'Chart', 0, 0, 160, 96), title, placed('m', 'Marquee', 0, 144, 160, 32)]
+    expect(phoneEditRefusal(page, copied, none)).toBeNull()
+    const { document } = pasteDisplayWidgets(page, copied)
+    expect(document.widgets.map(({ type, properties }) => [type, properties.source])).toEqual([
+      ['Chart', copied[0].properties.source], ['Text', 'title'], ['Marquee', copied[2].properties.source]])
+    const many = Array.from({ length: 16 }, (_, index) => placed(`g${index}`, 'Arc Gauge', 0, 0, 96, 96))
+    expect(phoneEditRefusal(page, many, none)).toBeNull()
+    expect(phoneEditRefusal(page, [...many, title], none)).toContain('16 live items')
   })
 })

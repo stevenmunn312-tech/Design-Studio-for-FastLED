@@ -19,6 +19,8 @@ import {
   type OnConnectStart,
   type OnDelete,
   type OnConnect,
+  type Connection,
+  type FinalConnectionState,
   type HandleType,
   type OnReconnect,
   type OnMove,
@@ -31,6 +33,8 @@ import '@xyflow/react/dist/style.css'
 import { MINIMAP_WIDTH, minimapFitsField } from './minimapFit'
 import { useShallow } from 'zustand/react/shallow'
 import { autoConnectPlacedNode, connectWireFirstControl, ROOT_GRAPH_ID, useGraphStore, webRemotePage } from '../../state/graphStore'
+import { pageWireRefusal } from '../../state/displayNodeSync'
+import { normalizeWebRemoteControls } from '../../state/peripherals/webRemote'
 import { TOUCH_CONTROL_ADD_HANDLE } from '../../state/displays/displayRegistry'
 import { touchControlDisplayId } from '../../state/player/wireFirstControls'
 import type { StudioEdge, StudioNode as StudioGraphNode } from '../../state/graphStore'
@@ -96,6 +100,9 @@ function saveViewport(vp: Viewport) {
 
 const SNAP_GRID: [number, number] = [20, 20]
 const EMPTY_HANDLES: ReadonlySet<string> = new Set()
+
+/** One end of a noodle being drawn: a socket on a node. */
+interface DroppedEnd { nodeId: string; id?: string | null; type: HandleType }
 
 // How close (in flow units) a dropped node must land to a noodle to splice into
 // it, and fallback node dimensions when a node hasn't been measured yet.
@@ -616,6 +623,15 @@ function NodeGraphCanvasInner() {
     } | null
   >(null)
 
+  // The wire a reconnection lifts, which no longer counts where it was.
+  const movingEdgeId = useRef<string | undefined>(undefined)
+
+  /** Why a Web Remote's page has no room for this wire, or null. */
+  const pageRefusal = useCallback((connection: Pick<Connection, 'target' | 'targetHandle'>) => {
+    const state = useGraphStore.getState()
+    return pageWireRefusal(state, state.displayDocuments, connection, movingEdgeId.current)
+  }, [])
+
   const isValidConnection: IsValidConnection = useCallback(
     (connection) => {
       const srcNode = getNode(connection.source)
@@ -637,9 +653,24 @@ function NodeGraphCanvasInner() {
 
       if (!srcPort || !dstPort) return true
       return wireDropRefusal(srcPort.dataType, String(dstData.nodeType ?? ''), dstPort) === null
+        && pageRefusal({ target: connection.target, targetHandle: connection.targetHandle ?? null }) === null
     },
-    [getNode]
+    [getNode, pageRefusal]
   )
+
+  /** Why a noodle dropped between these two sockets, in either order, was refused. */
+  const droppedRefusal = useCallback((from: DroppedEnd, to: DroppedEnd): string => {
+    const blocked = 'Incompatible port types — connection blocked'
+    if (from.type === to.type) return blocked
+    const [source, target] = from.type === 'source' ? [from, to] : [to, from]
+    const out = (getNode(source.nodeId)?.data as { outputs?: { id: string; dataType: string }[] } | undefined)
+      ?.outputs?.find((port) => port.id === source.id)
+    const into = getNode(target.nodeId)?.data as { nodeType?: string; inputs?: { id: string; dataType: string }[] } | undefined
+    const port = into?.inputs?.find((entry) => entry.id === target.id)
+    return (out && port ? wireDropRefusal(out.dataType, String(into?.nodeType ?? ''), port) : null)
+      ?? pageRefusal({ target: target.nodeId, targetHandle: target.id ?? null })
+      ?? blocked
+  }, [getNode, pageRefusal])
 
   /** "Juggle Frame": a node and one of its ports, as the canvas labels them. */
   const spokenPort = useCallback((nodeId: string | null | undefined, handleId: string | null | undefined, side: 'source' | 'target') => {
@@ -655,11 +686,28 @@ function NodeGraphCanvasInner() {
   // A drag shows its own wire landing, so only a click (keyboard) connection
   // says "Connected …" when it completes; a drag stays quiet.
   const clickConnecting = useRef(false)
+  const clickedFrom = useRef<DroppedEnd | null>(null)
   const onClickConnectStart: OnConnectStart = useCallback((_event, params) => {
     clickConnecting.current = true
+    clickedFrom.current = params.nodeId && params.handleType
+      ? { nodeId: params.nodeId, id: params.handleId, type: params.handleType } : null
     const source = params.handleType === 'source'
     setStatus(`Choose a ${source ? 'destination' : 'source'} port for ${spokenPort(params.nodeId, params.handleId, source ? 'source' : 'target')}`, 'info')
   }, [setStatus, spokenPort])
+
+  /** A second click that made no connection says why, as a refused drop does. */
+  const onClickConnectEnd: OnConnectEnd = useCallback((event) => {
+    if (!clickConnecting.current) return
+    window.setTimeout(() => { clickConnecting.current = false }, 0)
+    const socket = event.target instanceof Element ? event.target.closest('.react-flow__handle') : null
+    const nodeId = socket?.getAttribute('data-nodeid')
+    if (!socket || !nodeId || !clickedFrom.current) return
+    setStatus(droppedRefusal(clickedFrom.current, {
+      nodeId,
+      id: socket.getAttribute('data-handleid'),
+      type: socket.classList.contains('target') ? 'target' : 'source',
+    }), 'error')
+  }, [droppedRefusal, setStatus])
 
   const announceDeletion: OnDelete = useCallback(({ nodes: removedNodes, edges: removedEdges }) => {
     const gone = removedNodes.filter((node) => !isHardwareManagedSignalNodeType(String(node.data.nodeType ?? '')))
@@ -842,15 +890,12 @@ function NodeGraphCanvasInner() {
         return
       }
       if (state && !state.isValid) {
-        const target = state.toHandle?.type === 'target'
-          ? getNode(state.toHandle.nodeId)?.data as { nodeType?: string; inputs?: { id: string; dataType: string }[] } | undefined
-          : undefined
-        const port = target?.inputs?.find((entry) => entry.id === state.toHandle?.id)
-        const refusal = origin && port ? wireDropRefusal(origin.dataType, String(target?.nodeType ?? ''), port) : null
-        setStatus(refusal ?? 'Incompatible port types — connection blocked', 'error')
+        setStatus(state.fromHandle && state.toHandle
+          ? droppedRefusal(state.fromHandle, state.toHandle)
+          : 'Incompatible port types — connection blocked', 'error')
       }
     },
-    [setStatus, screenToFlowPosition, setNodeInputExposed, handleConnect, setConnectionDrag, getNode]
+    [setStatus, screenToFlowPosition, setNodeInputExposed, handleConnect, setConnectionDrag, getNode, droppedRefusal]
   )
 
   // After the picker adds + auto-wires a node from a dropped noodle, nudge the
@@ -884,8 +929,9 @@ function NodeGraphCanvasInner() {
 
   // Unplug a noodle: grab its input (target) end and drop it on empty space to
   // disconnect, or onto another compatible port to re-route.
-  const onReconnectStart = useCallback(() => {
+  const onReconnectStart = useCallback((_event: unknown, edge: Edge) => {
     reconnecting.current = true
+    movingEdgeId.current = edge.id
     reconnectLanded.current = false
     connectFrom.current = null
     setConnectionDrag(null)
@@ -902,7 +948,7 @@ function NodeGraphCanvasInner() {
   )
 
   const onReconnectEnd = useCallback(
-    (event: MouseEvent | TouchEvent, edge: Edge, fixedEnd: HandleType) => {
+    (event: MouseEvent | TouchEvent, edge: Edge, fixedEnd: HandleType, state?: FinalConnectionState) => {
       // The end that plugs into an input can land on a property row whose
       // socket is hidden, as a new noodle can: expose it, then move the noodle.
       if (!reconnectLanded.current && fixedEnd === 'source') {
@@ -917,15 +963,21 @@ function NodeGraphCanvasInner() {
           onReconnect(edge, connection)
         }
       }
-      if (!reconnectLanded.current) {
+      // A page with no room for the noodle leaves it where it was.
+      const full = !reconnectLanded.current && fixedEnd === 'source' && state?.toHandle?.type === 'target'
+        ? pageRefusal({ target: state.toHandle.nodeId, targetHandle: state.toHandle.id ?? null }) : null
+      if (full) {
+        setStatus(full, 'error')
+      } else if (!reconnectLanded.current) {
         removeEdge(edge.id)
         playNoodleDisconnectSfx()
         setStatus('Noodle unplugged', 'info')
       }
       reconnecting.current = false
+      movingEdgeId.current = undefined
       setConnectionDrag(null)
     },
-    [removeEdge, setStatus, setConnectionDrag, setNodeInputExposed, onReconnect, isValidConnection]
+    [removeEdge, setStatus, setConnectionDrag, setNodeInputExposed, onReconnect, isValidConnection, pageRefusal]
   )
 
   const onNodeClick: NodeMouseHandler = useCallback(
@@ -1340,17 +1392,22 @@ function NodeGraphCanvasInner() {
     // sockets on a node showing one sends a keyboard user hunting for three.
     const declared = data.inputs ?? []
     const exposableInputs = exposableInputsFor(data.nodeType ?? '')
-    const inputs = exposableInputs.length === 0
-      ? declared.length
-      : declared.filter((port) => !exposableInputs.some((exposable) => exposable.id === port.id)).length
-        + exposedNodeInputs(data.nodeType ?? '', data.exposedInputs,
-          wiredInputs.get(node.id) ?? EMPTY_HANDLES).length
+    // A Web Remote folds the inputs of its live items with its controls.
+    const showUnwired = webRemoteShownUnwired[node.id] === true
+    const inputs = data.nodeType === 'WebRemoteInput'
+      ? drawnWebRemoteRows(declared, wiredInputs.get(node.id) ?? EMPTY_HANDLES,
+        normalizeWebRemoteControls(data.properties?.controls).length, showUnwired).drawn.length
+      : exposableInputs.length === 0
+        ? declared.length
+        : declared.filter((port) => !exposableInputs.some((exposable) => exposable.id === port.id)).length
+          + exposedNodeInputs(data.nodeType ?? '', data.exposedInputs,
+            wiredInputs.get(node.id) ?? EMPTY_HANDLES).length
     const wired = wiredOutputs.get(node.id) ?? EMPTY_HANDLES
     const unfolded = drawnOutputs(data.nodeType ?? '', data.outputs ?? [], wired, data.showAllOutputs === true)
     const outputs = data.nodeType === 'WebRemoteInput'
       ? drawnWebRemoteRows(webRemoteSocketPorts(unfolded, webRemotePage({ ...useGraphStore.getState(), displayDocuments }, node.id)), wired,
         unfolded.filter((port) => port.id !== TOUCH_CONTROL_ADD_HANDLE).length,
-        webRemoteShownUnwired[node.id] === true).drawn.length
+        showUnwired).drawn.length
       : unfolded.length
     return {
       ...node,
@@ -1574,7 +1631,7 @@ function NodeGraphCanvasInner() {
         onConnect={handleConnect}
         onConnectStart={onConnectStart}
         onClickConnectStart={onClickConnectStart}
-        onClickConnectEnd={() => { if (!clickConnecting.current) return; window.setTimeout(() => { clickConnecting.current = false }, 0) }}
+        onClickConnectEnd={onClickConnectEnd}
         onDelete={announceDeletion}
         onConnectEnd={onConnectEnd}
         onReconnectStart={onReconnectStart}

@@ -85,7 +85,7 @@ describe('DisplayEditor on a phone page', () => {
     expect(useUiStore.getState().designWorkspaceView.kind).toBe('graph')
   })
 
-  it('groups the palette and offers no live items yet', () => {
+  it('groups the palette in Controls, Live items and Layout', () => {
     const view = open()
     const offered = (name: string) => within(view.getByRole('region', { name })).getAllByRole('button')
       .map((button) => button.getAttribute('aria-label')).sort()
@@ -94,8 +94,107 @@ describe('DisplayEditor on a phone page', () => {
     ].map((name) => `Add ${name} widget`))
     expect(offered('Layout')).toEqual(['Container', 'Image/Icon', 'Marquee', 'Text']
       .map((name) => expect.stringMatching(new RegExp(`^Add ${name.replace('/', '.*')} widget$`))))
-    expect(view.queryByText('Live items')).toBeNull()
-    expect(view.queryByRole('button', { name: 'Add Chart widget' })).toBeNull()
+    expect(offered('Live items')).toEqual([
+      'Arc Gauge', 'Chart', 'Colour Swatch', 'Numeric Readout', 'Pattern Browser', 'Progress', 'Spectrum', 'Status Indicator',
+      'Timecode', 'Value Meter',
+    ].map((name) => `Add ${name} widget`))
+  })
+
+  /** The page of `r` with these live widgets, and a clock, a number and a text to wire in. */
+  const openLive = (widgets: DisplayWidget[], edges: [string, string, string][] = []) => {
+    const view = open([], (document) => ({ ...document, widgets }))
+    act(() => {
+      useGraphStore.setState((state) => ({ nodes: [...state.nodes, node('clock', 'RTCInput'), node('words', 'FormatNumber')] }))
+      for (const [source, sourceHandle, targetHandle] of edges) {
+        useGraphStore.getState().onConnect({ source, sourceHandle, target: 'r', targetHandle })
+      }
+    })
+    flush()
+    useGraphStore.temporal.getState().clear()
+    return view
+  }
+  const pick = (view: RenderResult, named: string) => {
+    const drawn = view.getByRole('button', { name: new RegExp(`^${named}\\. Position`) })
+    fireEvent.click(drawn)
+    return drawn
+  }
+  const gauges = (count: number) => Array.from({ length: count }, (_, index) => (
+    placed(`g${index}`, 'Arc Gauge', 16 + 88 * (index % 4), 80 * Math.floor(index / 4), 64, 64)))
+  const reads = (view: RenderResult) => view.getByRole('combobox', { name: /Reads/ }) as HTMLSelectElement
+  const inputs = () => (useGraphStore.getState().nodes.find(({ id }) => id === 'r')!.data.inputs as { id: string }[]).map((port) => port.id)
+
+  it('adds a live item with its own input, counts it, and stops at 16', () => {
+    const view = openLive(gauges(15))
+    const meter = () => view.getByRole('meter', { name: 'Live items' }).getAttribute('aria-valuetext')
+    expect(meter()).toBe('15 of 16')
+    click(view, 'Add Numeric Readout widget')
+    expect(inputs()).toHaveLength(16)
+    expect(meter()).toBe('16 of 16')
+    const full = page()
+    click(view, 'Add Chart widget')
+    expect(page()).toBe(full)
+    expect(shown(view)).toContain('all 16 live items')
+    click(view, 'Add Text widget')
+    expect(page()).not.toBe(full)
+    // It is only a heading: reading the clock would make it the 17th.
+    const heading = page()
+    fireEvent.change(reads(view), { target: { value: 'time' } })
+    expect(page()).toBe(heading)
+    expect(shown(view)).toContain('all 16 live items')
+  })
+
+  it('counts a Text while it is wired, and refuses a live item past it', () => {
+    const view = openLive([...gauges(15), placed('title', 'Text', 16, 400, 160, 32)], [['words', 'text', 'widget:title:value']])
+    expect(view.getByRole('meter', { name: 'Live items' }).getAttribute('aria-valuetext')).toBe('16 of 16')
+    const full = page()
+    click(view, 'Add Progress widget')
+    expect(page()).toBe(full)
+    expect(shown(view)).toContain('all 16 live items')
+  })
+
+  it('shows a file with 17 live items as over the limit', () => {
+    const view = openLive(gauges(17))
+    const meter = view.getByRole('meter', { name: 'Live items' })
+    expect(meter.getAttribute('aria-valuetext')).toBe('17 of 16, too many')
+    expect(meter.getAttribute('aria-valuenow')).toBe('16')
+  })
+
+  it('offers every source until one is wired into the remote, then that source', () => {
+    const view = openLive([])
+    click(view, 'Add Text widget')
+    const offered = () => [...reads(view).options].map((option) => option.textContent)
+    expect(offered()).toContain('Time (Clock)')
+    expect(offered()).toContain('Pattern name (Music Player or Pattern Slideshow)')
+    fireEvent.change(reads(view), { target: { value: 'time' } })
+    flush()
+    expect(inputs()).toEqual(['display'])
+    expect(view.getByText('Connect that source to the remote’s Display input in Graph.')).toBeTruthy()
+    act(() => useGraphStore.getState().onConnect({ source: 'clock', sourceHandle: 'display', target: 'r', targetHandle: 'display' }))
+    expect(reads(view).value).toBe('time')
+    expect(offered()).not.toContain('Pattern name (Music Player or Pattern Slideshow)')
+    expect(offered().some((label) => /Date$/.test(label ?? ''))).toBe(true)
+    expect(view.getByText(/^Read straight from what is wired into the remote/)).toBeTruthy()
+  })
+
+  it('keeps showing a field the wired source does not have, and says so', () => {
+    const view = openLive([placed('title', 'Text', 16, 16, 160, 32, { properties: { source: 'patternName' } })], [['clock', 'display', 'display']])
+    pick(view, 'Text, title')
+    expect(reads(view).value).toBe('patternName')
+    expect(view.getByText(/does not have this\. Choose another/)).toBeTruthy()
+  })
+
+  it('asks before the last widget reading the source takes the Display wire with it', async () => {
+    const view = openLive([placed('title', 'Text', 16, 16, 160, 32, { properties: { source: 'time' } })], [['clock', 'display', 'display']])
+    const live = () => useGraphStore.getState().edges.filter((edge) => edge.target === 'r').length
+    const confirm = vi.fn().mockResolvedValue(true)
+    act(() => { useUiStore.setState({ requestConfirm: confirm }) })
+    const title = pick(view, 'Text, title')
+    await act(async () => { fireEvent.keyDown(title, { key: 'Delete' }) })
+    expect(confirm.mock.calls[0][0].message).toContain('1 connection')
+    flush()
+    expect([page().widgets.length, live()]).toEqual([0, 0])
+    undo()
+    expect([page().widgets.length, live()]).toEqual([1, 1])
   })
 
   it('hides what belongs to a panel', () => {
@@ -106,10 +205,13 @@ describe('DisplayEditor on a phone page', () => {
     expect(view.queryByText(/template|calibrat|Enabled|round glass|panel|touch screen/i)).toBeNull()
     expect(view.queryByRole('spinbutton', { name: 'Grid' })).toBeNull()
     click(view, 'Add Text widget')
-    expect(view.queryByText(/unwired/)).toBeNull()
-    expect(view.queryByRole('combobox', { name: /Reads/ })).toBeNull()
-    expect(view.queryByRole('list', { name: 'Connections' })).toBeNull()
+    expect(view.getByRole('combobox', { name: /Reads/ })).toBeTruthy()
+    expect(view.getByText('Shows text')).toBeTruthy()
+    expect(view.queryByText(/panel/i)).toBeNull()
+    click(view, 'Add Pattern Browser widget')
+    expect(view.getByText(/^Reads the pattern selection .* wired into the remote’s Display input/)).toBeTruthy()
     click(view, 'Add Toggle widget')
+    expect(view.queryByRole('combobox', { name: /Reads/ })).toBeNull()
     const ports = within(view.getByRole('list', { name: 'Connections' }))
     expect(ports.getAllByRole('listitem')).toHaveLength(1)
     expect(ports.getByText('Sends on/off when touched')).toBeTruthy()
@@ -289,13 +391,13 @@ describe('DisplayEditor on a phone page', () => {
 
   it('shows the page size only once it is known', () => {
     const document = createPhoneDocument('r', [LEVEL])
-    const view = render(<PhoneCanvasControls document={document} pageBytes={null} pageLimit={65536} onHeight={() => {}} />)
+    const view = render(<PhoneCanvasControls wiredHandles={new Set()} document={document} pageBytes={null} pageLimit={65536} onHeight={() => {}} />)
     expect(view.queryByText(/Page size/)).toBeNull()
-    view.rerender(<PhoneCanvasControls document={document} pageBytes={24000} pageLimit={65536} onHeight={() => {}} />)
+    view.rerender(<PhoneCanvasControls wiredHandles={new Set()} document={document} pageBytes={24000} pageLimit={65536} onHeight={() => {}} />)
     expect(view.getByText('24 / 64 KB')).toBeTruthy()
     const meter = view.getByRole('meter', { name: 'Page size' })
     expect([meter.getAttribute('aria-valuenow'), meter.getAttribute('aria-valuetext')]).toEqual(['24000', '24 of 64 KB'])
-    view.rerender(<PhoneCanvasControls document={document} pageBytes={32769} pageLimit={32768} onHeight={() => {}} />)
+    view.rerender(<PhoneCanvasControls wiredHandles={new Set()} document={document} pageBytes={32769} pageLimit={32768} onHeight={() => {}} />)
     expect(view.getByText('33 / 32 KB')).toBeTruthy()
     expect(view.getByRole('meter', { name: 'Page size' }).getAttribute('aria-valuetext')).toBe('33 of 32 KB, too big for the board')
   })
@@ -374,7 +476,7 @@ describe('DisplayEditor on a phone page', () => {
 
   it('says why the page has no size in place of the size', () => {
     const document = createPhoneDocument('r', [LEVEL])
-    const view = render(<PhoneCanvasControls document={document} pageBytes={null} pageIssue="Could not load Power: HTTP 404" pageLimit={65536} onHeight={() => {}} />)
+    const view = render(<PhoneCanvasControls wiredHandles={new Set()} document={document} pageBytes={null} pageIssue="Could not load Power: HTTP 404" pageLimit={65536} onHeight={() => {}} />)
     expect(view.getByText('Page size')).toBeTruthy()
     expect(view.getByText('not measured')).toBeTruthy()
     expect(view.getByText('Could not load Power: HTTP 404')).toBeTruthy()

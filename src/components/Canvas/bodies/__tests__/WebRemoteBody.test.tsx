@@ -4,7 +4,7 @@ import WebRemoteBody from '../WebRemoteBody'
 import AppDialogHost from '../../../AppDialog/AppDialogHost'
 import { useGraphStore, ROOT_GRAPH_ID, rootGraphNodes, type StudioNode } from '../../../../state/graphStore'
 import { NODE_LIBRARY } from '../../../../state/nodeLibrary'
-import { DISPLAY_DOCUMENT_LIMITS, type DisplayDocument } from '../../../../state/displays/displayDocument'
+import { DISPLAY_DOCUMENT_LIMITS, type DisplayDocument, type DisplayWidget } from '../../../../state/displays/displayDocument'
 import { createDisplayDocument } from '../../../../state/displays/displayEditor'
 import { createPhoneDocument } from '../../../../state/displays/phoneDocument'
 import { normalizeWebRemoteControls } from '../../../../state/peripherals/webRemote'
@@ -343,6 +343,51 @@ describe('Web Remote page design', () => {
     expect(screen.getAllByText('9 of 32')).toHaveLength(1)
   })
 
+  /** A page of `count` controls with a Gauge, a Chart and a title reading the clock. */
+  const live = (count: number): DisplayDocument => {
+    const base = designed(count, {})
+    const item = (id: string, type: DisplayWidget['type'], source?: string): DisplayWidget => (
+      { id, type, label: id, properties: { ...(source ? { source } : {}) } })
+    return { ...base, widgets: [...base.widgets, item('gauge', 'Arc Gauge'), item('chart', 'Chart'), item('title', 'Text', 'time')] }
+  }
+  const into = (targetHandle: string) => (
+    { id: `in-${targetHandle}`, source: 'x', sourceHandle: 'result', target: 'remote', targetHandle })
+  const LIVE = ['display', 'widget:gauge:value', 'widget:chart:value']
+
+  it('draws an input for each live item over the controls, with none for one that reads the source', () => {
+    load(2, { document: live(2) })
+    const view = render(<WebRemoteBody nodeId="remote" />)
+    expect(handles(view.container)).toEqual([...LIVE, 'remote:t0', 'remote:t1', 'add-control'])
+    expect(screen.getByText('Live items').nextSibling?.textContent).toBe('3 of 16')
+    expect(screen.queryByText('title')).toBeNull()
+  })
+
+  it('folds live rows with a long control list, never a wired one, and draws all in Edit', () => {
+    load(9, { document: live(9) })
+    act(() => useGraphStore.setState({ edges: [into('widget:chart:value')] as never }))
+    const view = render(<WebRemoteBody nodeId="remote" />)
+    expect(handles(view.container)).toEqual(['widget:chart:value', 'add-control'])
+    remeasure.mockClear()
+    fireEvent.click(button('Show 11 unwired'))
+    expect(handles(view.container)).toHaveLength(13)
+    expect(remeasure).toHaveBeenCalledWith('remote')
+    fireEvent.click(button('Hide unwired'))
+    fireEvent.click(button('Edit'))
+    expect(handles(view.container)).toHaveLength(13)
+  })
+
+  it('says how many live wires go with the page design', async () => {
+    load(2, { document: live(2) })
+    act(() => useGraphStore.setState({ edges: [into('display'), into('widget:gauge:value')] as never }))
+    render(<><WebRemoteBody nodeId="remote" /><AppDialogHost /></>)
+    fireEvent.click(button('Edit'))
+    fireEvent.click(button('Remove page design'))
+    expect(screen.getByRole('dialog').textContent).toContain('2 wires into its live items go too. The controls and their wires stay.')
+    await act(async () => { fireEvent.click(button('Remove design')) })
+    expect(store().edges).toEqual([])
+    expect(screen.queryByText('Live items')).toBeNull()
+  })
+
   it('asks before removing the page design', async () => {
     load(2, { document: designed(2, { t0: 'main' }), wired: ['remote:t1'] })
     render(<><WebRemoteBody nodeId="remote" /><AppDialogHost /></>)
@@ -351,7 +396,8 @@ describe('Web Remote page design', () => {
     const before = page()
     opener.focus()
     fireEvent.click(opener)
-    expect(screen.getByRole('dialog').textContent).toContain('controls and their wires stay')
+    expect(screen.getByRole('dialog').textContent).toContain('The layout and its screens go, and the phone gets the plain list page again. '
+      + 'The controls and their wires stay. Undo brings the design back.')
     expect(screen.getByRole('dialog').textContent).not.toMatch(/live/i)
     await waitFor(() => expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true))
     await act(async () => { fireEvent.keyDown(document.activeElement!, { key: 'Escape' }) })

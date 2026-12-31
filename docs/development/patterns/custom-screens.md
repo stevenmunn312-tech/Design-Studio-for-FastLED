@@ -290,8 +290,19 @@ Design context: [networking](../../design/networking.md#web-remote).
   `controls` alone is lost at the next projection, so a start read off a wire
   goes through `withRemoteStartsInDocuments`. A remote without a page is
   returned untouched.
+- **Live items** (`phoneLive.ts`). A widget that shows a value gives the node an
+  input `widget:<id>:value`. One that reads a source field (`properties.source`)
+  has none and shares the remote's one `display` input, which exists only while
+  some widget reads a source. The sync projects the inputs, `phoneLive` and
+  `widgetSources`, and drops a wire only when its input goes or changes type. A
+  Text or Marquee is a live item only while wired or bound, so `phoneLive`
+  depends on the wires: a store action that adds, moves or removes edges
+  returns through `withRewiredDisplays`, and one that lands a wire asks
+  `pageWireRefusal` first. The limits are held at edits and wires, never at
+  load, so a file past them opens whole and still takes edits that add no live
+  item.
 - **Undo.** A page's wires are graph history, unlike a Touch node's: a designer
-  undo returns only those of the controls it brings back
+  undo returns only those of the controls and live items it brings back
   (`syncDisplayProjection`). A graph step keeps the page it recorded across a
   visit to a designer or group. When the visit changed the page, its layout and
   edits stay and the step only adds or removes controls (`rebasedDocuments`,
@@ -306,15 +317,17 @@ Design context: [networking](../../design/networking.md#web-remote).
   grouped or inlined remote that still names one serves its list page.
 - **The designer draws both surfaces.** `DisplayEditor` reads `isPhone` off the
   document and the page's owner from `phoneRemoteFor`. Without a mounted panel
-  the density limits, round glass, Enabled and source fields are already empty;
-  templates, orientation, Try it live, Grid, Reads and the LVGL pool warning are
-  hidden by `isPhone`. `displayLayoutIssues` drops the panel limits, round glass
+  the density limits, round glass and Enabled are already empty;
+  templates, orientation, Try it live, Grid and the LVGL pool warning are
+  hidden by `isPhone`. Reads lists the fields of the source wired into the
+  remote, or of every source while none is, since the Display input is only
+  there once a widget reads one. `displayLayoutIssues` drops the panel limits, round glass
   and glyph check itself for `surface: 'phone'` and keeps the touch rules. Every
   add asks `addRefusal` in the editor, which for a page is
   `phoneEditRefusal`; a refused phone edit is also shown above the workbench.
   A paste onto or from a page moves the copied group as one piece
-  (`pasteDisplayWidgets`, `fromPhone`), and drops `source` and `controlRole`
-  going onto a page and a Toggle's `initial` going onto a panel.
+  (`pasteDisplayWidgets`, `fromPhone`), and drops a control's `source` and every
+  `controlRole` going onto a page and a Toggle's `initial` going onto a panel.
   `phoneWidgetGroup` groups the palette.
   `DisplayWidgetPreview`'s `phone` flag draws in `--font-phone` with no
   `displayPanelText`. A page's label is stored trimmed, so its field keeps the
@@ -322,7 +335,10 @@ Design context: [networking](../../design/networking.md#web-remote).
 - **A full page has no Add control socket.** At 64 widgets the node drops it,
   and the canvas node and its spoken output count drop it too
   (`webRemoteSocketPorts` in `webRemoteRows.ts`, given `webRemotePage`).
-- **New controls start named and phone sized.** `addDisplayWidget` and
+- **Rows fold by one rule.** `drawnWebRemoteRows` decides for the controls and
+  the live inputs, in the body, the canvas node and its spoken port counts: past
+  8 controls only wired rows are drawn.
+- **New widgets start named and phone sized.** `addDisplayWidget` and
   `placeDisplayWidget` take size, Show Label and page margin from
   `phoneWidgets.ts`; nothing already placed is changed.
 - **The served page is a second renderer** (`src/state/peripherals/phonePage/`),

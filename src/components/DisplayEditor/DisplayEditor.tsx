@@ -18,6 +18,7 @@ import {
 import {
   DISPLAY_WIDGET_LIBRARY,
   displaySourceFieldsForWidget,
+  displayWidgetBoundField,
   displayWidgetSourceOnlyField,
   displayWidgetTakesValue,
   displayWidgetGlyphId,
@@ -103,6 +104,8 @@ import {
 import {
   isPhoneDocument, PHONE_CANVAS, PHONE_TEXT_MAX, phoneEditRefusal, phoneWidgetGroup, resizePhoneDocument,
 } from '../../state/displays/phoneDocument'
+import { phoneLiveInputs, phoneLiveItems, phoneLiveRefusal } from '../../state/displays/phoneLive'
+import { DISPLAY_SIGNAL_KINDS, DISPLAY_SOURCE_LABELS, type DisplaySignalKind } from '../../state/displays/displaySignal'
 import { nodeDisplayLabel } from '../../state/nodeLibrary'
 import { parseWebRemotePortId, WEB_REMOTE_LABEL_MAX } from '../../state/peripherals/webRemote'
 import {
@@ -152,9 +155,6 @@ let displayWidgetClipboard: DisplayWidget[] = []
 // A paste from a phone page keeps a group's layout on a panel too.
 let displayClipboardFromPhone = false
 
-// Live items are not offered yet, so a phone page has no live input to wire.
-const NO_LIVE_WIRES: ReadonlySet<string> = new Set()
-
 const CONTROL_LABELS: Readonly<Record<string, string>> = {
   'play-pause': 'Play / Pause',
   previous: 'Previous track',
@@ -186,10 +186,28 @@ function validationAnnouncement(issues: readonly DisplayLayoutIssue[]): string {
   return `${issues.length} layout ${issues.length === 1 ? 'issue' : 'issues'}. ${issues.map((issue) => issue.message).join(' ')}`
 }
 
-/** A widget's ports. A phone page's controls only send, and nothing on it takes a wire in. */
+/** A widget's ports. A phone page's controls only send. */
 function listedPortRoles(document: DisplayDocument, type: DisplayWidgetType): readonly DisplayWidgetPortRole[] {
   const ports = DISPLAY_WIDGET_LIBRARY[type].portRoles
-  return isPhoneDocument(document) ? ports.filter((port) => port.role === 'out') : ports
+  return isPhoneDocument(document) ? ports.filter((port) => port.role !== 'set') : ports
+}
+
+/**
+ * The fields a widget on a phone page can read. With nothing wired into the
+ * remote's Display input these are the fields of every source, each named with
+ * the sources that have it: the input is only there once a widget reads one.
+ */
+function phoneSourceFields(kind: DisplaySignalKind | null, sourceLabel: string, type: DisplayWidgetType): { id: string; label: string }[] {
+  if (kind) return displaySourceFieldsForWidget(kind, type).map(({ id, label }) => ({ id, label: `${sourceLabel} ${label}` }))
+  const fields = new Map<string, { label: string; sources: string[] }>()
+  for (const source of DISPLAY_SIGNAL_KINDS) {
+    for (const { id, label } of displaySourceFieldsForWidget(source, type)) {
+      const field = fields.get(id) ?? { label, sources: [] }
+      field.sources.push(DISPLAY_SOURCE_LABELS[source])
+      fields.set(id, field)
+    }
+  }
+  return [...fields].map(([id, { label, sources }]) => ({ id, label: `${label} (${sources.join(' or ')})` }))
 }
 
 function widgetAnnouncement(
@@ -339,14 +357,17 @@ export default function DisplayEditor() {
     const panel = displayId ? panelsShowingDocument(displayId, rootGraphNodes(state))[0] : undefined
     return Boolean(panel && mountedPanelGeometry(panel.data.properties)?.controller.round)
   })
-  // The wires into the panels showing this design, as one string so the selector is stable.
+  // The wires into the panels showing this design, or into the remote whose
+  // page it is, as one string so the selector is stable.
   const panelInputHandles = useGraphStore((state) => {
     if (!displayId) return ''
-    const panels = new Set(panelsShowingDocument(displayId, rootGraphNodes(state)).map((panel) => panel.id))
+    const nodes = rootGraphNodes(state)
+    const panels = new Set([...panelsShowingDocument(displayId, nodes), phoneRemoteFor(displayId, nodes)].map((panel) => panel?.id))
     return rootGraphEdges(state)
       .flatMap((edge) => (panels.has(edge.target) && edge.targetHandle ? [edge.targetHandle] : []))
       .sort().join('\n')
   })
+  const wiredHandles = useMemo(() => new Set(panelInputHandles.split('\n')), [panelInputHandles])
   const templates = displayTemplatesForSource(sourceKind, persisted
     ? { ...persisted.designSize, round: roundGlass }
     : undefined)
@@ -417,7 +438,7 @@ export default function DisplayEditor() {
   const panelPartId = String(mountedPanel?.data.properties.partId ?? '')
   const densityLimits = useMemo(() => (panelPartId ? displayDensityLimits(panelPartId) : null), [panelPartId])
   // Text the graph supplies cannot be measured, so a round glass judges its box.
-  const liveText = useMemo(() => (document ? displayLiveTextWidgets(document, panelInputHandles.split('\n')) : new Set<string>()), [document, panelInputHandles])
+  const liveText = useMemo(() => (document ? displayLiveTextWidgets(document, wiredHandles) : new Set<string>()), [document, wiredHandles])
   const issues = useMemo(() => document ? displayLayoutIssues(document, 'touch-tft', densityLimits, roundGlass, liveText) : [], [document, densityLimits, roundGlass, liveText])
   // The screen library's fixed pool, as this design alone would fill it.
   const poolWarning = useMemo(() => document && !isPhone ? customDisplayLvglPoolWarning([document]) : null, [document, isPhone])
@@ -497,7 +518,7 @@ export default function DisplayEditor() {
 
   /** Why the design cannot take these widgets as well, or null when it can. Every add asks here. */
   const addRefusal = (adding: readonly Pick<DisplayWidget, 'type' | 'properties'>[]): string | null => {
-    if (isPhone) return phoneEditRefusal(document, adding, NO_LIVE_WIRES)
+    if (isPhone) return phoneEditRefusal(document, adding, wiredHandles)
     return adding.length > displayWidgetRoom(document) ? displayWidgetLimitMessage(document, adding.length) : null
   }
 
@@ -874,6 +895,11 @@ export default function DisplayEditor() {
     const portIds = new Set(source.widgets
       .filter((widget) => widgetIds.includes(widget.id))
       .flatMap((widget) => displayWidgetPorts(widget).map((port) => port.id)))
+    if (isPhone) {
+      // The Display input goes with the last widget that reads it.
+      const left = new Set(phoneLiveInputs(removeDisplayWidgets(source, widgetIds)).map((port) => port.id))
+      for (const port of phoneLiveInputs(source)) if (!left.has(port.id)) portIds.add(port.id)
+    }
     return rootGraphEdges(state).filter((edge) => (
       (panelIds.has(edge.target) && portIds.has(edge.targetHandle ?? ''))
       || (touchIds.has(edge.source) && portIds.has(edge.sourceHandle ?? ''))
@@ -1184,8 +1210,7 @@ export default function DisplayEditor() {
       )
     }
     return (
-      // Nothing can be wired into a page's Text or Marquee yet.
-      <label key={property.key}>{isPhone && property.key === 'text' && phoneWidgetGroup(widget.type) === 'Layout' ? 'Text' : property.label}
+      <label key={property.key}>{property.label}
         <input value={typeof value === 'string' ? value : ''} maxLength={property.control.control === 'text' ? property.control.maxLength ?? (isPhone ? PHONE_TEXT_MAX : undefined) : undefined} onChange={(event) => updateProperty(event.target.value)} />
       </label>
     )
@@ -1214,8 +1239,8 @@ export default function DisplayEditor() {
     )
   }
 
-  /** One group of a phone page's palette. Live items are not offered yet. */
-  const phonePalette = (group: 'Controls' | 'Layout', hint: string, refusal: string | null) => (
+  /** One group of a phone page's palette. */
+  const phonePalette = (group: ReturnType<typeof phoneWidgetGroup>, hint: string, refusal: string | null) => (
     <section aria-label={group}>
       <h2>{group}</h2>
       <p className={styles.groupHint}>{hint}</p>
@@ -1457,6 +1482,7 @@ export default function DisplayEditor() {
             {isPhone ? (
               <>
                 {phonePalette('Controls', 'What a finger changes. Each sends its value to the graph.', addRefusal([{ type: 'Button', properties: {} }]))}
+                {phonePalette('Live items', 'What the graph shows on the phone. Each gets its own input.', addRefusal([{ type: 'Numeric Readout', properties: {} }]))}
                 {phonePalette('Layout', 'Words, pictures and frames.', addRefusal([{ type: 'Container', properties: {} }]))}
               </>
             ) : (
@@ -1716,11 +1742,43 @@ export default function DisplayEditor() {
                   ? 'This widget is only a picture: it reads nothing from the graph and sends nothing to it.'
                   : 'What it shows from the graph, or what a touch on it sends there.'}
               </p>
-              {!isPhone && displayWidgetSourceOnlyField(selected.type) && (
+              {displayWidgetSourceOnlyField(selected.type) && (
                 <p className={styles.hint}>
-                  Reads the pattern selection from the player or slideshow wired into the panel, so it needs no wire of its own.
+                  Reads the pattern selection from the player or slideshow wired into the {isPhone ? 'remote’s Display input' : 'panel'}, so it needs no wire of its own.
                 </p>
               )}
+              {isPhone && phoneWidgetGroup(selected.type) !== 'Controls' && displayWidgetTakesValue(selected.type)
+                && !displayWidgetSourceOnlyField(selected.type) && (() => {
+                const bound = displayWidgetBoundField(selected)
+                const fields = phoneSourceFields(sourceKind, sourceLabel, selected.type)
+                const missing = bound !== null && !fields.some((field) => field.id === bound)
+                const setSource = (source: string) => {
+                  const next = { ...selected, properties: { ...selected.properties, source } }
+                  // Reading a source makes a live item of a Text that was only a heading.
+                  const isLive = phoneLiveItems(document, wiredHandles).some((item) => item.widgetId === selected.id)
+                  const reason = isLive ? null : phoneLiveRefusal(document, [next], wiredHandles)
+                  if (reason) refuse(reason)
+                  else commit(updateDisplayWidget(document, selected.id, () => next))
+                }
+                return (
+                  <label>Reads
+                    <select value={bound ?? DISPLAY_SOURCE_FROM_GRAPH} onChange={(event) => setSource(event.target.value)}>
+                      <option value={DISPLAY_SOURCE_FROM_GRAPH}>A wire from the graph</option>
+                      {missing && <option value={bound}>{phoneSourceFields(null, '', selected.type).find((field) => field.id === bound)?.label ?? bound}</option>}
+                      {fields.map((field) => <option key={field.id} value={field.id}>{field.label}</option>)}
+                    </select>
+                    <span className={styles.hint}>
+                      {bound === null
+                        ? 'This widget has its own input on the remote. Connect a wire to it in Graph.'
+                        : !sourceKind
+                          ? 'Connect that source to the remote’s Display input in Graph.'
+                          : missing
+                            ? `${sourceLabel} does not have this. Choose another, or connect a different source to the remote’s Display input.`
+                            : 'Read straight from what is wired into the remote’s Display input, so this widget needs no wire of its own.'}
+                    </span>
+                  </label>
+                )
+              })()}
               {!isPhone && displayWidgetTakesValue(selected.type) && !displayWidgetSourceOnlyField(selected.type) && (() => {
                 const fields = displaySourceFieldsForWidget(sourceKind, selected.type)
                 const source = typeof selected.properties.source === 'string' ? selected.properties.source : ''
@@ -1896,7 +1954,7 @@ export default function DisplayEditor() {
               </label>
             </>
           )}
-          {isPhone && phoneRemote && <PhonePageControls remoteId={phoneRemote.id} stored={persisted ?? document} document={document} onHeight={setPageHeight} />}
+          {isPhone && phoneRemote && <PhonePageControls remoteId={phoneRemote.id} stored={persisted ?? document} document={document} wiredHandles={wiredHandles} onHeight={setPageHeight} />}
           {poolWarning && <p className={styles.hint}>{poolWarning}</p>}
           {issues.length > 0 && (
             <div className={styles.issues} role="group" aria-label="Layout issues">

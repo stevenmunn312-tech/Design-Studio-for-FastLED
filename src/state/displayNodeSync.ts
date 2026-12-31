@@ -20,6 +20,7 @@ import { tftControllerForProps } from './nodeLibrary'
 import { resizeDisplayDocument } from './displays/displayEditor'
 import { mountedPanelGeometry, namedDesign, namedDesignId, panelsNamingDocument } from './displays/mountedDisplays'
 import { patchPhoneControl, phoneDocumentControls } from './displays/phoneDocument'
+import { phoneLiveInputs, phoneLiveItems, phoneLiveSources, phoneWireRefusal } from './displays/phoneLive'
 import { normalizeWebRemoteControls, WEB_REMOTE_NODE_TYPE, webRemoteOutputs } from './peripherals/webRemote'
 import { orderPorts } from '../utils/portOrder'
 import { displayHasTouch } from '../build/parts/partCatalogue'
@@ -90,7 +91,8 @@ export function displayDocumentsForMountedPanel(
  * Exactly the branches of `syncDisplayNodesInContent` below: a panel gains
  * one input per widget its screen design draws, the Touch node paired with
  * it gains one output per widget a finger can operate, and a Web Remote gains
- * one output per control, from its page design when it has one. Reading the
+ * one output per control, from its page design when it has one, and one input
+ * per live item that design draws. Reading the
  * library for any of them shows only what was declared — for a Touch node that is the `controls`
  * bundle alone, so every named control a screen design publishes is invisible
  * on the canvas while being present in the saved file, wired correctly by the
@@ -103,23 +105,54 @@ export function hasDerivedDisplayPorts(nodeType: string): boolean {
 }
 
 /**
- * A Web Remote with the controls its page design holds, placed or not, in
- * widget order. One direction only, as a panel's `widgetSources` below. The
- * order Tidy gave its sockets is kept while the controls stay the same ones.
+ * A Web Remote with the controls its page design holds, placed or not, and the
+ * inputs of its live items, in widget order. One direction only, as a panel's
+ * `widgetSources` below. The order Tidy gave its sockets is kept while they
+ * stay the same ones. `withLiveItems` adds what depends on the wires.
  */
-function withPageControls(node: StudioNode, document: DisplayDocument): StudioNode {
+function withPageDesign(node: StudioNode, document: DisplayDocument): StudioNode {
   const controls = phoneDocumentControls(document)
   const held = normalizeWebRemoteControls(node.data.properties.controls)
   const sameControls = held.length === controls.length && held.every(({ id }, index) => id === controls[index].id)
   const outputs = webRemoteOutputs(controls)
+  const inputs = phoneLiveInputs(document)
+  const heldInputs = (node.data.inputs as NodePort[] | undefined) ?? []
+  const sameInputs = heldInputs.length === inputs.length
+    && inputs.every(({ id }) => heldInputs.some((port) => port.id === id))
   return {
     ...node,
     data: {
       ...node.data,
-      properties: { ...node.data.properties, controls },
+      properties: { ...node.data.properties, controls, widgetSources: phoneLiveSources(document) },
+      inputs: sameInputs ? orderPorts(inputs, heldInputs) : inputs,
       outputs: sameControls ? orderPorts(outputs, node.data.outputs as NodePort[] | undefined) : outputs,
     },
   }
+}
+
+/** The inputs of a node that have a wire. */
+function wiredInputs(nodeId: string, edges: readonly StudioEdge[]): ReadonlySet<string> {
+  return new Set(edges.flatMap((edge) => (edge.target === nodeId && edge.targetHandle ? [edge.targetHandle] : [])))
+}
+
+/**
+ * Why a Web Remote's page cannot take this wire (`phoneWireRefusal`), or null
+ * when it can and for any other node. `moving` is the wire a reconnection
+ * lifts, which no longer counts where it was.
+ */
+export function pageWireRefusal(
+  content: GraphContent,
+  documents: DisplayDocumentRegistry,
+  connection: { target: string | null; targetHandle?: string | null },
+  moving?: string,
+): string | null {
+  const target = content.nodes.find((node) => node.id === connection.target)
+  if (target?.data.nodeType !== WEB_REMOTE_NODE_TYPE) return null
+  const document = namedDesign(target, documents)
+  return document
+    ? phoneWireRefusal(document, connection.targetHandle ?? '',
+      wiredInputs(target.id, content.edges.filter((edge) => edge.id !== moving)))
+    : null
 }
 
 /**
@@ -152,20 +185,20 @@ export function withRemoteStartsInDocuments(
 }
 
 /**
- * Root nodes as loaded, without a `displayId` the node cannot use: a panel
+ * The root graph as loaded, without a `displayId` the node cannot use: a panel
  * naming a phone page, or a Web Remote naming a screen design or a page that
  * is gone. The remote keeps its controls and serves its list.
  */
-export function withoutUnusableDesigns(nodes: StudioNode[], documents: DisplayDocumentRegistry): StudioNode[] {
-  return nodes.map((node) => {
-    const displayId = namedDesignId(node)
-    if (!displayId || namedDesign(node, documents)) return node
+export function withoutUnusableDesigns(content: GraphContent, documents: DisplayDocumentRegistry): GraphContent {
+  const nodes = content.nodes.map((node) => {
     // A panel naming a missing design is left as it was saved.
-    if (node.data.nodeType !== WEB_REMOTE_NODE_TYPE && !documents[displayId]) return node
+    if (node.data.nodeType === WEB_REMOTE_NODE_TYPE || namedDesign(node, documents)
+      || !documents[namedDesignId(node)]) return node
     const properties = { ...node.data.properties }
     delete properties.displayId
     return { ...node, data: { ...node.data, properties } }
   })
+  return withoutPhoneDesigns({ nodes, edges: content.edges }, (node) => !namedDesign(node, documents))
 }
 
 /** What ties a Web Remote to this project's designs and graph. */
@@ -186,10 +219,13 @@ export function withoutPhoneDesign(node: StudioNode): StudioNode {
   return { ...node, data: { ...node.data, properties, inputs } }
 }
 
-/** `withoutPhoneDesign` over a graph, dropping the wires into the inputs that
- *  go with it. */
-export function withoutPhoneDesigns(content: GraphContent): GraphContent {
-  const nodes = content.nodes.map(withoutPhoneDesign)
+/** `withoutPhoneDesign` over a graph, or the nodes of it `which` picks,
+ *  dropping the wires into the inputs that go with it. */
+export function withoutPhoneDesigns(
+  content: GraphContent,
+  which: (node: StudioNode) => boolean = () => true,
+): GraphContent {
+  const nodes = content.nodes.map((node) => (which(node) ? withoutPhoneDesign(node) : node))
   const inputs = new Map(nodes
     .filter((node, index) => node !== content.nodes[index])
     .map((node) => [node.id, new Set((node.data.inputs as NodePort[]).map((port) => port.id))]))
@@ -215,20 +251,24 @@ export function syncDisplayNodesInContent(
   const panelsById = new Map(content.nodes
     .filter((node) => node.data.nodeType === 'TransportDisplay')
     .map((node) => [node.id, node]))
-  // Handles of the controls each designed remote's page no longer has, or
-  // has as another type. Only wires from those go.
-  const lostControlPorts = new Map<string, (handle: string) => boolean>()
+  // Handles of the controls and live items each designed remote's page no
+  // longer has, or has as another type. Only wires on those go.
+  const lostPagePorts = new Map<string, Record<'inputs' | 'outputs', (handle: string) => boolean>>()
   const nodes = content.nodes.map((node) => {
     if (node.data.nodeType === WEB_REMOTE_NODE_TYPE) {
       const document = namedDesign(node, documents)
-      if (!document) return node
-      const projected = withPageControls(node, document)
-      const types = (entry: StudioNode) => new Map(
-        ((entry.data.outputs as NodePort[] | undefined) ?? []).map((port) => [port.id, port.dataType]))
-      const before = types(node)
-      const after = types(projected)
-      lostControlPorts.set(node.id, (handle) => !after.has(handle)
-        || (before.has(handle) && before.get(handle) !== after.get(handle)))
+      // What a page that is gone left on the node goes with it.
+      if (!document && !('phoneLive' in node.data.properties)) return node
+      const projected = document ? withPageDesign(node, document) : withoutPhoneDesign(node)
+      const lost = (side: 'inputs' | 'outputs') => {
+        const types = (entry: StudioNode) => new Map(
+          ((entry.data[side] as NodePort[] | undefined) ?? []).map((port) => [port.id, port.dataType]))
+        const before = types(node)
+        const after = types(projected)
+        return (handle: string) => !after.has(handle)
+          || (before.has(handle) && before.get(handle) !== after.get(handle))
+      }
+      lostPagePorts.set(node.id, { inputs: lost('inputs'), outputs: lost('outputs') })
       return projected
     }
     const library = LIBRARY_DEF.get(node.data.nodeType)
@@ -357,9 +397,10 @@ export function syncDisplayNodesInContent(
       },
     }
   })
-  if (portsByNode.size === 0 && lostControlPorts.size === 0) return content
+  if (portsByNode.size === 0 && lostPagePorts.size === 0) return content
   const edges = content.edges.filter((edge) => {
-    if (lostControlPorts.get(edge.source)?.(edge.sourceHandle ?? '')) return false
+    if (lostPagePorts.get(edge.source)?.outputs(edge.sourceHandle ?? '')) return false
+    if (lostPagePorts.get(edge.target)?.inputs(edge.targetHandle ?? '')) return false
     const source = portsByNode.get(edge.source)
     if (source && (source.changedOutputTypes.has(edge.sourceHandle ?? '')
       || !source.ports.outputs.some((port) => port.id === edge.sourceHandle))) return false
@@ -368,7 +409,16 @@ export function syncDisplayNodesInContent(
       || !target.ports.inputs.some((port) => port.id === edge.targetHandle))) return false
     return true
   })
-  return { nodes, edges }
+  // A Text is a live item while it is wired, so the wires are settled first.
+  return { nodes: nodes.map((node) => withLiveItems(node, documents, edges)), edges }
+}
+
+/** A designed Web Remote with its list of live items read again from the wires it has. */
+function withLiveItems(node: StudioNode, documents: DisplayDocumentRegistry, edges: readonly StudioEdge[]): StudioNode {
+  const document = node.data.nodeType === WEB_REMOTE_NODE_TYPE ? namedDesign(node, documents) : undefined
+  if (!document) return node
+  const phoneLive = phoneLiveItems(document, wiredInputs(node.id, edges))
+  return { ...node, data: { ...node.data, properties: { ...node.data.properties, phoneLive } } }
 }
 
 /**
@@ -387,10 +437,29 @@ export function withDisplaysResynced(s: GraphState, next: Partial<GraphState>): 
   return { ...next, ...withRootContent(merged, root) }
 }
 
-/** Whether removing these edges takes a wire off a panel's Display input. */
-export function unwiresPanel(nodes: readonly StudioNode[], removed: readonly StudioEdge[]): boolean {
-  return removed.some((edge) => edge.targetHandle === 'display'
-    && nodes.some((node) => node.id === edge.target && node.data.nodeType === 'TransportDisplay'))
+/**
+ * `next` with the display nodes re-derived when it adds, moves or removes a
+ * wire they are derived from: one into a panel's Display input, or into any
+ * input of a Web Remote's page, whose Text is a live item while it is wired.
+ */
+export function withRewiredDisplays(s: GraphState, next: Partial<GraphState>): Partial<GraphState> {
+  const merged = { ...s, ...next }
+  const before = rootGraphEdges(s)
+  const after = rootGraphEdges(merged)
+  if (before === after) return next
+  const wire = (edge: StudioEdge) => `${edge.source}\n${edge.sourceHandle}\n${edge.target}\n${edge.targetHandle}`
+  const changed = (from: readonly StudioEdge[], to: readonly StudioEdge[]) => {
+    const kept = new Set(to.map(wire))
+    return from.filter((edge) => !kept.has(wire(edge)))
+  }
+  const nodes = new Map(rootGraphNodes(merged).map((node) => [node.id, node]))
+  const derives = (edge: StudioEdge) => {
+    const target = nodes.get(edge.target)
+    return target?.data.nodeType === WEB_REMOTE_NODE_TYPE
+      ? namedDesign(target, merged.displayDocuments) !== undefined
+      : target?.data.nodeType === 'TransportDisplay' && edge.targetHandle === 'display'
+  }
+  return [...changed(before, after), ...changed(after, before)].some(derives) ? withDisplaysResynced(s, next) : next
 }
 
 /** Rebase one graph projection while keeping Display node ports derived from
@@ -401,7 +470,7 @@ export function unwiresPanel(nodes: readonly StudioNode[], removed: readonly Stu
  * A Web Remote's wires are drawn on the canvas like any other node's, so they
  * come from `content` too. Only a step of its own page's history
  * (`displayId`) brings wires from `displayEdgeSource`: those of the controls
- * it brings back. An input takes one wire, and `content`'s is the one kept. */
+ * and live items it brings back. An input takes one wire, and `content`'s is the one kept. */
 export function syncDisplayProjection(
   content: GraphContent,
   documents: DisplayDocumentRegistry,
@@ -422,9 +491,11 @@ export function syncDisplayProjection(
   const remotePorts = new Map(content.nodes
     .filter((node) => displayId !== undefined && node.data.nodeType === WEB_REMOTE_NODE_TYPE
       && namedDesignId(node) === displayId)
-    .map((node) => [node.id, new Set(((node.data.outputs as NodePort[] | undefined) ?? []).map((port) => port.id))]))
-  const leavesReturnedControl = (edge: StudioEdge) => (
-    remotePorts.has(edge.source) && !remotePorts.get(edge.source)!.has(edge.sourceHandle ?? ''))
+    .map((node) => [node.id, new Set([node.data.inputs, node.data.outputs]
+      .flatMap((ports) => ((ports as NodePort[] | undefined) ?? []).map((port) => port.id)))]))
+  const usesReturnedPort = (edge: StudioEdge) => (
+    remotePorts.get(edge.source)?.has(edge.sourceHandle ?? '') === false
+    || remotePorts.get(edge.target)?.has(edge.targetHandle ?? '') === false)
   const contentNodeIds = new Set(content.nodes.map((node) => node.id))
   const contentEdgeIds = new Set(content.edges.map((edge) => edge.id))
   const touchesDisplay = (edge: StudioEdge) => (
@@ -442,7 +513,7 @@ export function syncDisplayProjection(
       nodes: content.nodes,
       edges: [
         ...own,
-        ...displayEdgeSource.edges.filter((edge) => (touchesDisplay(edge) || leavesReturnedControl(edge))
+        ...displayEdgeSource.edges.filter((edge) => (touchesDisplay(edge) || usesReturnedPort(edge))
           && belongsToContent(edge) && !taken.has(inputOf(edge))),
       ],
     },
@@ -489,6 +560,19 @@ export function withCopiedPanels(nodes: StudioNode[], idMap: ReadonlyMap<string,
   })
 }
 
+/**
+ * Copied nodes with the wires between them: without those into an input a Web
+ * Remote lost by being copied without its page, and with the live items of a
+ * page read again from the wires that came along.
+ */
+export function withCopiedWires(content: GraphContent, documents: DisplayDocumentRegistry): GraphContent {
+  const listInputs = new Map(content.nodes
+    .filter((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE)
+    .map((node) => [node.id, new Set((node.data.inputs as NodePort[]).map((port) => port.id))]))
+  const edges = content.edges.filter((edge) => listInputs.get(edge.target)?.has(edge.targetHandle ?? '') ?? true)
+  return { nodes: content.nodes.map((node) => withLiveItems(node, documents, edges)), edges }
+}
+
 export function duplicateNodeDocument(
   node: StudioNode,
   newId: string,
@@ -506,10 +590,9 @@ export function duplicateNodeDocument(
   const document = source ? { ...structuredClone(source), displayId: newId } : undefined
   if (isRemote) {
     // With no page to copy, the controls come along as a list.
-    const properties = { ...node.data.properties, displayId: newId }
-    if (!document) Reflect.deleteProperty(properties, 'displayId')
-    const copy = { ...node, id: newId, data: { ...node.data, properties } }
-    return document ? { node: withPageControls(copy, document), document } : { node: copy }
+    if (!document) return { node: withoutPhoneDesign({ ...node, id: newId }) }
+    const copy = { ...node, id: newId, data: { ...node.data, properties: { ...node.data.properties, displayId: newId } } }
+    return { node: withPageDesign(copy, document), document }
   }
   const ports = document ? displayDocumentPorts(document) : { inputs: [], outputs: [] }
   const library = LIBRARY_DEF.get('TransportDisplay')

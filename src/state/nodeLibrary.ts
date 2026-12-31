@@ -488,6 +488,8 @@ export const INTERNAL_PROPERTY_KEYS: ReadonlySet<string> = new Set([
   // Which widgets read the panel's own source rather than a cable. Projected
   // from the screen design on every edit, never typed.
   'widgetSources',
+  // The live items of a Web Remote's page, projected the same way.
+  'phoneLive',
   // Which TFT Display a Touch node is the glass of. The two are one physical
   // module and are added together; the node says which panel in words.
   'panelId',

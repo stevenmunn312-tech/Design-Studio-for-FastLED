@@ -241,6 +241,25 @@
   align-self: flex-end;
 }
 
+/* A live item's input: a socket and its name. */
+.liveRow {
+  grid-template-columns: 1fr;
+}
+
+/* What a noodle in the air would do here, as on any port row. */
+.compatible {
+  background: color-mix(in srgb, var(--success) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 55%, transparent);
+}
+
+.range {
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+
+.blocked {
+  opacity: 0.46;
+}
+
 /* Shows or folds a long remote's unwired rows (webRemoteRows.ts). */
 .fold {
   align-self: flex-end;

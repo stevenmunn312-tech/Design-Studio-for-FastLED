@@ -17,6 +17,11 @@ const SIZES: Record<WebRemoteControlType, [number, number]> = {
   Button: [160, 56], Toggle: [160, 96], Slider: [328, 72], Dial: [160, 160],
   'Step Control': [160, 72], 'Choice Strip': [328, 72], 'Colour Picker': [328, 72], 'Text Entry': [328, 72],
 }
+const LIVE_SIZES: [DisplayWidgetType, [number, number]][] = [
+  ['Numeric Readout', [160, 72]], ['Timecode', [160, 72]], ['Progress', [328, 48]], ['Value Meter', [328, 72]],
+  ['Status Indicator', [160, 56]], ['Colour Swatch', [160, 72]], ['Pattern Browser', [328, 96]],
+  ['Arc Gauge', [160, 160]], ['Chart', [328, 160]], ['Spectrum', [328, 160]],
+]
 const ASKED: WebRemoteControlType[] = [
   'Button', 'Toggle', 'Slider', 'Dial', 'Step Control', 'Choice Strip', 'Colour Picker', 'Text Entry']
 
@@ -115,6 +120,15 @@ describe('a new control on a phone page', () => {
     const document = { ...page(), widgets: [block(360, 640)] }
     const widget = last(addDisplayWidget(document, 'Slider'))
     expect([at(widget), size(widget)]).toEqual([[8, 8], [96, 48]])
+  })
+
+  it.each(LIVE_SIZES)('%s starts at its phone size with its name shown', (type, [width, height]) => {
+    const added = addDisplayWidget(page(), type)
+    expect(size(last(added))).toEqual([width, height])
+    expect(at(last(added))).toEqual([16, 16])
+    expect(last(added).properties.showLabel).toBe(true)
+    expect(displayLayoutIssues(added)).toEqual([])
+    expect(last(addDisplayWidget(createDisplayDocument('p', 360, 640), type)).properties.showLabel).toBeUndefined()
   })
 
   it.each(['Text', 'Marquee', 'Image/Icon', 'Container'] as DisplayWidgetType[])(

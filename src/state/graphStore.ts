@@ -1,7 +1,7 @@
 import { create, useStore } from 'zustand'
 import { temporal } from 'zundo'
 import type { TemporalState } from 'zundo'
-import { applyNodeChanges, applyEdgeChanges, addEdge, reconnectEdge } from '@xyflow/react'
+import { applyNodeChanges, applyEdgeChanges, addEdge, reconnectEdge, type Connection } from '@xyflow/react'
 import { portColor } from './nodeLibrary'
 import { wiredInputIds, controllableInputsFor, exposableInputsFor, normalizeExposedInputs } from './propertyInputs'
 import { templateControlPlan, type TemplateControlPlan } from './displays/templateControlPlan'
@@ -171,11 +171,13 @@ import {
   LIBRARY_DEF,
   pruneOrphanDisplayDocuments,
   syncDisplayNodesInContent,
+  pageWireRefusal,
   syncDisplayProjection,
-  unwiresPanel,
   withDisplaysResynced,
   withoutPhoneDesigns,
+  withCopiedWires,
   withoutUnusableDesigns,
+  withRewiredDisplays,
   withRemoteStartsInDocuments,
 } from './displayNodeSync'
 import {
@@ -340,7 +342,7 @@ function carryChangesSince<T extends StudioNode | StudioEdge>(
  * Web Remote meanwhile. That is the page's change, and each snapshot takes it
  * from the page it has: carried over as an edit of the node, it would put the
  * page on snapshots from before there was one, and take the wires of a control
- * removed in the designer off a snapshot whose list still has it.
+ * or live item removed in the designer off a snapshot that still has it.
  */
 function withoutPageEdits(
   left: GraphContent, now: GraphContent, documents: DisplayDocumentRegistry,
@@ -351,14 +353,23 @@ function withoutPageEdits(
     const was = leftById.get(node.id)
     if (!was || was === node || node.data.nodeType !== WEB_REMOTE_NODE_TYPE
       || !namedDesign(node, documents) || namedDesignId(was) !== namedDesignId(node)) return node
-    ports.set(node.id, new Set((node.data.outputs as { id: string }[]).map((port) => port.id)))
-    const { controls } = was.data.properties
-    return { ...node, data: { ...node.data, properties: { ...node.data.properties, controls }, outputs: was.data.outputs } }
+    ports.set(node.id, new Set([node.data.inputs, node.data.outputs]
+      .flatMap((side) => (side as { id: string }[]).map((port) => port.id))))
+    const { controls, phoneLive, widgetSources } = was.data.properties
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        properties: { ...node.data.properties, controls, phoneLive, widgetSources },
+        inputs: was.data.inputs,
+        outputs: was.data.outputs,
+      },
+    }
   })
   if (ports.size === 0) return now
   const wired = new Set(now.edges.map((edge) => `${edge.target}\n${edge.targetHandle}`))
-  const lost = left.edges.filter((edge) => ports.has(edge.source)
-    && !ports.get(edge.source)!.has(edge.sourceHandle ?? '') && !wired.has(`${edge.target}\n${edge.targetHandle}`))
+  const lost = left.edges.filter((edge) => (ports.get(edge.source)?.has(edge.sourceHandle ?? '') === false
+    || ports.get(edge.target)?.has(edge.targetHandle ?? '') === false) && !wired.has(`${edge.target}\n${edge.targetHandle}`))
   return { nodes, edges: lost.length > 0 ? [...now.edges, ...lost] : now.edges }
 }
 
@@ -564,11 +575,21 @@ function deletedFromCanvas(s: GraphState, ids: ReadonlySet<string>): Partial<Gra
       if (displayDocuments !== s.displayDocuments) next = { ...next, displayDocuments }
     }
   }
-  return unwiresPanel(s.nodes, s.edges.filter((edge) => !kept.includes(edge))) ? withDisplaysResynced(s, next) : next
+  return withRewiredDisplays(s, next)
 }
 
 function reportNoPageRoom(): void {
   queueMicrotask(() => useUiStore.getState().setStatus(NO_PAGE_ROOM, 'info'))
+}
+
+/**
+ * Whether a Web Remote's page has no room for the live item this wire would
+ * make; says why. Every path that lands a wire asks before it changes anything.
+ */
+function refusedByPage(content: GraphContent, documents: DisplayDocumentRegistry, connection: Connection, moving?: string): boolean {
+  const refusal = pageWireRefusal(content, documents, connection, moving)
+  if (refusal) queueMicrotask(() => useUiStore.getState().setStatus(refusal, 'error'))
+  return refusal !== null
 }
 
 /**
@@ -1087,11 +1108,15 @@ export const useGraphStore = create<GraphState>()(
         stashedDisplayHistory.delete(documentId)
         const document = createPhoneDocument(
           documentId, normalizeWebRemoteControls(remote.data.properties.controls))
+        const displayDocuments = { ...s.displayDocuments, [documentId]: document }
         return {
-          displayDocuments: { ...s.displayDocuments, [documentId]: document },
-          ...withRootNodes(s, nodes.map((node) => (node.id === nodeId
-            ? { ...node, data: { ...node.data, properties: { ...node.data.properties, displayId: documentId } } }
-            : node))),
+          displayDocuments,
+          ...withRootContent(s, syncDisplayNodesInContent({
+            nodes: nodes.map((node) => (node.id === nodeId
+              ? { ...node, data: { ...node.data, properties: { ...node.data.properties, displayId: documentId } } }
+              : node)),
+            edges: rootGraphEdges(s),
+          }, displayDocuments)),
         }
       }),
 
@@ -1100,15 +1125,10 @@ export const useGraphStore = create<GraphState>()(
         const remote = nodes.find((node) => node.id === nodeId && node.data.nodeType === WEB_REMOTE_NODE_TYPE)
         const documentId = remote ? namedDesignId(remote) : ''
         if (!documentId) return {}
-        const nextNodes = nodes.map((node) => {
-          if (node.id !== nodeId) return node
-          const properties = { ...node.data.properties }
-          delete properties.displayId
-          return { ...node, data: { ...node.data, properties } }
-        })
+        const root = withoutPhoneDesigns({ nodes, edges: rootGraphEdges(s) }, (node) => node.id === nodeId)
         return {
-          displayDocuments: releaseUnnamedDocument(s.displayDocuments, nextNodes, documentId),
-          ...withRootNodes(s, nextNodes),
+          displayDocuments: releaseUnnamedDocument(s.displayDocuments, root.nodes, documentId),
+          ...withRootContent(s, root),
         }
       }),
 
@@ -1299,17 +1319,17 @@ export const useGraphStore = create<GraphState>()(
       onEdgesChange: (changes) =>
         set((s) => {
           const next = { edges: applyEdgeChanges(changes, s.edges) }
-          const removed = new Set(changes.flatMap((change) => (change.type === 'remove' ? [change.id] : [])))
-          return unwiresPanel(s.nodes, s.edges.filter((edge) => removed.has(edge.id))) ? withDisplaysResynced(s, next) : next
+          return changes.some((change) => change.type === 'remove') ? withRewiredDisplays(s, next) : next
         }),
 
       onConnect: (connection) =>
-        set((s) => completeConnection(s, connection)),
+        set((s) => (refusedByPage(s, s.displayDocuments, connection) ? s : completeConnection(s, connection))),
 
       connectRoot: (connection) =>
         set((s) => {
           const nodes = rootGraphNodes(s)
           const rootEdges = rootGraphEdges(s)
+          if (refusedByPage({ nodes, edges: rootEdges }, s.displayDocuments, connection)) return s
           const grown = materializeButtonBankConnection(nodes, connection)
           const resolved = grown.connection
           const src = grown.nodes.find((n) => n.id === resolved.source)
@@ -1325,14 +1345,11 @@ export const useGraphStore = create<GraphState>()(
             edges,
             nodes: withAdoptedMirrorPin(grown.nodes, edges, resolved),
           })
-          return resolved.targetHandle === 'display' ? withDisplaysResynced(s, next) : next
+          return withRewiredDisplays(s, next)
         }),
 
       removeEdge: (id) =>
-        set((s) => {
-          const next = { edges: s.edges.filter((e) => e.id !== id) }
-          return unwiresPanel(s.nodes, s.edges.filter((e) => e.id === id)) ? withDisplaysResynced(s, next) : next
-        }),
+        set((s) => withRewiredDisplays(s, { edges: s.edges.filter((e) => e.id !== id) })),
 
       removeButtonBankEntry: (nodeId, entryId) =>
         set((s) => {
@@ -1404,6 +1421,7 @@ export const useGraphStore = create<GraphState>()(
 
       reconnectNoodle: (oldEdge, newConnection) =>
         set((s) => {
+          if (refusedByPage(s, s.displayDocuments, newConnection, oldEdge.id)) return s
           const sibling = newConnection.targetHandle ? EXCLUSIVE_SIBLING_INPUT[newConnection.targetHandle] : undefined
           const replaced = newConnection.target && newConnection.targetHandle
             ? s.edges.filter((e) => e.id === oldEdge.id || !(e.target === newConnection.target && (
@@ -1417,9 +1435,7 @@ export const useGraphStore = create<GraphState>()(
             edges: edges.map((edge) => edge.id === oldEdge.id ? { ...edge, style: { ...edge.style, stroke: color } } : edge),
           }
           // A Display wire moved or replaced changes both panels' Touch outputs.
-          const rewiresPanel = newConnection.targetHandle === 'display'
-            || unwiresPanel(s.nodes, s.edges.filter((edge) => !replaced.includes(edge) || edge.id === oldEdge.id))
-          return rewiresPanel ? withDisplaysResynced(s, next) : next
+          return withRewiredDisplays(s, next)
         }),
 
       addNode: (node, centreOnDrop) => {
@@ -1633,10 +1649,11 @@ export const useGraphStore = create<GraphState>()(
               source: idMap.get(e.source!)!,
               target: idMap.get(e.target!)!,
             }))
+          const arrived = withCopiedWires({ nodes: withCopiedPanels(newNodes, idMap), edges: newEdges }, displayDocuments)
 
           return {
-            nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...withCopiedPanels(newNodes, idMap)],
-            edges: [...s.edges, ...newEdges],
+            nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...arrived.nodes],
+            edges: [...s.edges, ...arrived.edges],
             selectedNodeId: newNodes[0].id,
             displayDocuments,
             graphData: { ...s.graphData, ...newGroups },
@@ -1948,7 +1965,7 @@ export const useGraphStore = create<GraphState>()(
           // The pins go with the board's nodes, and so must what was bound to them.
           const performanceDeck = withoutDeadBindings(rest.performanceDeck)
           const result: Partial<GraphState> = { ...rest, performanceDeck, ...withRootContent(s, { nodes, edges }) }
-          return displayDocuments === s.displayDocuments ? result : { ...result, displayDocuments }
+          return withRewiredDisplays(s, displayDocuments === s.displayDocuments ? result : { ...result, displayDocuments })
         })
         if (useUiStore.getState().activeBoardId === boardId) useUiStore.getState().setActiveBoardId(primaryId)
       },
@@ -2000,10 +2017,16 @@ export const useGraphStore = create<GraphState>()(
         try {
           whileLoadingWorkspace(() => set(() => {
             // Restore the active graph plus every stashed pattern-group subgraph.
-            const active = normalizeLoadedGraph(nodes, edges)
+            const activeGraphId = workspace?.activeGraphId ?? ROOT_GRAPH_ID
+            // Page designs belong to the main graph, so no other keeps a trace of one.
+            const loaded = (id: string, content: GraphContent) => {
+              const graph = normalizeLoadedGraph(content.nodes ?? [], content.edges ?? [])
+              return id === ROOT_GRAPH_ID ? graph : withoutPhoneDesigns(graph)
+            }
+            const active = loaded(activeGraphId, { nodes, edges })
             const graphData: Record<string, GraphContent> = {}
             for (const [id, content] of Object.entries(workspace?.graphData ?? {})) {
-              graphData[id] = normalizeLoadedGraph(content.nodes ?? [], content.edges ?? [])
+              graphData[id] = loaded(id, content)
             }
             const graphs: Record<string, GraphMeta> = {
               [ROOT_GRAPH_ID]: { id: ROOT_GRAPH_ID, name: 'Main' },
@@ -2016,7 +2039,6 @@ export const useGraphStore = create<GraphState>()(
                 .find((node) => node.data.nodeType === 'Group' && node.data.properties.groupId === id)
               graphs[id] = { id, name: String(placed?.data.label ?? 'Group') }
             }
-            const activeGraphId = workspace?.activeGraphId ?? ROOT_GRAPH_ID
             // Sweep out subgraphs a previous session orphaned — undo history
             // doesn't survive a load, so reachability from the loaded content
             // alone decides what stays.
@@ -2030,11 +2052,10 @@ export const useGraphStore = create<GraphState>()(
               ? { nodes: active.nodes, edges: active.edges }
               : loadedGraphData[ROOT_GRAPH_ID] ?? { nodes: [], edges: [] }
             let displayDocuments = savedDisplayDocuments(workspace?.displayDocuments, loadedRoot.nodes)
-            const designedNodes = withoutUnusableDesigns(loadedRoot.nodes, displayDocuments)
+            const designed = withoutUnusableDesigns(loadedRoot, displayDocuments)
             // The starts the load just read off the wires, before projecting.
-            displayDocuments = withRemoteStartsInDocuments(designedNodes, displayDocuments)
-            const rootContent = syncDisplayNodesInContent(
-              { nodes: designedNodes, edges: loadedRoot.edges }, displayDocuments)
+            displayDocuments = withRemoteStartsInDocuments(designed.nodes, displayDocuments)
+            const rootContent = syncDisplayNodesInContent(designed, displayDocuments)
             displayDocuments = pruneOrphanDisplayDocuments(displayDocuments, rootContent.nodes)
             if (activeGraphId !== ROOT_GRAPH_ID) loadedGraphData[ROOT_GRAPH_ID] = rootContent
             const rootNodes = activeGraphId === ROOT_GRAPH_ID
@@ -2084,19 +2105,20 @@ export const useGraphStore = create<GraphState>()(
           if (!node || !isCanvasCopyable(node) || !canAddNodeType(s.nodes, node.data.nodeType)) return s
           const newId = uniqueId(`${node.data.nodeType}-${Date.now()}`, new Set(s.nodes.map((n) => n.id)))
           const duplicated = designCopier(s, [node], s.displayDocuments)(node, newId)
+          const displayDocuments = duplicated.document
+            ? { ...s.displayDocuments, [newId]: duplicated.document } : s.displayDocuments
+          const [arrived] = withCopiedWires({ nodes: [duplicated.node], edges: [] }, displayDocuments).nodes
           return {
             nodes: [
               ...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)),
               {
-                ...duplicated.node,
+                ...arrived,
                 position: { x: node.position.x + 20, y: node.position.y + 20 },
                 selected: true,
               },
             ],
             selectedNodeId: newId,
-            ...(duplicated.document
-              ? { displayDocuments: { ...s.displayDocuments, [newId]: duplicated.document } }
-              : {}),
+            displayDocuments,
           }
         }),
 
@@ -2145,10 +2167,11 @@ export const useGraphStore = create<GraphState>()(
               source: idMap.get(e.source!)!,
               target: idMap.get(e.target!)!,
             }))
+          const arrived = withCopiedWires({ nodes: withCopiedPanels(newNodes, idMap), edges: newEdges }, displayDocuments)
 
           return {
-            nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...withCopiedPanels(newNodes, idMap)],
-            edges: [...s.edges, ...newEdges],
+            nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...arrived.nodes],
+            edges: [...s.edges, ...arrived.edges],
             selectedNodeId: newNodes[0].id,
             displayDocuments,
           }
@@ -2192,7 +2215,7 @@ export const useGraphStore = create<GraphState>()(
             remaining: readonly StudioNode[],
           ): Partial<GraphState> => {
             const displayDocuments = releaseUnnamedDocument(s.displayDocuments, remaining, displayId)
-            return displayDocuments === s.displayDocuments ? result : { ...result, displayDocuments }
+            return withRewiredDisplays(s, displayDocuments === s.displayDocuments ? result : { ...result, displayDocuments })
           }
           if (inActive) {
             const removed = removeNodeAndEdges(s.nodes, s.edges, s.selectedNodeId, s.performanceDeck, removeIds)
@@ -2229,20 +2252,14 @@ export const useGraphStore = create<GraphState>()(
       },
 
       disconnectNode: (id) =>
-        set((s) => {
-          const next = { edges: s.edges.filter((e) => e.source !== id && e.target !== id) }
-          const removed = s.edges.filter((e) => e.source === id || e.target === id)
-          return unwiresPanel(s.nodes, removed) ? withDisplaysResynced(s, next) : next
-        }),
+        set((s) => withRewiredDisplays(s, { edges: s.edges.filter((e) => e.source !== id && e.target !== id) })),
 
       disconnectInput: (id, portId) => set((s) => {
         const active = s.nodes.some((node) => node.id === id)
         const edges = active ? s.edges : rootGraphEdges(s)
         const kept = edges.filter((edge) => !(edge.target === id && edge.targetHandle === portId))
         if (kept.length === edges.length) return s
-        const next = active ? { edges: kept } : withRootContent(s, { edges: kept })
-        const removed = edges.filter((edge) => !kept.includes(edge))
-        return unwiresPanel(rootGraphNodes(s), removed) ? withDisplaysResynced(s, next) : next
+        return withRewiredDisplays(s, active ? { edges: kept } : withRootContent(s, { edges: kept }))
       }),
 
       enterGraph: (id) => {
@@ -3803,10 +3820,13 @@ function editWebRemoteIn(
     }),
     edges: edgesOf(content.edges),
   })
-  if (state.nodes.some((node) => node.id === nodeId)) return apply({ nodes: state.nodes, edges: state.edges })
+  // A Text Entry it loses may have fed a page's live item.
+  if (state.nodes.some((node) => node.id === nodeId)) {
+    return withRewiredDisplays(state, apply({ nodes: state.nodes, edges: state.edges }))
+  }
   const root = state.graphData[ROOT_GRAPH_ID]
   if (!root?.nodes.some((node) => node.id === nodeId)) return {}
-  return { graphData: { ...state.graphData, [ROOT_GRAPH_ID]: apply(root) } }
+  return withRewiredDisplays(state, { graphData: { ...state.graphData, [ROOT_GRAPH_ID]: apply(root) } })
 }
 
 /** The page design of a Web Remote in the main graph, when it has one. */

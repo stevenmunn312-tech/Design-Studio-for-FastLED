@@ -33,7 +33,7 @@ import {
 import { webRemoteWiredStart } from './peripherals/webRemoteWiredStart'
 import { partDerivedInputs } from '../build/parts/partPorts'
 import { type GraphState, ROOT_GRAPH_ID, type StudioEdge, type StudioNode, type StudioNodeData } from './graphStoreTypes'
-import { syncDisplayNodesInContent, withDisplaysResynced, withRemoteStartsInDocuments } from './displayNodeSync'
+import { syncDisplayNodesInContent, withRemoteStartsInDocuments, withRewiredDisplays } from './displayNodeSync'
 
 /**
  * Wiring a frame into a second LED output puts it on the first one's pin.
@@ -233,7 +233,7 @@ export function completeConnection(s: GraphState, connection: Connection): Parti
     edges,
     resolved,
   )
-  return resolved.targetHandle === 'display' ? withDisplaysResynced(s, adopted) : adopted
+  return withRewiredDisplays(s, adopted)
 }
 
 export function materializeButtonBankConnection(

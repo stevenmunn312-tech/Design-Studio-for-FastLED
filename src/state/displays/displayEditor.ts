@@ -39,6 +39,7 @@ import {
 } from './displayRegistry'
 import { DISPLAY_WIDGET_TEXT_INSET_PX, displayWidgetTextTokens, resolveDisplayThemeTokens } from './displayTheme'
 import { displayContainerInnerBounds } from './displayContainerClip'
+import { isWebRemoteControlType } from '../peripherals/webRemote'
 import { PHONE_PAGE_MARGIN, phoneStartWidget } from './phoneWidgets'
 import { canonicalDisplayTemplateBounds } from './displayTemplates'
 import { displayPxToMm, type DisplayDensityLimits } from './displayDensity'
@@ -563,7 +564,8 @@ function groupShift(length: number, start: number, end: number, offset: number, 
 function pastedProperties(document: DisplayDocument, widget: DisplayWidget): DisplayWidget['properties'] {
   const properties = { ...widget.properties }
   if (document.surface === 'phone') {
-    delete properties.source
+    // A page's control only sends, so it reads no source.
+    if (isWebRemoteControlType(widget.type)) delete properties.source
     delete properties.controlRole
   } else if (widget.type === 'Toggle') {
     // Only a phone Toggle keeps a start; a panel's reads it off the wire.

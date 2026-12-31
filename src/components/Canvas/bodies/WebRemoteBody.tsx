@@ -41,6 +41,8 @@ import { DISPLAY_DOCUMENT_LIMITS, type DisplayWidgetProperty } from '../../../st
 import { displayWidgetLimitMessage, displayWidgetRoom } from '../../../state/displays/displayEditor'
 import { namedDesignCount } from '../../../state/displays/mountedDisplays'
 import { NO_PAGE_ROOM } from '../../../state/displays/phoneDocument'
+import { PHONE_LIVE_LIMITS, type PhoneLiveItem } from '../../../state/displays/phoneLive'
+import type { NodePort } from '../../../types'
 import { portColor } from '../../../state/nodeLibrary'
 import { RANGE_SCALES } from '../../../state/rangeScale'
 import { portHandleStyle } from '../nodeHandleStyle'
@@ -322,7 +324,15 @@ function ControlSettings({ nodeId, control }: { nodeId: string; control: WebRemo
   )
 }
 
-export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
+const NO_INPUTS: NodePort[] = []
+
+/** What a noodle in the air would do on a socket, as the canvas node reads it. */
+interface InputHint { kind: 'compatible' | 'range' | 'blocked'; title: string; aria: string }
+
+export default function WebRemoteBody({ nodeId, inputHint }: {
+  nodeId: string
+  inputHint?: (port: NodePort) => InputHint | null
+}) {
   const props = useNodeProperties(nodeId)
   const controls = useMemo(() => normalizeWebRemoteControls(props.controls), [props.controls])
   useSyncExternalStore(
@@ -347,19 +357,31 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
     .filter((edge) => edge.source === nodeId)
     .map((edge) => edge.sourceHandle)
     .join('|'))
+  // The inputs of the page's live items fold by the same rule.
+  const inputs = useGraphStore((s) => (
+    (s.nodes.find((node) => node.id === nodeId)?.data.inputs as NodePort[] | undefined) ?? NO_INPUTS))
+  const wiredInputKey = useGraphStore((s) => s.edges
+    .filter((edge) => edge.target === nodeId)
+    .map((edge) => edge.targetHandle)
+    .join('|'))
   const showUnwired = useUiStore((s) => s.webRemoteShownUnwired[nodeId] === true)
   const setUnwiredShown = useUiStore((s) => s.setWebRemoteUnwiredShown)
   const groups = webRemoteControlGroups(controls, design)
   const rows = groups.flatMap((group, index) => (
     group.controls.map((control) => ({ id: webRemotePortId(control.id), control, group: index }))))
   const wired = new Set(wiredKey.split('|'))
+  const wiredInputs = new Set(wiredInputKey.split('|'))
   const foldable = editing ? 0 : drawnWebRemoteRows(rows, wired, controls.length, false).folded
+    + drawnWebRemoteRows(inputs, wiredInputs, controls.length, false).folded
   const { drawn } = drawnWebRemoteRows(rows, wired, controls.length, editing || showUnwired)
+  const { drawn: drawnInputs } = drawnWebRemoteRows(inputs, wiredInputs, controls.length, editing || showUnwired)
+  const liveCount = ((props.phoneLive as PhoneLiveItem[] | undefined) ?? []).length
   // A page holds other widgets too, and may be full before its controls are.
   const fullPage = design && displayWidgetRoom(design) < 1 ? displayWidgetLimitMessage(design, 1) : null
   // Every row drawn or folded moves sockets, and so does all that is drawn
   // among or above them: headings, the fold button, a refusal.
   const portKey = [
+    drawnInputs.map((port) => port.id).join('|'), inputs.length > 0,
     drawn.map((row) => `${row.group}/${row.id}`).join('|'), foldable > 0, design !== undefined, noPageRoom, fullPage !== null,
   ].join('::')
   useEffect(() => updateNodeInternals(nodeId), [editing, nodeId, portKey, updateNodeInternals])
@@ -378,9 +400,11 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
   }
 
   const removeDesign = async () => {
+    const liveWires = useGraphStore.getState().edges.filter((edge) => edge.target === nodeId).length
     const ok = await useUiStore.getState().requestConfirm({
       title: 'Remove the page design?',
       message: 'The layout and its screens go, and the phone gets the plain list page again. '
+        + (liveWires > 0 ? `${liveWires === 1 ? '1 wire into its live items goes' : `${liveWires} wires into its live items go`} too. ` : '')
         + 'The controls and their wires stay. Undo brings the design back.',
       confirmLabel: 'Remove design',
       tone: 'danger',
@@ -411,6 +435,31 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
         </button>
       </div>
       {noPageRoom && <p className={styles.note} role="alert">{NO_PAGE_ROOM}</p>}
+      {inputs.length > 0 && (
+        <div className={styles.groupHead}>
+          <span>Live items</span>
+          <span>{liveCount} of {PHONE_LIVE_LIMITS.items}</span>
+        </div>
+      )}
+      {drawnInputs.map((port) => {
+        const hint = inputHint?.(port)
+        return (
+          <div className={`${styles.row} ${styles.liveRow} ${hint ? styles[hint.kind] : ''}`} key={port.id}>
+            <Handle
+              type="target"
+              position={Position.Left}
+              id={port.id}
+              title={`${port.label} · ${port.dataType}${hint ? ` — ${hint.title}` : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-label={`Connect to Web Remote ${port.label} input, ${port.dataType}${hint ? `. ${hint.aria}` : ''}. Press Enter or Space to ${wiredInputs.has(port.id) ? 'replace the existing connection' : 'choose a source port'}.`}
+              onKeyDown={activateHandleFromKeyboard}
+              style={{ ...portHandleStyle(port.dataType, portColor(port.dataType)), top: '50%', left: -8 }}
+            />
+            <span className={styles.label} title={port.label}>{port.label}</span>
+          </div>
+        )
+      })}
       {/* The headings carry the total; with every row folded there is none. */}
       {design && drawn.length === 0 && (
         <div className={styles.groupHead}>
@@ -477,7 +526,7 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
           className={`nodrag ${styles.fold}`}
           aria-expanded={showUnwired}
           onClick={() => setUnwiredShown(nodeId, !showUnwired)}
-          title={showUnwired ? 'Fold the controls nothing is wired to' : 'Show every control'}
+          title={showUnwired ? `Fold the ${inputs.length > 0 ? 'rows' : 'controls'} nothing is wired to` : `Show every ${inputs.length > 0 ? 'row' : 'control'}`}
         >
           {showUnwired ? 'Hide unwired' : `Show ${foldable} unwired`}
         </button>

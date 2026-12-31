@@ -9,6 +9,7 @@ import { ROOT_GRAPH_ID, useGraphStore } from '../../../state/graphStore'
 import { useUiStore } from '../../../state/uiStore'
 import { useAudioStore } from '../../../state/audio/audioStore'
 import { useFirstProjectGuide } from '../../../state/firstProjectGuideStore'
+import type { DisplayWidgetType } from '../../../state/displays/displayDocument'
 import { createDisplayDocument } from '../../../state/displays/displayEditor'
 import { libraryDefaults } from '../../../state/nodeLibrary'
 import { TOUCH_CONTROL_ADD_HANDLE } from '../../../state/displays/displayRegistry'
@@ -292,6 +293,93 @@ describe('NodeGraphCanvas start screen', () => {
     useGraphStore.setState({ activeGraphId: ROOT_GRAPH_ID, savedGraphs: {} } as never)
   })
 
+  describe('live inputs of a Web Remote page', () => {
+    const node = (id: string, nodeType: string, properties = {}) => ({
+      id, type: 'studioNode', position: { x: 0, y: 0 },
+      data: { nodeType, label: nodeType, category: 'input', properties, inputs: [], outputs: [] },
+    })
+    const wire = (id: string, targetHandle: string) => (
+      { id, source: 'words', sourceHandle: 'text', target: 'remote', targetHandle })
+    /** `gauges` live items, and two Texts that are only headings until wired. */
+    const load = (gauges: number, edges: object[] = [], controls: object[] = []) => {
+      const base = createPhoneDocument('remote', controls as never)
+      const widget = (id: string, type: DisplayWidgetType) => ({ id, type, label: id, properties: {} })
+      useGraphStore.getState().loadGraph(
+        [node('remote', 'WebRemoteInput', { displayId: 'remote', controls }), node('words', 'FormatNumber')] as never, edges as never,
+        { displayDocuments: { remote: {
+          ...base,
+          widgets: [...base.widgets, ...Array.from({ length: gauges }, (_, i) => widget(`g${i}`, 'Arc Gauge')),
+            widget('one', 'Text'), widget('two', 'Text')],
+        } } } as never)
+      getNodeMock.mockImplementation(((id: string) => useGraphStore.getState().nodes.find((entry) => entry.id === id)) as never)
+      render(<NodeGraphCanvas />)
+    }
+    const valid = (targetHandle: string) => (reactFlowProps.isValidConnection as (connection: object) => boolean)(
+      { source: 'words', sourceHandle: 'text', target: 'remote', targetHandle })
+    const from = { nodeId: 'words', id: 'text', type: 'source' }
+    const onto = (id: string) => ({ nodeId: 'remote', id, type: 'target' })
+    const status = () => useUiStore.getState().statusText
+    const FULL = 'This page has all 16 live items it can hold. Remove or disconnect one first.'
+
+    it('refuses the wire that would make a 17th live item, and says why whichever end is dragged', () => {
+      load(16)
+      expect(valid('widget:one:value')).toBe(false)
+      const drop = (fromHandle: object, toHandle: object) => {
+        useUiStore.setState({ statusText: '' })
+        ;(reactFlowProps.onConnectEnd as (event: MouseEvent, state: object) => void)(
+          new MouseEvent('mouseup'), { isValid: false, fromHandle, toHandle })
+        return status()
+      }
+      expect(drop(from, onto('widget:one:value'))).toBe(FULL)
+      expect(drop(onto('widget:one:value'), from)).toBe(FULL)
+      // The wrong type is still told as that.
+      expect(drop(from, onto('widget:g0:value'))).not.toBe(FULL)
+    })
+
+    it('says why when the wire is made with two clicks', () => {
+      load(16)
+      const socket = document.createElement('div')
+      socket.className = 'react-flow__handle target'
+      socket.setAttribute('data-nodeid', 'remote')
+      socket.setAttribute('data-handleid', 'widget:one:value')
+      ;(reactFlowProps.onClickConnectStart as (event: object, params: object) => void)(
+        {}, { nodeId: 'words', handleId: 'text', handleType: 'source' })
+      ;(reactFlowProps.onClickConnectEnd as (event: object) => void)({ target: socket })
+      expect(status()).toBe(FULL)
+    })
+
+    it('lets a wired Text move its wire to another on a full page', () => {
+      load(15, [wire('w', 'widget:one:value')])
+      expect(valid('widget:two:value')).toBe(false)
+      act(() => (reactFlowProps.onReconnectStart as (event: object, edge: object) => void)({}, useGraphStore.getState().edges[0]))
+      expect(valid('widget:two:value')).toBe(true)
+    })
+
+    it('leaves a noodle where it was when a full page refuses its move', () => {
+      load(16)
+      act(() => useGraphStore.getState().onConnect(
+        { source: 'words', sourceHandle: 'value', target: 'x', targetHandle: 'y' }))
+      const [edge] = useGraphStore.getState().edges
+      act(() => {
+        (reactFlowProps.onReconnectStart as (event: object, edge: object) => void)({}, edge)
+        ;(reactFlowProps.onReconnectEnd as (event: MouseEvent, edge: object, fixed: string, state: object) => void)(
+          new MouseEvent('mouseup'), edge, 'source', { isValid: false, toHandle: onto('widget:one:value') })
+      })
+      expect(useGraphStore.getState().edges).toEqual([edge])
+      expect(status()).toBe(FULL)
+    })
+
+    it('counts the live inputs a folded remote draws', async () => {
+      const controls = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, type: 'Slider', label: `S${i}`, properties: {} }))
+      load(3, [wire('w', 'widget:one:value')], controls)
+      const spoken = () => (reactFlowProps.nodes as { id: string; ariaLabel: string }[]).find(({ id }) => id === 'remote')!.ariaLabel
+      expect(spoken()).toBe('Web Remote node. 1 input, 1 output.')
+      act(() => useUiStore.getState().setWebRemoteUnwiredShown('remote', true))
+      await waitFor(() => expect(spoken()).toBe('Web Remote node. 5 inputs, 10 outputs.'))
+      act(() => useUiStore.getState().setWebRemoteUnwiredShown('remote', false))
+    })
+  })
+
   it('folds a selected microphone source into its Audio node', () => {
     useGraphStore.getState().loadGraph([
       {
@@ -522,7 +610,8 @@ describe('NodeGraphCanvas start screen', () => {
     // The input end of that noodle, dragged on to another hidden row, moves there.
     row.setAttribute('data-property-input', 'juggle|speed')
     act(() => {
-      ;(reactFlowProps.onReconnectStart as () => void)()
+      ;(reactFlowProps.onReconnectStart as (event: MouseEvent, edge: unknown) => void)(
+        new MouseEvent('mousedown'), useGraphStore.getState().edges[0])
       ;(reactFlowProps.onReconnectEnd as (event: MouseEvent, edge: unknown, fixedEnd: string) => void)(
         new MouseEvent('mouseup', { clientX: 30, clientY: 30 }), useGraphStore.getState().edges[0], 'source')
     })

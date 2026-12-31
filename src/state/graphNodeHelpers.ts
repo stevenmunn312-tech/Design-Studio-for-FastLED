@@ -87,9 +87,12 @@ export function normalizeLoadedGraph(nodes: StudioNode[], edges: StudioEdge[]): 
     // A part this version does not have (a relay board a newer version knows)
     // has no channel count to derive from, and the library's ports are the
     // default part's: deriving either drops the wires on the real ones. Its
-    // saved ports are kept as they are (build/parts/partResolution.ts).
+    // saved ports are kept as they are (build/parts/partResolution.ts). So are
+    // the inputs of a Web Remote with a page design, which the library does not
+    // know: the load reads them off the design next.
     const savedInputs = Array.isArray(data.inputs) ? data.inputs : undefined
-    const inputs = keepsSavedPorts(nodeType, properties) && savedInputs
+    const designed = nodeType === WEB_REMOTE_NODE_TYPE && Boolean(properties.displayId)
+    const inputs = (designed || keepsSavedPorts(nodeType, properties)) && savedInputs
       ? savedInputs
       : orderPorts(
         partDerivedInputs(nodeType, properties.partId, properties)

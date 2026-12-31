@@ -61,7 +61,8 @@ import { hasDebugProfile } from '../../state/debug/debugProfiles'
 import { DEBUG_DATA_TYPE, DEBUG_NODE_TYPE, DEBUG_SOURCE_HANDLE } from '../../state/debug/debugNode'
 import { capabilityLabel, pinSupports, pinWarningForCapability } from '../../build/boards/boardGpio'
 import { buttonBankOutputs } from '../../state/player/buttonBank'
-import { webRemoteOutputs } from '../../state/peripherals/webRemote'
+import { phoneWireRefusal } from '../../state/displays/phoneLive'
+import { normalizeWebRemoteControls, webRemoteOutputs } from '../../state/peripherals/webRemote'
 import { drawnWebRemoteRows, webRemoteSocketPorts } from '../../state/peripherals/webRemoteRows'
 import { drawnOutputs, foldedOutputCount } from '../../state/outputFolding'
 import { midiChannel, midiUsesUart } from '../../state/peripherals/midiSource'
@@ -1385,7 +1386,12 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   // when switching operation so the user can remove or reconnect it.
   const activeInputs = declaredInputs.filter((port) => d.nodeType !== 'Trigger'
     || rawProps.triggerOp === 'toggle' || !['on', 'off'].includes(port.id) || sourceMap.has(port.id))
-  const alwaysDrawnInputs = activeInputs.filter((port) => !exposableInputs.some((exposable) => exposable.id === port.id))
+  const unexposedInputs = activeInputs.filter((port) => !exposableInputs.some((exposable) => exposable.id === port.id))
+  // A page's live inputs fold with its controls.
+  const alwaysDrawnInputs = d.nodeType === 'WebRemoteInput'
+    ? drawnWebRemoteRows(unexposedInputs, new Set(sourceMap.keys()),
+      normalizeWebRemoteControls(rawProps.controls).length, showUnwiredControls).drawn
+    : unexposedInputs
   // An exposed property input draws its socket on its own field row. An action
   // input is a press with no field behind it, so exposing one gives it a port
   // row instead, in declaration order; without that, the Palette Bank's Next
@@ -1393,6 +1399,12 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   const exposedActionIds = new Set(exposedInputs.filter((port) => port.kind === 'action').map((port) => port.id))
   const inputs = activeInputs.filter((port) => alwaysDrawnInputs.includes(port) || exposedActionIds.has(port.id))
   const compactInputs = [...alwaysDrawnInputs, ...exposedInputs]
+  const inputHint = (port: { id: string; dataType: string }): ConnectionTargetHint | null => {
+    const hint = connectionTargetHint(d.nodeType, port, connectionDrag)
+    if (!hint || hint.kind === 'blocked' || !remoteDesign) return hint
+    const full = phoneWireRefusal(remoteDesign, port.id, new Set(sourceMap.keys()))
+    return full ? { kind: 'blocked', title: full, aria: full } : hint
+  }
   /*
    * A part with a Debug profile shows its debug socket while a Debug node is
    * on the canvas, and whenever a debug wire already leaves it. Otherwise the
@@ -1735,7 +1747,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
       <div className={styles.header} title={headerTooltip}>
         {minimized && compactInputs.map((input, index) => {
           const inputColor = portColor(input.dataType)
-          const connectionHint = connectionTargetHint(d.nodeType, input, connectionDrag)
+          const connectionHint = inputHint(input)
           return (
             <Handle
               key={`compact-input-${input.id}`}
@@ -1860,7 +1872,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
         {d.nodeType === 'ButtonBank' && <ButtonBankBody nodeId={id} />}
         {d.nodeType === 'IRRemoteInput' && <IRRemoteBody nodeId={id} />}
         {runsOnBoard && <RunsOnBoardPicker nodeId={id} />}
-        {d.nodeType === 'WebRemoteInput' && <WebRemoteBody nodeId={id} />}
+        {d.nodeType === 'WebRemoteInput' && <WebRemoteBody nodeId={id} inputHint={inputHint} />}
         {d.nodeType === 'HomeAssistantInput' && <HomeAssistantBody nodeId={id} />}
         {d.nodeType === 'ControlMap' && <PlayerControlsBody nodeId={id} />}
         {d.nodeType === 'DMXInput' && <DmxInputBody nodeId={id} />}
