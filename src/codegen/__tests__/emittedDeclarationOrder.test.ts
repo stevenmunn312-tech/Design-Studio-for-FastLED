@@ -23,7 +23,8 @@ import { describe, expect, it } from 'vitest'
 import { generateCpp } from '../cppGenerator'
 import { createDisplayDocument } from '../../state/displays/displayEditor'
 import { defaultDisplayWidgetProperties } from '../../state/displays/displayRegistry'
-import type { DisplayDocument } from '../../state/displays/displayDocument'
+import { createPhoneDocument } from '../../state/displays/phoneDocument'
+import type { DisplayDocument, DisplayWidgetType } from '../../state/displays/displayDocument'
 import { syncDisplayNodesInContent } from '../../state/displayNodeSync'
 import { signalLoopIssues } from '../../utils/validateGraph'
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
@@ -175,6 +176,30 @@ describe('emitted declaration order', () => {
         expect(cpp).not.toContain('not yet supported')
         expect(firstUseBeforeDeclaration(cpp)).toEqual([])
       }
+    }
+  })
+
+  it('declares control outputs before their readers with live wires in the graph', () => {
+    // Slider, Math and Numeric Readout on one page: the readout's wire closes
+    // no loop, for the remote stores it after the graph.
+    const document = createPhoneDocument('page', [])
+    const widget = (id: string, type: DisplayWidgetType, y: number) => ({
+      id, type, label: id, properties: defaultDisplayWidgetProperties(type), bounds: { x: 0, y, width: 200, height: 48 },
+    })
+    document.widgets = [widget('level', 'Slider', 0), widget('shown', 'Numeric Readout', 60), widget('clock', 'Text', 120)]
+    document.widgets[2].properties = { ...document.widgets[2].properties, source: 'time' }
+    const displayDocuments = { page: document }
+    // Listed first and last in turn, for the order must not come from the canvas.
+    const nodes = [node('math', 'Math', { mathOp: 'multiply', b: 2 }), node('rtc', 'RTCInput'), node('fill', 'SolidColor'),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4 }), node('r', 'WebRemoteInput', { displayId: 'page' })]
+    const edges = [edge('r', 'remote:level', 'math', 'a'), edge('math', 'result', 'r', 'widget:shown:value'),
+      edge('rtc', 'display', 'r', 'display'), edge('math', 'result', 'out', 'brightness'), edge('fill', 'frame', 'out', 'frame')]
+    for (const order of [nodes, [...nodes].reverse()]) {
+      const content = syncDisplayNodesInContent({ nodes: order, edges }, displayDocuments)
+      expect(content.edges).toHaveLength(edges.length)
+      const cpp = generateCpp(content.nodes, content.edges, {}, { displayDocuments })
+      expect(cpp).toContain('_wrLive_r[0] = (float)(n_math_result);')
+      expect(firstUseBeforeDeclaration(cpp)).toEqual([])
     }
   })
 })

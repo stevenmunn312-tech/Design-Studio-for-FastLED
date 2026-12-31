@@ -177,6 +177,16 @@ export const TERMINAL_NODE_TYPES = new Set([
 ])
 
 /**
+ * The Web Remotes whose page shows something the graph feeds, by a wire of its
+ * own or the Display source. Such a page is a place the graph ends, as a
+ * screen is; a remote without one is only a source of controls.
+ */
+export function phoneLiveRemotes(nodes: readonly StudioNode[], edges: readonly StudioEdge[]): StudioNode[] {
+  return nodes.filter((node) => edges.some((edge) => (
+    edge.target === node.id && isPhoneLiveInput(node.data.nodeType, edge.targetHandle))))
+}
+
+/**
  * Keep only the nodes that can actually reach an LED output.
  *
  * `topoSort` walks the whole canvas, and `emit()` ran over every node it
@@ -195,7 +205,7 @@ export const TERMINAL_NODE_TYPES = new Set([
  */
 export function reachableFromOutputs(nodes: StudioNode[], edges: StudioEdge[], sink = 'MatrixOutput'): StudioNode[] {
   const outputs = nodes.filter((n) => n.data.nodeType === sink)
-  const terminals = nodes.filter((n) => TERMINAL_NODE_TYPES.has(n.data.nodeType))
+  const terminals = [...nodes.filter((n) => TERMINAL_NODE_TYPES.has(n.data.nodeType)), ...phoneLiveRemotes(nodes, edges)]
   if (outputs.length === 0 && terminals.length === 0) return nodes
   // Board carries no ports — it is the target authority codegen reads as
   // configuration (selectedPhysicalBoardProfile), so it is never "unreachable".

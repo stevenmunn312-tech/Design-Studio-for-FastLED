@@ -325,7 +325,8 @@ The values are in control list order: a number for each control, or a string for
 A page with live items also gets `"l":[...]`, one reading for each item in the node's `phoneLive`
 order, placed or not, and null for no reading (`encodePhoneLiveValue`). `GET /s?f=1` asks for the
 Spectrum's bars too, answered as `"f":[...]`, 0 to 255 each, or `"f":null` with no audio; no other
-answer has `f`. Phone preview answers this today; the board does not send `l` and `f` yet.
+answer has `f`. Phone preview answers this, and so does a normal sketch. A show or a player does not
+send `l` and `f` yet.
 
 The page waits between an answer and the next poll: 100 ms with a Spectrum on screen, 250 ms with any
 other live item on screen or a Chart on any, else 1000 ms, and always at least three times as long as
@@ -381,6 +382,18 @@ from it.
   become `{"r":"<page revision>","c":[...]}`. The page reloads itself when `r` is not its own, so a
   page left open across an upload cannot drive the wrong control. It is sent `no-store`, or the
   reload could fetch the old page again. The board streams it from flash; nothing copies it to RAM.
+- **Live values.** Only the normal sketch, and only for a page with live items. The remote's block
+  runs before the graph, so `webRemoteLivePublicationCpp` stores what the page shows after the graph
+  and the LED output, at most every 50 ms, and the reply reads the store: one `float` for a number,
+  switch or colour (`NAN` is no reading), 64 bytes for a text (a first byte of 0xFF is no reading),
+  one byte for each Spectrum bar. An item nothing feeds has no storage and is sent as null. The
+  store and `handleClient()` both run in `loop()`, so nothing guards it. A reading from another
+  board is blank while that board is not heard. `displayInputReadings` finds the readings for a
+  panel and a page alike. A wired live input makes the remote a root of the sketch
+  (`phoneLiveRemotes`), so what feeds only the page is still generated.
+- **Reply buffer.** With live values the reply is one `String` reserved for the longest the page can
+  give, and numbers print without `%f` or a temporary `String`. The longest is 6 characters for a
+  text byte, so text costs most: 381 characters for each Text, Marquee or Text Entry, 41 for each number.
 - **Network.** A `usesNetwork` user: one connection, joined as the Board. The server and mDNS
   (`<hostname>.local`, sanitised by `webRemoteMdnsName`) start the first time `_netConnected()` is
   true; a wired link on an ESP32 serves the page too.

@@ -46,8 +46,7 @@ import {
 } from '../../codegen/displays/infoDisplayCpp'
 import { infoLayoutForKind } from '../../state/displays/infoDisplay'
 import { DISPLAY_SOURCE_NODE_TYPES, sketchAnswersDisplayKind } from '../../state/displays/displaySignal'
-import { boardLinkUpExpr, linkedDisplayOf, type LinkedDisplay } from '../../codegen/peripherals/espNowLinkCpp'
-import { boardLinkPropertiesOf } from '../../build/boardLinks'
+import { linkedDisplayOf, type LinkedDisplay } from '../../codegen/peripherals/espNowLinkCpp'
 import { type TftDisplayEmit, tftDisplaySetupCpp, tftDisplayLoopCpp } from '../../codegen/displays/tftDisplayCpp'
 import {
   shownDesignId,
@@ -73,7 +72,7 @@ import {
 } from '../../codegen/displays/customDisplayPanelCpp'
 import { DISPLAY_SCREEN_INPUT_ID, displayDocumentPorts, displayWidgetFormatsNumber, parseDisplayWidgetPortId } from '../../state/displays/displayRegistry'
 import { designControlBundle } from '../../state/displays/designControlBundle'
-import { resolveBoundWidgets, normalSketchSourceExpressions } from '../../codegen/displays/displaySourceExpressions'
+import { displayInputReadings, displayWireExpression, powerMonitorExpressions } from '../../codegen/displays/displayInputExpressions'
 import { OLED_CONTROLLERS, asOledAddress, oledRotationCommands, asOledRotation } from '../../state/displays/oledSurface'
 import { displayHasTouch, partById } from '../../build/parts/partCatalogue'
 import { digitalWriteCpp, sanitizePin } from '../../codegen/hardwarePins'
@@ -171,12 +170,6 @@ function linkedTransportFields(linked: LinkedDisplay, field: (id: string) => str
     patternIndexExpr: field('patternIndex') ? `(${field('patternIndex')} - 1.0f)` : '0.0f',
     patternCountExpr: field('patternCount') ?? '0.0f',
   }
-}
-
-function powerMonitorExpressions(sourceId: string | undefined) {
-  if (!sourceId) return undefined
-  const stem = `n_${safeId(sourceId)}`
-  return { volts: `${stem}_volts`, amps: `${stem}_amps`, watts: `${stem}_watts` }
 }
 
 export const OUTPUT_EMITTERS: NodeEmitters = {
@@ -521,80 +514,20 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     if (document?.widgets.some((widget) => displayWidgetFormatsNumber(widget.type))) {
       needsDisplayText.number = true
     }
-    // What this sketch can answer for a bound widget: a clock, and the
-    // LED output it is driving. Not a player or a slideshow — one of those
-    // in a normal sketch renders as a black fill, so its fields are the
-    // same blanks the fixed layouts below leave.
-    const panelDisplayUp = incoming.get(`${node.id}:display`)
-    // A display that arrives over a board link answers from the fields it
-    // carries, a player's or a slideshow's included: they arrive rather than
-    // being computed here.
-    const panelLinked = linkedDisplayOf(boardLink, panelDisplayUp ? nodeMap.get(panelDisplayUp.srcId) : undefined)
-    const panelSourceKind = panelLinked?.kind ?? (panelDisplayUp
-      ? DISPLAY_SOURCE_NODE_TYPES[String(nodeMap.get(panelDisplayUp.srcId)?.data.nodeType ?? '')]
-      : null)
-    const panelClockExpr = panelSourceKind === 'clock' && panelDisplayUp
-      ? `n_${safeId(panelDisplayUp.srcId)}_dateTime`
-      : null
-    // The other source a normal sketch can fill a bound widget from: the
-    // fixture this sketch is driving, read the same way the fixed LED
-    // Status layout above reads it.
-    const panelLedStatus = panelSourceKind === 'ledOutput' && panelDisplayUp
-      ? ledStatusEmit(nodeMap.get(panelDisplayUp.srcId))
-      : null
-
     if (document && customDisplayOwners.has(node.id)) {
       // One glass, one symbol stem. Shared drawings use the panel id;
       // a drawing one panel shows keeps the document id existing sketches name.
       const instanceId = safeId(displayRuntimeId(node.id, documentId, nodes))
       const assetStem = safeId(documentId)
       const ports = displayDocumentPorts(document)
-      const widgetInputExpr = (up: { srcId: string; srcPort: string } | undefined, dataType: string | undefined, portId?: string): string | null => {
-        if (!up) return null
-        // Live audio is the sketch's own 32-bin spectrum, not a wire value;
-        // with no audio engine there is nothing to read and the widget stays empty.
-        if (dataType === 'audio') return portId && hasExplicitAudioInput(node.id, portId) ? '_audioSpectrum' : null
-        const varExpr = `n_${safeId(up.srcId)}_${safeId(up.srcPort)}`
-        if (dataType === 'color') {
-          return `(((uint32_t)(${varExpr}).r << 16) | ((uint32_t)(${varExpr}).g << 8) | (uint32_t)(${varExpr}).b)`
-        }
-        return varExpr
-      }
+      // What the graph feeds each widget, by its own wire or read off the
+      // panel's source. A field this sketch has no reading for is reported by
+      // name in validation rather than filled in.
       const bindingsByWidget: Record<string, CustomDisplayLvglBinding[]> = {}
-      for (const port of ports.inputs) {
-        const parsed = parseDisplayWidgetPortId(port.id)
-        if (!parsed) continue
-        const up = incoming.get(`${node.id}:${port.id}`)
-        const expr = widgetInputExpr(up, port.dataType, port.id)
-        if (expr === null) continue
-        // A wire from another board is current only while that board is heard.
-        const upNode = up ? nodeMap.get(up.srcId) : undefined
-        const linkProps = upNode && boardLink ? boardLinkPropertiesOf(upNode) : null
-        const live = linkProps && boardLink ? boardLinkUpExpr(boardLink, linkProps.senderBoardId) : undefined
-        const bindings = bindingsByWidget[parsed.widgetId] ?? (bindingsByWidget[parsed.widgetId] = [])
-        bindings.push({ role: parsed.role, expression: expr, ...(live ? { live } : {}) })
-      }
-      /*
-       * Widgets reading the panel's own source rather than a cable.
-       *
-       * A normal sketch can answer for a clock and for the fixture it
-       * drives. Not a player: one in a normal sketch renders as a black
-       * fill, so its fields are the same blanks the fixed layouts above
-       * already leave. A field this sketch has no reading for is reported
-       * by name rather than filled in.
-       */
-      const sourceExpressions = panelLinked
-        ? (panelLinked.clockExpr ? normalSketchSourceExpressions(panelLinked.clockExpr) : panelLinked.fields)
-        : normalSketchSourceExpressions(
-          panelClockExpr, panelLedStatus,
-          panelSourceKind === 'powerMonitor' ? powerMonitorExpressions(panelDisplayUp?.srcId) : null,
-        )
-      for (const bound of resolveBoundWidgets(p.widgetSources, sourceExpressions).bindings) {
-        const bindings = bindingsByWidget[bound.widgetId] ?? (bindingsByWidget[bound.widgetId] = [])
-        bindings.push({
-          role: bound.role as CustomDisplayLvglBinding['role'], expression: bound.expression,
-          ...(panelLinked ? { live: panelLinked.upExpr } : {}),
-        })
+      const readingContext = { p, incoming, nodeMap, boardLink, hasExplicitAudioInput, ledStatusEmit }
+      for (const { widgetId, role, ...reading } of displayInputReadings(node, readingContext, ports.inputs)) {
+        const bindings = bindingsByWidget[widgetId] ?? (bindingsByWidget[widgetId] = [])
+        bindings.push({ role: role as CustomDisplayLvglBinding['role'], ...reading })
       }
 
       const custom: CustomDisplayLvglEmit = {
@@ -610,7 +543,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
         // The panel's Screen input, when the design has screens to choose
         // and something chooses between them.
         ...(() => {
-          const screenExpr = widgetInputExpr(incoming.get(`${node.id}:${DISPLAY_SCREEN_INPUT_ID}`), 'float')
+          const screenExpr = displayWireExpression(node, { id: DISPLAY_SCREEN_INPUT_ID, dataType: 'float' }, readingContext)
           return screenExpr ? { screenExpr } : {}
         })(),
       }

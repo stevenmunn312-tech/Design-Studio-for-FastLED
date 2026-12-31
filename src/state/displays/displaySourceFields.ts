@@ -123,6 +123,11 @@ export function normalizeDisplaySource(value: unknown): string {
   return ALL_SOURCE_FIELD_IDS.has(id) ? id : ''
 }
 
+/** What a field holds, whichever source carries it: one id means one type in every kind. */
+export function displaySourceFieldType(id: string): DisplaySourceField['dataType'] | null {
+  return Object.values(BY_KIND).flat().find((field) => field.id === id)?.dataType ?? null
+}
+
 const ALL_SOURCE_FIELD_IDS: ReadonlySet<string> = new Set(
   Object.values(BY_KIND).flatMap((fields) => fields.map((field) => field.id)),
 )

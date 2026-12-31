@@ -137,6 +137,8 @@ export interface SketchEmitContext {
   loopLines: string[]
   customDisplaySamples: string[]
   customDisplayPublication: string[]
+  /** What a Web Remote's page shows, stored once the graph and the LED output have run. */
+  phoneLivePublication: string[]
   pinSetupLines: Set<string>
   /** The statement that opens a part's I2C multiplexer channel, or null for a part on the controller's own bus. */
   i2cBusSelect: (node: StudioNode) => string | null

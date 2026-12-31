@@ -221,7 +221,7 @@ export { hub75HardwareFromProps, hub75IncludesCpp, hub75GlobalsCpp, hub75Display
 export type { Hub75VirtualGrid, Hub75Hardware } from './output/hub75Cpp'
 export { audioEngineForGraph } from './audio/audioEngineCpp'
 export { cppComment } from './cppLiterals'
-import { topoSort, orderingEdges, reachableFromOutputs, TERMINAL_NODE_TYPES } from './emitOrder'
+import { topoSort, orderingEdges, phoneLiveRemotes, reachableFromOutputs, TERMINAL_NODE_TYPES } from './emitOrder'
 
 /**
  * Golden ratio for a FormulaPattern/FieldFormula expression that uses PHI,
@@ -728,6 +728,7 @@ export function generateCpp(
   const loopLines: string[] = []
   const customDisplaySamples: string[] = []
   const customDisplayPublication: string[] = []
+  const phoneLivePublication: string[] = []
   // pinMode(...) calls contributed by hardware-input nodes, emitted in setup().
   // A Set so two nodes reading the same pin don't emit it twice.
   const pinSetupLines = new Set<string>()
@@ -871,7 +872,7 @@ export function generateCpp(
     nativeMultiRender, width, height, props, hw, isHub75, hub75Hw, xyTable, ss, rs, shape,
     physLeds, outputConfigs, nativeFastLedAudio, audioSwitch: audio?.switched ?? null, hasExplicitAudioInput, aliasedTerminalId, floatExpr,
     pressButton, boolExpr, colorExpr, fastledPalette, paletteExpr, stereoVuMeters, loopLines,
-    customDisplaySamples, customDisplayPublication, pinSetupLines, irNodes, midiDinReaders, setupLines, globalLines,
+    customDisplaySamples, customDisplayPublication, phoneLivePublication, pinSetupLines, irNodes, midiDinReaders, setupLines, globalLines,
     needsMapFloat, needsWorley, needsSimplex, need3d, needsKelvin, needsT, needsShims, needsPhi, needsSdf, needsLattice, needsTruchet, needsTuring, needsFluid, needsSdVideo, needsFourier, needsSymmetry, needsAtan16, needsLatticeQ, needsHueMix, needsHsv, needsWrapX, needsFrameSample, needsDisplayText,
     segmentDisplays, infoDisplays, tftDisplays, playerControlNodes, ledLatchOutputs, tftTouches,
     emitTelemetry, customDisplays, customDisplayPanels, needsXyMap, frameBufs, feedbackHistoryBufs,
@@ -1187,7 +1188,7 @@ export function generateCpp(
     })),
     { name: boardNetworkIdentity(dmxNetworkBoard).hostname, seed: `${dmxNetworkBoard?.id ?? ''}:${boardNetworkIdentity(dmxNetworkBoard).hostname}` },
   )
-  loopLines.push(...customDisplayPublication)
+  loopLines.push(...customDisplayPublication, ...phoneLivePublication)
 
   /*
    * What this board sends over the link, read from the wire into each
@@ -1801,7 +1802,7 @@ export function generateCpp(
 
   const source = specializeCpp(withoutUnusedFastLed(withTelemetryGlobals(lines)).join('\n'), boardCppFacts(capabilityNodes))
   if (opts.deferPruning) return source
-  const hasTerminal = nodes.some((node) => TERMINAL_NODE_TYPES.has(node.data.nodeType))
+  const hasTerminal = nodes.some((node) => TERMINAL_NODE_TYPES.has(node.data.nodeType)) || phoneLiveRemotes(nodes, edges).length > 0
   const finished = hasTerminal ? withoutUnusedFastLed(finishCpp(source).split('\n')).join('\n') : source
   // Seeded after pruning, so only a random call that survived it earns one.
   const seeded = withBootEntropy(finished)

@@ -194,14 +194,15 @@ describe('the RAM a remote costs', () => {
   })
 
   it('counts a remote in the RAM estimate', () => {
-    expect(webRemoteRamBytes(many('Slider', 32))).toBe(128)
-    expect(webRemoteRamBytes(many('Text Entry', 3))).toBe(3 * (4 + 64))
-    expect(webRemoteRamBytes({})).toBe(0)
+    // The server's started flag is a word beside the controls, and each Button has a hold timer.
+    expect(webRemoteRamBytes(many('Slider', 32))).toBe(128 + 4)
+    expect(webRemoteRamBytes(many('Text Entry', 3))).toBe(3 * (4 + 64) + 4)
+    expect(webRemoteRamBytes(many('Button', 2))).toBe(2 * (4 + 4) + 4)
     const out = node('out', 'MatrixOutput', { width: 8, height: 8 })
     const bare = estimateFirmwareRam([out], [])!
     const held = estimateFirmwareRam([out, node('r', 'WebRemoteInput', many('Slider', 32))], [])!
-    expect(held.internalBytes - bare.internalBytes).toBe(128)
-    expect(firmwareRamContributors(held)).toContainEqual({ label: 'web remote', bytes: 128 })
+    expect(held.internalBytes - bare.internalBytes).toBe(132)
+    expect(firmwareRamContributors(held)).toContainEqual({ label: 'web remote', bytes: 132 })
     expect(firmwareRamContributors(bare).map(({ label }) => label)).not.toContain('web remote')
   })
 })

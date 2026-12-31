@@ -17,7 +17,10 @@ import { digitalReadCpp, inputPinModeCpp, sanitizePin } from '../../codegen/hard
 import type { NodeEmitters, NodeEmitter } from '../../codegen/emitContext'
 import { rtcModuleDevice } from '../../state/peripherals/rtcModule'
 import { rtcInputLoopCpp } from '../../codegen/peripherals/rtcInputCpp'
-import { webRemoteFirmware } from '../../codegen/peripherals/webRemoteCpp'
+import { webRemoteFirmware, webRemoteLivePublicationCpp } from '../../codegen/peripherals/webRemoteCpp'
+import { displayInputReadings } from '../../codegen/displays/displayInputExpressions'
+import { phoneLiveInputs, shownPhoneLiveReadings } from '../../state/displays/phoneLive'
+import { displayWidgetPortId } from '../../state/displays/displayRegistry'
 import { espNowInputEmission } from '../../codegen/peripherals/espNowInputCpp'
 import { homeAssistantFirmware } from '../../codegen/peripherals/homeAssistantCpp'
 import { boardNetworkIdentity, networkBoardIn } from '../../state/peripherals/boardNetwork'
@@ -69,9 +72,20 @@ export const INPUT_EMITTERS: NodeEmitters = {
   },
   // The phone page, its state and the server. The shared network itself is
   // emitted once by generateCpp, since this node is one of its users.
-  WebRemoteInput({ id, node, p, ln, nodes, setupLines, globalLines, phoneDesign }) {
+  // What the page shows is stored after everything else in the pass.
+  WebRemoteInput(ctx) {
+    const { id, node, p, ln, nodes, setupLines, globalLines, phoneDesign, phoneLivePublication, boolExpr } = ctx
+    const design = phoneDesign(node.id)
+    const readings = design?.live.length
+      ? shownPhoneLiveReadings(design.live, displayInputReadings(node, ctx, phoneLiveInputs(design.document)).map((reading) => {
+        // A number wired into a switch is on from FLOAT_TO_BOOL_THRESHOLD, as in the preview.
+        const item = design.live.find((entry) => entry?.widgetId === reading.widgetId)
+        return item?.dataType === 'bool' && item.field === null
+          ? { ...reading, expression: boolExpr(node.id, displayWidgetPortId(item.widgetId, 'value')) } : reading
+      })) : []
     const firmware = webRemoteFirmware(id, p, boardNetworkIdentity(networkBoardIn(nodes)).hostname,
-      { design: phoneDesign(node.id) })
+      { design, fed: new Set(readings.map(({ widgetId }) => widgetId)) })
+    if (design) phoneLivePublication.push(...webRemoteLivePublicationCpp(id, design.live, readings))
     globalLines.push(firmware.include, firmware.globals)
     setupLines.push(...firmware.setup)
     firmware.loop.forEach(ln)

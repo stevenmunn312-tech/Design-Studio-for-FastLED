@@ -308,7 +308,10 @@ Design context: [networking](../../design/networking.md#web-remote).
   a damaged list and keeps each item's index. A reading crosses to the phone as
   `encodePhoneLiveValue` makes it, and `phoneLiveVectors.ts` is the one table the
   preview, page script and firmware are held to. The preview's last values live in
-  `webRemoteRuntime.ts` and go with the node, its item list or the project.
+  `webRemoteRuntime.ts` and go with the node, its item list or the project. In a
+  normal sketch the remote's emitter pushes to `phoneLivePublication`, never to
+  its own loop lines, which run before the graph. What it stores and what
+  `webRemoteFirmware` sends must come from the same readings (`fed`).
 - **Undo.** A page's wires are graph history, unlike a Touch node's: a designer
   undo returns only those of the controls and live items it brings back, and
   either kind of step leaves out a wire that would pass the live item limit

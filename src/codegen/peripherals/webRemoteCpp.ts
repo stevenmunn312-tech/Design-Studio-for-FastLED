@@ -26,6 +26,14 @@
  * Every table and function here is emitted only for a remote that uses it:
  * no quantiser without a ranged control, no hold timer without a Button, no
  * hue helper without a Colour Picker.
+ *
+ * A normal sketch also sends the page's live items. The remote's block runs
+ * before the graph, so what the page shows is stored after it
+ * (`webRemoteLivePublicationCpp`), at most every 50 ms, and a request reads
+ * the store. Both run in `loop()`, which is where every sketch serves the page,
+ * so nothing guards the store. A reading is the same value
+ * `encodePhoneLiveValue` gives in the preview: NAN in the store is no reading,
+ * and so is a text whose first byte is 0xFF, which no UTF-8 text holds.
  */
 
 import { cppComment, cppStringLiteral, floatLit, safeId } from '../cppLiterals'
@@ -43,7 +51,9 @@ import {
 import { webRemotePageHtml } from '../../state/peripherals/webRemotePage'
 import { webRemotePageRevision, type PhonePageDesign } from '../../state/peripherals/phonePage/phonePageHtml'
 import { DISPLAY_TEXT_ENTRY_MAX_BYTES, displayPickerTone } from '../../state/displays/displayRegistry'
+import { PHONE_LIVE_LIMITS, type PhoneLiveItem } from '../../state/displays/phoneLive'
 import type { StudioNode } from '../../state/graphStore'
+import type { PhoneLiveReading } from '../displays/displayInputExpressions'
 import type { ControlInputEmission } from '../controlInputCpp'
 import { networkSketchCpp } from './networkCpp'
 import { boardNetworkIdentity, networkBoardIn } from '../../state/peripherals/boardNetwork'
@@ -51,8 +61,17 @@ import { boardNetworkIdentity, networkBoardIn } from '../../state/peripherals/bo
 /** How long a held Button may go unrepeated before it reads as released. */
 export const WEB_REMOTE_HOLD_TIMEOUT_MS = 1500
 
+/** The least time between two stores of the live values. */
+const LIVE_STORE_MS = 50
+
 export interface WebRemoteFirmwareOptions {
   design?: PhonePageDesign
+  /**
+   * The live widgets this sketch stores a reading for
+   * (`webRemoteLivePublicationCpp`); every other one is sent as null. Without
+   * it the sketch sends no live values at all.
+   */
+  fed?: ReadonlySet<string>
 }
 
 export interface WebRemoteFirmware {
@@ -94,6 +113,221 @@ function startLiteral(control: WebRemoteControl): string {
 /** A text control's buffer: the bounded text plus its terminator. */
 const TEXT_BYTES = DISPLAY_TEXT_ENTRY_MAX_BYTES + 1
 
+/** A live text's buffer: the bounded text plus its terminator. */
+const LIVE_TEXT_BYTES = PHONE_LIVE_LIMITS.textBytes + 1
+
+/** Where one live item is kept, or null for one with no reading. */
+type LiveSlot =
+  | { kind: 'number' | 'bool'; at: number }
+  | { kind: 'text'; buffer: string }
+  | { kind: 'pattern'; buffer: string; at: number }
+  | { kind: 'bars'; bars: number }
+
+/** The store of a remote's live values, one slot for each item, and how many numbers it holds. */
+function liveStore(id: string, items: readonly (PhoneLiveItem | null)[], fed: ReadonlySet<string>) {
+  let numbers = 0
+  const slots = items.map((item, index): LiveSlot | null => {
+    if (!item || !fed.has(item.widgetId)) return null
+    const buffer = `_wrLiveText_${id}_${index}`
+    switch (item.dataType) {
+      case 'string': return { kind: 'text', buffer }
+      case 'patternselect': return { kind: 'pattern', buffer, at: (numbers += 2) - 2 }
+      case 'audio': return { kind: 'bars', bars: item.bars! }
+      case 'bool': return { kind: 'bool', at: numbers++ }
+      // A colour is three bytes, which a float holds exactly.
+      case 'float':
+      case 'color': return { kind: 'number', at: numbers++ }
+    }
+  })
+  return { slots, numbers }
+}
+
+/** The most characters a stored number prints: a float is under 3.5e38. */
+const NUMBER_CHARS = 40
+/** The most characters a text prints: its quotes, and every byte as \u00XX. */
+const textChars = (bytes: number) => bytes * 6 + 2
+
+/** The most characters the live part of a reply holds, the bars and the braces among them. */
+function liveReplyChars(slots: readonly (LiveSlot | null)[]): number {
+  const text = textChars(PHONE_LIVE_LIMITS.textBytes)
+  return slots.reduce((sum, slot) => {
+    const chars = slot?.kind === 'number' ? NUMBER_CHARS : slot?.kind === 'text' ? text
+      : slot?.kind === 'pattern' ? text + 2 * NUMBER_CHARS + 4
+        : slot?.kind === 'bars' ? 'null'.length + slot.bars * '255,'.length : 'null'.length
+    return sum + chars + 1
+  }, '],"l":[],"f":null}'.length)
+}
+
+/** Fixed text and statements that build a reply, neighbouring text joined into one flash string. */
+function replyCpp(parts: readonly (string | { cpp: string[] })[]): string[] {
+  const lines: string[] = []
+  let text = ''
+  const flush = () => {
+    if (text.length === 1) lines.push(`  body += '${text}';`)
+    else if (text) lines.push(`  body += F(${cppStringLiteral(text)});`)
+    text = ''
+  }
+  for (const part of parts) {
+    if (typeof part === 'string') { text += part; continue }
+    flush()
+    lines.push(...part.cpp)
+  }
+  flush()
+  return lines
+}
+
+/** The end of a reply with live values: the controls' closing bracket, `l`, and `f` when it is asked for. */
+function liveReplyCpp(id: string, items: readonly (PhoneLiveItem | null)[], slots: readonly (LiveSlot | null)[]): string[] {
+  const number = (at: number) => `_wrJsonNumber_${id}(body, _wrLive_${id}[${at}]);`
+  const parts: (string | { cpp: string[] })[] = ['],"l":[']
+  slots.forEach((slot, index) => {
+    if (index > 0) parts.push(',')
+    if (!slot || slot.kind === 'bars') parts.push('null')
+    else if (slot.kind === 'text') {
+      parts.push({ cpp: [`  if (${slot.buffer}[0] == '\\xFF') body += F("null");`, `  else _wrJsonText_${id}(body, ${slot.buffer});`] })
+    } else if (slot.kind === 'pattern') {
+      parts.push({ cpp: [
+        `  if (${slot.buffer}[0] == '\\xFF') body += F("null");`,
+        `  else {`,
+        `    body += '[';`,
+        `    _wrJsonText_${id}(body, ${slot.buffer});`,
+        `    body += ',';`,
+        `    ${number(slot.at)}`,
+        `    body += ',';`,
+        `    ${number(slot.at + 1)}`,
+        `    body += ']';`,
+        `  }`,
+      ] })
+    } else parts.push({ cpp: [`  ${number(slot.at)}`] })
+  })
+  parts.push(']')
+  if (items.some((item) => item?.type === 'Spectrum')) {
+    const bars = slots.find((slot) => slot?.kind === 'bars')
+    parts.push({ cpp: [
+      `  if (_wrServer_${id}.method() == HTTP_GET && _wrServer_${id}.arg("f").length() > 0) {`,
+      ...(bars?.kind === 'bars' ? [
+        `    body += F(",\\"f\\":[");`,
+        `    for (int bar = 0; bar < ${bars.bars}; bar++) {`,
+        `      if (bar) body += ',';`,
+        `      body += (int)_wrSpectrum_${id}[bar];`,
+        `    }`,
+        `    body += ']';`,
+      ] : [`    body += F(",\\"f\\":null");`]),
+      `  }`,
+    ] })
+  }
+  return replyCpp([...parts, '}'])
+}
+
+/** The store itself, before its first reading, and the functions that fill and read it. */
+function liveGlobalsCpp(id: string, { slots, numbers }: ReturnType<typeof liveStore>, printsNumbers: boolean): string[] {
+  const buffers = slots.flatMap((slot) => (slot?.kind === 'text' || slot?.kind === 'pattern' ? [slot.buffer] : []))
+  return [
+    ...(slots.some(Boolean) ? [`// What the page shows, stored after the graph; NAN and a first byte of 0xFF are no reading.`] : []),
+    ...(numbers > 0 ? [`static float _wrLive_${id}[${numbers}] = { ${Array.from({ length: numbers }, () => 'NAN').join(', ')} };`] : []),
+    ...buffers.map((buffer) => `static char ${buffer}[${LIVE_TEXT_BYTES}] = "\\xFF";`),
+    ...slots.flatMap((slot) => (slot?.kind === 'bars' ? [`static uint8_t _wrSpectrum_${id}[${slot.bars}] = {};`] : [])),
+    ...(slots.some(Boolean) ? [`static uint32_t _wrLiveMs_${id} = 0;`] : []),
+    ...(buffers.length > 0 ? [
+      `// A reading's text, cut on a whole character to the buffer. A byte that is not UTF-8 is a '?'.`,
+      `static void _wrSetLive_${id}(char *dst, const char *src) {`,
+      `  size_t out = 0;`,
+      `  while (*src) {`,
+      `    unsigned char lead = (unsigned char)*src;`,
+      `    size_t width = lead < 0x80 ? 1 : lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;`,
+      `    if (width > 1) {`,
+      `      uint32_t code = lead & (0xFFu >> (width + 1));`,
+      `      bool valid = lead >= 0xC2 && lead <= 0xF4;`,
+      `      for (size_t k = 1; valid && k < width; k++) {`,
+      `        valid = ((unsigned char)src[k] & 0xC0) == 0x80;`,
+      `        code = (code << 6) | ((unsigned char)src[k] & 0x3F);`,
+      `      }`,
+      `      if (width == 3) valid = valid && code >= 0x800 && (code < 0xD800 || code > 0xDFFF);`,
+      `      if (width == 4) valid = valid && code >= 0x10000 && code <= 0x10FFFF;`,
+      `      if (!valid) width = 0;`,
+      `    }`,
+      `    if (out + (width ? width : 1) > ${PHONE_LIVE_LIMITS.textBytes}) break;`,
+      `    if (width) memcpy(dst + out, src, width);`,
+      `    else { dst[out] = '?'; width = 1; }`,
+      `    out += width;`,
+      `    src += width;`,
+      `  }`,
+      `  dst[out] = 0;`,
+      `}`,
+    ] : []),
+    ...(printsNumbers ? [
+      `// A number as JSON: four decimals, half away from zero as the preview rounds, null when it is not one.`,
+      `static void _wrJsonNumber_${id}(String &body, float value) {`,
+      `  if (!isfinite(value)) { body += F("null"); return; }`,
+      `  char text[48];`,
+      `  double size = fabs((double)value);`,
+      `  // From here a float has no decimals, and its digits pass 32 bits.`,
+      `  if (size >= 4000000000.0) { body += dtostrf(value, 1, 0, text); return; }`,
+      `  uint32_t whole = (uint32_t)size;`,
+      `  uint32_t part = (uint32_t)((size - whole) * 10000.0 + 0.5);`,
+      `  if (part == 10000u) { whole++; part = 0; }`,
+      `  int n = snprintf(text, sizeof(text), "%s%lu", value < 0.0f && (whole || part) ? "-" : "", (unsigned long)whole);`,
+      `  if (part) snprintf(text + n, sizeof(text) - n, ".%04lu", (unsigned long)part);`,
+      `  body += text;`,
+      `}`,
+    ] : []),
+  ]
+}
+
+/**
+ * `loop()` lines that store what the page shows, for after the graph and the
+ * LED output. `items` are the node's own (`heldPhoneLive`), and `readings`
+ * those of the widgets given to `webRemoteFirmware` as `fed`. A reading from
+ * another board is stored as none while that board is not heard.
+ */
+export function webRemoteLivePublicationCpp(
+  id: string,
+  items: readonly (PhoneLiveItem | null)[],
+  readings: readonly PhoneLiveReading[],
+): string[] {
+  const { slots } = liveStore(id, items, new Set(readings.map(({ widgetId }) => widgetId)))
+  const stores = slots.flatMap((slot, index) => {
+    if (!slot) return []
+    const take = (role: string) => readings.find((entry) => entry.widgetId === items[index]!.widgetId && entry.role === role)!
+    const { expression, live } = take('value')
+    const number = (at: number, value: string) => `    _wrLive_${id}[${at}] = ${live ? `${live} ? ${value} : NAN` : value};`
+    switch (slot.kind) {
+      case 'number': return [number(slot.at, `(float)(${expression})`)]
+      case 'bool': return [number(slot.at, `${live ? '(' : ''}(${expression}) ? 1.0f : 0.0f${live ? ')' : ''}`)]
+      case 'text': {
+        const store = `_wrSetLive_${id}(${slot.buffer}, ${expression});`
+        return [live ? `    if (${live}) ${store} else ${slot.buffer}[0] = '\\xFF';` : `    ${store}`]
+      }
+      case 'pattern': {
+        const count = take('patternCount').expression
+        return [
+          `    if (${live ? `${live} && ` : ''}(float)(${count}) >= 1.0f) _wrSetLive_${id}(${slot.buffer}, ${expression}); else ${slot.buffer}[0] = '\\xFF';`,
+          `    _wrLive_${id}[${slot.at}] = (float)(${take('patternIndex').expression});`,
+          `    _wrLive_${id}[${slot.at + 1}] = (float)(${count});`,
+        ]
+      }
+      case 'bars': return [
+        `    for (int bar = 0; bar < ${slot.bars}; bar++) {`,
+        `      int lo = bar * 32 / ${slot.bars}, next = (bar + 1) * 32 / ${slot.bars}, hi = next > lo ? next : lo + 1;`,
+        `      float sum = 0.0f;`,
+        `      for (int bin = lo; bin < hi; bin++) sum += isfinite(${expression}[bin]) ? ${expression}[bin] : 0.0f;`,
+        `      _wrSpectrum_${id}[bar] = (uint8_t)lroundf(constrain(sum / (float)(hi - lo), 0.0f, 1.0f) * 255.0f);`,
+        `    }`,
+      ]
+    }
+  })
+  if (stores.length === 0) return []
+  return [
+    `#if FLS_NET_SUPPORTED`,
+    `  // Web Remote: what its page shows, stored for the next request.`,
+    `  if ((uint32_t)(millis() - _wrLiveMs_${id}) >= ${LIVE_STORE_MS}u) {`,
+    `    _wrLiveMs_${id} = millis();`,
+    ...stores,
+    `  }`,
+    `#endif`,
+  ]
+}
+
 /**
  * The firmware for one Web Remote node. `id` is the node's C++-safe id,
  * `hostname` the shared connection's hostname (announced over mDNS), `design`
@@ -103,7 +337,7 @@ export function webRemoteFirmware(
   id: string,
   properties: Record<string, unknown>,
   hostname: unknown,
-  { design }: WebRemoteFirmwareOptions = {},
+  { design, fed }: WebRemoteFirmwareOptions = {},
 ): WebRemoteFirmware {
   const controls = normalizeWebRemoteControls(properties.controls)
   const count = Math.max(1, controls.length)
@@ -123,6 +357,21 @@ export function webRemoteFirmware(
   const texts = controls.map((control, index) => ({ control, index }))
     .filter(({ control }) => webRemoteControlKind(control.type) === 'text')
   const textBuffer = (index: number) => `_wrText_${id}_${index}`
+
+  const items = design && fed ? design.live : []
+  const store = items.length > 0 ? liveStore(id, items, fed!) : null
+  const storesText = store?.slots.some((slot) => slot?.kind === 'text' || slot?.kind === 'pattern') === true
+  // With live values a phone asks up to ten times a second, so a reply makes
+  // one allocation, sized for the longest there can be, and no temporary String.
+  const replyChars = store
+    ? replyOpening.length + liveReplyChars(store.slots) + controls.reduce((sum, control) => {
+      const { min, max } = webRemoteStateRange(control)
+      return sum + 1 + (webRemoteControlKind(control.type) === 'text'
+        ? textChars(TEXT_BYTES - 1) : Math.max(min.toFixed(4).length, max.toFixed(4).length))
+    }, 0)
+    : count * 10 + texts.length * TEXT_BYTES + 2 + replyOpening.length
+  const numberOf = (expression: string) => (store
+    ? `_wrJsonNumber_${id}(body, ${expression});` : `body += String(${expression}, 4);`)
 
   const cases = controls.map((control, index) => {
     const kind = webRemoteControlKind(control.type)
@@ -182,6 +431,7 @@ export function webRemoteFirmware(
       `  return constrain(v, lo, hi);`,
       `}`,
     ] : []),
+    ...(store ? liveGlobalsCpp(id, store, store.numbers > 0 || controls.length > texts.length) : []),
     ...(texts.length > 0 ? [
       `// Confirmed text, held to the field: at most maxChars characters and the`,
       `// buffer's bytes, cut on a whole UTF-8 character, one line (a run of line`,
@@ -213,6 +463,8 @@ export function webRemoteFirmware(
       `  }`,
       `  dst[out] = 0;`,
       `}`,
+    ] : []),
+    ...(texts.length > 0 || storesText ? [
       `// One text as a JSON string: quotes and backslashes escaped, control bytes as \\u00XX.`,
       `static void _wrJsonText_${id}(String &body, const char *text) {`,
       `  body += '"';`,
@@ -238,20 +490,20 @@ export function webRemoteFirmware(
     `}`,
     `static void _wrSendState_${id}() {`,
     `  String body;`,
-    `  body.reserve(${count * 10 + texts.length * TEXT_BYTES + 2 + replyOpening.length});`,
+    `  body.reserve(${replyChars});`,
     design ? `  body += F(${cppStringLiteral(replyOpening)});` : `  body += '[';`,
-    ...(texts.length === 0 ? [
+    ...(store && controls.length === 0 ? [] : texts.length === 0 ? [
       `  for (int i = 0; i < ${controls.length}; i++) {`,
       `    if (i) body += ',';`,
-      `    body += String(${val}[i], 4);`,
+      `    ${numberOf(`${val}[i]`)}`,
       `  }`,
     ] : controls.flatMap((control, index) => [
       ...(index > 0 ? [`  body += ',';`] : []),
       webRemoteControlKind(control.type) === 'text'
         ? `  _wrJsonText_${id}(body, ${textBuffer(index)});`
-        : `  body += String(${val}[${index}], 4);`,
+        : `  ${numberOf(`${val}[${index}]`)}`,
     ])),
-    design ? `  body += F("]}");` : `  body += ']';`,
+    ...(store ? liveReplyCpp(id, items, store.slots) : [design ? `  body += F("]}");` : `  body += ']';`]),
     `  ${server}.sendHeader("Cache-Control", "no-store");`,
     `  ${server}.send(200, "application/json", body);`,
     `}`,

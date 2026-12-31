@@ -25,6 +25,7 @@ import {
   parseDisplayWidgetPortId,
   type DisplayWidgetPortDataType,
 } from './displayRegistry'
+import { displaySourceFieldType } from './displaySourceFields'
 import { scaleAndRound, truncateUtf8 } from './displayText'
 
 export const PHONE_LIVE_LIMITS = { items: 16, spectrums: 1, textBytes: 63 } as const
@@ -168,6 +169,24 @@ export function heldPhoneLive(phoneLive: unknown): (PhoneLiveItem | null)[] {
       ...(type === 'Spectrum' ? { bars: displaySpectrumBars({ properties: { bars: bars as number } }) } : {}),
     }
   })
+}
+
+/**
+ * The readings a sketch can send for these items. A damaged file can bind an
+ * item to a field of another type, which the preview shows as no reading and
+ * no compiler takes; and a pattern is sent with its place and count, so
+ * without both it has no reading either.
+ */
+export function shownPhoneLiveReadings<T extends { widgetId: string; role: string }>(
+  items: readonly (PhoneLiveItem | null)[], readings: readonly T[],
+): T[] {
+  const number = (type: string | null) => (type === 'bool' ? 'float' : type)
+  const shown = new Set(items.flatMap((item) => {
+    if (!item || (item.field !== null && number(displaySourceFieldType(item.field)) !== number(item.dataType))) return []
+    const roles = item.dataType === 'patternselect' ? ['value', 'patternIndex', 'patternCount'] : ['value']
+    return roles.every((role) => readings.some((entry) => entry.widgetId === item.widgetId && entry.role === role)) ? [item.widgetId] : []
+  }))
+  return readings.filter(({ widgetId }) => shown.has(widgetId))
 }
 
 /** Whether two `phoneLive` lists hold the same items in the same places. */
