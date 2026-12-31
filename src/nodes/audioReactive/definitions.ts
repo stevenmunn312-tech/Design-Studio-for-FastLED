@@ -45,6 +45,7 @@ export const AUDIO_REACTIVE_DEFINITIONS: NodeDefinition[] = [
       { id: 'treble', label: 'Treble', dataType: 'float' },
       { id: 'reactivity', label: 'Reactivity', dataType: 'float' },
       { id: 'speed', label: 'Speed', dataType: 'float' },
+      { id: 'mirror', label: 'Mirror', dataType: 'bool' },
     ],
     // `bands` is deliberately absent: it sizes the band array the generator
     // emits and composes literals of its own, so there is nothing for a wire
@@ -55,6 +56,7 @@ export const AUDIO_REACTIVE_DEFINITIONS: NodeDefinition[] = [
       peakHold: 'peakHold', peakGravity: 'peakGravity',
       waterfallSpeed: 'waterfallSpeed',
       reactivity: 'reactivity', speed: 'speed',
+      mirror: 'mirror',
     },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
@@ -618,9 +620,10 @@ export const AUDIO_REACTIVE_DEFINITIONS: NodeDefinition[] = [
       { id: 'endpointSpeed', label: 'Endpoint Speed', dataType: 'float' },
       { id: 'colorSpeed', label: 'Color Speed', dataType: 'float' },
       { id: 'trailLength', label: 'Trail Length', dataType: 'float' },
+      { id: 'independentAxes', label: 'Independent Axes', dataType: 'bool' },
       { id: 'audio', label: 'Audio', dataType: 'audio' },
     ],
-    propertyInputs: { flowSpeed: 'flowSpeed', flowStrength: 'flowStrength', flowScale: 'flowScale', xSpeed: 'xSpeed', xStrength: 'xStrength', xScale: 'xScale', ySpeed: 'ySpeed', yStrength: 'yStrength', yScale: 'yScale', displacement: 'displacement', endpointSpeed: 'endpointSpeed', colorSpeed: 'colorSpeed', trailLength: 'trailLength', bass: 'bass', mids: 'mids', treble: 'treble', palette: 'paletteIn' },
+    propertyInputs: { flowSpeed: 'flowSpeed', flowStrength: 'flowStrength', flowScale: 'flowScale', xSpeed: 'xSpeed', xStrength: 'xStrength', xScale: 'xScale', ySpeed: 'ySpeed', yStrength: 'yStrength', yScale: 'yScale', displacement: 'displacement', endpointSpeed: 'endpointSpeed', colorSpeed: 'colorSpeed', trailLength: 'trailLength', bass: 'bass', mids: 'mids', treble: 'treble', palette: 'paletteIn', independentAxes: 'independentAxes' },
     defaultExposedInputs: ['bass', 'mids', 'treble'],
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {

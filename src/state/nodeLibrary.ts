@@ -1,6 +1,6 @@
 import { CHIPSET_OPTIONS, RGBW_CHIPSET, RGBW_MODE_OPTIONS } from './output/chipsetOptions'
 import { ledPropertyLocked } from './output/ledProduct'
-import type { NodeDefinition } from '../types'
+import type { NodeDefinition, NodePort } from '../types'
 import { INPUT_DEFINITIONS, INPUT_DESCRIPTIONS } from '../nodes/input/definitions'
 import { AUDIO_DEFINITIONS, AUDIO_DESCRIPTIONS } from '../nodes/audio/definitions'
 import { SIGNAL_DEFINITIONS, SIGNAL_DESCRIPTIONS } from '../nodes/signal/definitions'
@@ -353,6 +353,67 @@ export function portsCompatible(srcType: string, dstType: string): boolean {
   if (srcType === dstType) return true
   if ((srcType === 'bool' || srcType === 'float') && (dstType === 'bool' || dstType === 'float')) return true
   return false
+}
+
+/**
+ * Number inputs that take an on/off wire: the values a maths node works on.
+ * There 0 and 1 are the point (a toggle through Smooth is a fade). Any other
+ * number is a setting, and "play for at least true seconds" means nothing.
+ */
+const ON_OFF_VALUE_INPUTS: Readonly<Record<string, readonly string[]>> = {
+  Math: ['a', 'b'],
+  Clamp: ['value'],
+  MapRange: ['value'],
+  Ease: ['t'],
+  Function: ['x'],
+  Expression: ['a', 'b'],
+  Smooth: ['value'],
+  SampleHold: ['value'],
+  Switch: ['a', 'b'],
+  Compare: ['a', 'b'],
+  FormatNumber: ['value'],
+  // Not a value, but a press here steps to the next audio source.
+  Audio: ['select'],
+}
+
+/**
+ * On/off inputs that act on a rising edge, so a level crossing halfway is a
+ * press or a beat. Every other on/off input is a switch, which a number
+ * drives through Compare, where the crossing point can be seen and set.
+ */
+const TRIGGER_INPUTS: ReadonlySet<string> = new Set([
+  'beat', 'trigger', 'tap', 'sync', 'reset', 'reroll', 'increase', 'decrease',
+  'next', 'previous', 'playPause', 'patternNext', 'patternPrevious',
+  'volumeUp', 'volumeDown', 'brightnessUp', 'brightnessDown', 'ledToggle',
+])
+
+/**
+ * Why a wire may not be dropped on an input, or null if it may.
+ *
+ * Narrower than `portsCompatible`, which still says what the engines can run:
+ * a wire already in a saved project keeps loading and working. This rule is
+ * for making one, so every gesture that makes one asks it, and the input's
+ * highlight while a wire is dragged asks it too.
+ */
+export function wireDropRefusal(
+  srcType: string,
+  targetNodeType: string,
+  port: { id: string; dataType: string },
+): string | null {
+  if (!portsCompatible(srcType, port.dataType)) return `${srcType} cannot connect to ${port.dataType}.`
+  if (srcType === 'bool' && port.dataType === 'float') {
+    return ON_OFF_VALUE_INPUTS[targetNodeType]?.includes(port.id)
+      ? null
+      : 'An on/off wire cannot set a number.'
+  }
+  if (srcType === 'float' && port.dataType === 'bool') {
+    // A group publishes its inputs under ids of its own, so what one does
+    // inside is not known here.
+    const triggers = TRIGGER_INPUTS.has(port.id) || targetNodeType === 'Group'
+      || (targetNodeType === 'Trigger' && (port.id === 'on' || port.id === 'off'))
+    return triggers ? null : 'A number cannot flip a switch. Put a Compare node between them.'
+  }
+  return null
 }
 
 /*
@@ -987,15 +1048,20 @@ export function bypassPort(outputs: { id: string; dataType?: string }[], inputs:
  * move where a drop lands.
  */
 export function spliceTargetPorts(
-  def: Pick<NodeDefinition, 'inputs' | 'outputs' | 'spliceInput'>,
+  def: Pick<NodeDefinition, 'type' | 'inputs' | 'outputs' | 'spliceInput'>,
   sourceDataType: string,
   targetDataType: string,
+  /** The input the cable already feeds, so the new wire into it obeys `wireDropRefusal`. */
+  target?: { nodeType: string; portId: string },
 ): { inPort: string; outPort: string } | null {
+  const takes = (port: NodePort) => wireDropRefusal(sourceDataType, def.type, port) === null
   const preferred = def.spliceInput
-    ? def.inputs.find((port) => port.id === def.spliceInput && portsCompatible(sourceDataType, port.dataType))
+    ? def.inputs.find((port) => port.id === def.spliceInput && takes(port))
     : undefined
-  const inPort = preferred ?? def.inputs.find((port) => portsCompatible(sourceDataType, port.dataType))
-  const outPort = def.outputs.find((port) => portsCompatible(port.dataType, targetDataType))
+  const inPort = preferred ?? def.inputs.find(takes)
+  const outPort = def.outputs.find((port) => target
+    ? wireDropRefusal(port.dataType, target.nodeType, { id: target.portId, dataType: targetDataType }) === null
+    : portsCompatible(port.dataType, targetDataType))
   return inPort && outPort ? { inPort: inPort.id, outPort: outPort.id } : null
 }
 
@@ -1434,7 +1500,7 @@ export function showsDisabledProperties(nodeType: string): boolean {
 export function isPropertyEnabled(
   nodeType: string, key: string, properties: Record<string, unknown>, wiredInputs?: ReadonlySet<string>,
 ): boolean {
-  if (nodeType === 'ColorTrails') return colorTrailsPropertyEnabled(key, properties)
+  if (nodeType === 'ColorTrails') return colorTrailsPropertyEnabled(key, properties, wiredInputs)
   // A part on an I2C multiplexer channel is wired to that channel's pads, not to controller pins.
   if ((key === 'sdaPin' || key === 'sclPin') && usesOffBoardI2cBus(properties)) return false
   // A touch chip with no release threshold of its own (a CAP1188) has nothing to set.
@@ -1711,7 +1777,7 @@ export function isPropertyEnabled(
     // Radial folds into wedges, which have no single partner to glow with.
     const radial = properties.mirrorMode === 'radial'
     if (key === 'glow') return !radial
-    if (key === 'glowAmount') return mirrorGlows(properties)
+    if (key === 'glowAmount') return mirrorGlows(properties, wiredInputs)
     if (key === 'segments' || key === 'rotation' || key === 'spin') return radial
   }
   if (nodeType === 'Trigger') {

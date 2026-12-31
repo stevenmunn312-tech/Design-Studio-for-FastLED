@@ -535,6 +535,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
     const signalValue = input(id, 'display', null)
     const signal = isDisplaySignal(signalValue) ? signalValue : null
     if (signal?.kind !== 'powerMonitor') segmentPowerState.delete(key)
+    const colon = Boolean(input(id, 'showColon', props.showColon !== false))
     let segment: SegmentFrame
     if (!signal) {
       segment = segmentDashes(segCtl.digits)
@@ -543,7 +544,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       if (clock.valid) {
         // The colon blinks once a real second, as the sketch's millis()
         // does: Master Speed scales `t`, not the clock on the wall.
-        const blink = props.showColon === false ? false : Math.floor(elapsedT) % 2 === 0
+        const blink = colon && Math.floor(elapsedT) % 2 === 0
         segment = renderSegmentClock(
           clock.hour, clock.minute,
           blink && segCtl.hasColon, segCtl.digits, clock.second,
@@ -553,8 +554,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
         segment = segmentDashes(segCtl.digits)
       }
     } else if (signal.kind === 'player') {
-      const blink = props.showColon === false ? false : true
-      segment = renderSegmentElapsed(signal.song.elapsedSec, blink && segCtl.hasColon, segCtl.digits)
+      segment = renderSegmentElapsed(signal.song.elapsedSec, colon && segCtl.hasColon, segCtl.digits)
     } else if (signal.kind === 'powerMonitor') {
       const sourceId = incoming.get(`${id}:display`)?.srcId ?? ''
       const previous = segmentPowerState.get(key)

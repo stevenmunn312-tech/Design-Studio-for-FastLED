@@ -12,6 +12,7 @@
 // step is not part of that check: the preview's phase is a double and the
 // sketch's a float, as it always was.
 import { A16_PER_RADIAN, angle16, inoise8, inoise8x3, inoise8x3Row, isqrt32, lowbias32, scale8, sin16 } from './lib8tion'
+import { pickCpp, type SwitchCpp } from '../../codegen/cppLiterals'
 import { LATTICE_HASH_MULTIPLIERS, latticeHashBits } from '../../state/evaluator/lattice'
 
 /** `(int32_t)` 16-bit angle of a float radian expression, once a frame. */
@@ -1736,14 +1737,14 @@ export function wireframeEdgeQ8(frame: Rgb[][], p0: WireVertexQ8, p1: WireVertex
 }
 
 /** The edge loop over `_e`, reading `_sxq`, `_syq`, `_sdq` and `CRGB _wfColor`, adding into `out`. */
-export function wireframeEdgeCpp(out: string, edges: string, edgeCount: number, depthShade: boolean): string[] {
+export function wireframeEdgeCpp(out: string, edges: string, edgeCount: number, depthShade: SwitchCpp): string[] {
   return [
     `for (int _e = 0; _e < ${edgeCount}; _e++) {`,
     `  int _i0=${edges}[_e*2],_i1=${edges}[_e*2+1]; int32_t _x0=_sxq[_i0],_y0=_syq[_i0],_dx=_sxq[_i1]-_x0,_dy=_syq[_i1]-_y0,_d0=_sdq[_i0],_dd=_sdq[_i1]-_d0;`,
     ...isqrtCpp('wl', '(_dx/16)*(_dx/16)+(_dy/16)*(_dy/16)', '_wlR'),
     `  int32_t _steps=((int32_t)_wlR*2+15)>>4; if(_steps<1) _steps=1;`,
     `  for (int32_t _s = 0; _s <= _steps; _s++) {`,
-    `    int32_t _px=_x0+(_dx*_s)/_steps,_py=_y0+(_dy*_s)/_steps,_br=${depthShade ? '(22784+166*(_d0+(_dd*_s)/_steps))>>8' : '255'};`,
+    `    int32_t _px=_x0+(_dx*_s)/_steps,_py=_y0+(_dy*_s)/_steps,_br=${pickCpp(depthShade, '(22784+166*(_d0+(_dd*_s)/_steps))>>8', '255')};`,
     `    int _xa=max(0,(int)((_px-384)>>8)),_xb=min(WIDTH-1,(int)((_px+639)>>8)),_ya=max(0,(int)((_py-384)>>8)),_yb=min(HEIGHT-1,(int)((_py+639)>>8));`,
     `    for (int _y = _ya; _y <= _yb; _y++) for (int _x = _xa; _x <= _xb; _x++) {`,
     `      int32_t _ex=(int32_t)_x*256+128-_px,_ey=(int32_t)_y*256+128-_py;`,

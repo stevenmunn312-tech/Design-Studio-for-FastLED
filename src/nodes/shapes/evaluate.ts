@@ -587,7 +587,7 @@ const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
     const letterSpacing = textLetterSpacing(props.letterSpacing)
     const size = textSize(props.size ?? TEXT_SIZE.default)
     const layout = textBlockLayout(text, font, letterSpacing, TEXT_LINE_GAP, size)
-    const wrap = Boolean(props.wrap)
+    const wrap = Boolean(input(id, 'wrap', Boolean(props.wrap)))
     const hAlign = textAlignMode(props.hAlign ?? 'center', 'left', 'right')
     const vAlign = textAlignMode(props.vAlign ?? 'middle', 'top', 'bottom')
     const scrollAxis: 'horizontal' | 'vertical' = props.scrollAxis === 'vertical' ? 'vertical' : 'horizontal'
@@ -736,7 +736,7 @@ const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
     const size = Math.max(0.5, num(id, 'size', props, 'size', 6)) * (props.scaleWithMatrix ? matrixSizeScale(W, H) : 1)
     const aspect = Math.max(0.01, num(id, 'aspect', props, 'aspect', 1))
     const thickness = Math.max(0, num(id, 'thickness', props, 'thickness', 1.5))
-    const wrap = Boolean(props.wrap)
+    const wrap = Boolean(input(id, 'wrap', Boolean(props.wrap)))
     const fill = (input(id, 'fill', null) as RGB | null) ?? hexToRgb(String(props.fill ?? '#ff3080'))
     const edge = (input(id, 'edge', null) as RGB | null) ?? hexToRgb(String(props.edge ?? '#00e0ff'))
     const extent = shapeExtents(shape, size, aspect, num(id, 'rotation', props, 'rotation', 0), thickness)
@@ -751,7 +751,7 @@ const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
       num(id, 'sides', props, 'sides', 5),
       num(id, 'rotation', props, 'rotation', 0),
       thickness,
-      Boolean(props.filled ?? true),
+      Boolean(input(id, 'filled', Boolean(props.filled ?? true))),
       fill, edge, W, H,
       wrap,
     )
@@ -810,8 +810,8 @@ const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
       thickness: num(id, 'thickness', props, 'thickness', 1.25),
       persistence: num(id, 'persistence', props, 'persistence', 1),
       color,
-      showCircles: props.showCircles !== false,
-      showPen: props.showPen !== false,
+      showCircles: Boolean(input(id, 'showCircles', props.showCircles !== false)),
+      showPen: Boolean(input(id, 'showPen', props.showPen !== false)),
     }, t, W, H) }
   },
   // Rotating 3D wireframe: project every vertex once, then step along
@@ -844,7 +844,7 @@ const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
         num(id, 'perspectiveStrength', props, 'perspectiveStrength', 0.4))),
     })
     // The sketch's integer edges (shared/integerPatterns.ts), in 1/256 pixel.
-    const depthShade = props.depthShade !== false
+    const depthShade = Boolean(input(id, 'depthShade', props.depthShade !== false))
     const q = verts.map((v) => wireVertexQ8(v.x, v.y, v.depth))
     const edgeCount = mesh.edges.length / 2
     for (let e = 0; e < edgeCount; e++) {
@@ -887,7 +887,7 @@ const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
     const frame = polarFrame(W, H, angleOffset, drift, repeat, radialMix)
     return { frame: buildFrame(W, H, (x, y) => samplePalette(palette, polarPixel(x, y, W, H, frame) / 256)) }
   },
-  Image({ num, elapsedT: t, W, H, stateKey }, id, props) {
+  Image({ input, num, elapsedT: t, W, H, stateKey }, id, props) {
     // A loaded animation takes precedence over a still; a node has one or
     // the other (ImageNodeBody clears whichever it isn't).
     const animation = asAnimatedImage(props.animation)
@@ -906,8 +906,8 @@ const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
         positionX: num(id, 'positionX', props, 'positionX', 0.5),
         positionY: num(id, 'positionY', props, 'positionY', 0.5),
         rotation: num(id, 'rotation', props, 'rotation', Number(props.rotation ?? 0)),
-        flipX: Boolean(props.flipX),
-        flipY: Boolean(props.flipY),
+        flipX: Boolean(input(id, 'flipX', Boolean(props.flipX))),
+        flipY: Boolean(input(id, 'flipY', Boolean(props.flipY))),
         sampling: props.sampling === 'smooth' ? 'smooth' : 'nearest',
         brightness: num(id, 'brightness', props, 'brightness', 1),
         background: hexToRgb(String(props.background ?? '#000000')),
@@ -917,7 +917,7 @@ const SHAPES_NODE_EVALUATORS: NodeEvaluators = {
         saturation: num(id, 'saturation', props, 'saturation', 1),
         contrast: num(id, 'contrast', props, 'contrast', 1),
         hueShift: num(id, 'hueShift', props, 'hueShift', 0),
-        monochrome: Boolean(props.monochrome),
+        monochrome: Boolean(input(id, 'monochrome', Boolean(props.monochrome))),
         gamma: num(id, 'gamma', props, 'gamma', 1),
         paletteLevels: props.paletteLevels as number | string,
         dithering: props.dithering === 'ordered2x2' || props.dithering === 'ordered4x4' ? props.dithering : 'none',

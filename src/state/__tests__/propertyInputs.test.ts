@@ -41,7 +41,7 @@ describe('property input exposure', () => {
     expect(normalizeExposedInputs('Juggle', undefined)).toEqual([])
     expect(normalizeExposedInputs('TransportDisplay', undefined)).toEqual(['enabled'])
     expect(propertyInputsFor('PatternMaster').map((port) => port.propertyKey))
-      .toEqual(['volume', 'minTime', 'maxTime', 'transitionSec'])
+      .toEqual(['volume', 'minTime', 'maxTime', 'transitionSec', 'beatTransitions', 'energyPacing', 'dwellsAndBursts'])
     expect(exposableInputsFor('MatrixOutput').filter((port) => port.kind === 'action').map((port) => port.id))
       .toEqual(['ledToggle', 'brightnessUp', 'brightnessDown'])
     expect(exposableInputsFor('PatternMaster').filter((port) => port.kind === 'action').map((port) => port.id))

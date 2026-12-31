@@ -1024,6 +1024,28 @@ describe('showGenerator', () => {
       expect(generateShowSketch(withShow({ audioReactive: true }), heard, audioGroups)).not.toContain('_showReactive')
     })
 
+    it('reads wired timing switches as the show runs, with or without a wired Audio Reactive', () => {
+      const two = { ...audioGroups, gb: audioGroups.ga }
+      const switches = ['beatTransitions', 'energyPacing', 'dwellsAndBursts']
+      const show = (properties: Record<string, unknown>, wires: StudioEdge[]) => generateShowSketch([
+        ...withShow({ audioReactive: true, ...properties })
+          .map((n) => n.id === 'pc' ? node('pc', 'PatternCollection', { patternIds: ['ga', 'gb'] }) : n), gate],
+      [...wires, ...switches.map((port) => edge(`e-${port}`, 'btn', FIRST_BUTTON_HANDLE, 'pm', port))], two)
+      const cpp = show({}, heard)
+      const beatWire = /paceHoldMs\(\) && \(beatEdge \|\| !(\w+)\)\) \{/.exec(cpp)?.[1]
+      expect(beatWire).toBeTruthy()
+      expect(cpp).toContain(`if (!${beatWire}) { holdKind = 0; burstLeft = 0; }`)
+      expect(cpp).toMatch(new RegExp(`\\(${beatWire} \\? .*intensity.* : holdU\\)`))
+      // Both switches have to be on.
+      expect(show({}, gated)).toContain(`(beatEdge || !(${beatWire} && _showReactive))`)
+      // A sequence keeps its holds both ways, for the wire to choose between.
+      const steps = show({ order: 'Sequence', sequence: [
+        { patternId: 'ga', hold: 4, transition: 'crossfade', transitionSec: 1 },
+        { patternId: 'gb', hold: 2, transition: 'crossfade', transitionSec: 1 }] }, heard)
+      expect(steps).toContain('seqHoldBeats[] PROGMEM = { 4, 2 };')
+      expect(steps).toContain(`${beatWire} ? (beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&seqHoldBeats[seqStep])) : (now - seqAt`)
+    })
+
     it('runs holds on their timer while a wired Audio Reactive is off', () => {
       const two = { ...audioGroups, gb: audioGroups.ga }
       const show = (properties: Record<string, unknown>) => generateShowSketch([

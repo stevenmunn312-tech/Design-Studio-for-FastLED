@@ -130,15 +130,28 @@ export function propertyInputsFor(nodeType: string): readonly PropertyInput[] {
  * the edge is still correct and a dropdown away from being live again, and
  * nothing downstream needs to change, since the evaluator and the generator
  * each read only the variant they are building.
+ *
+ * `edges` answer for a row whose own switch is wired (Mirror's Glow): it can
+ * turn on at any moment, so the wires that depend on it stay lit.
  */
 export function wiredPropertyIsInert(
   nodeType: string,
   targetHandle: string | null | undefined,
   properties: Record<string, unknown>,
+  nodeId = '',
+  edges: readonly { target: string; targetHandle?: string | null }[] = [],
 ): boolean {
   if (!targetHandle) return false
   const input = propertyInputsFor(nodeType).find((port) => port.id === targetHandle)
-  return input ? !isPropertyEnabled(nodeType, input.propertyKey, properties) : false
+  if (!input || isPropertyEnabled(nodeType, input.propertyKey, properties)) return false
+  return !isPropertyEnabled(nodeType, input.propertyKey, properties, wiredInputIds(nodeId, edges))
+}
+
+/** The inputs of one node that carry a wire. */
+export function wiredInputIds(
+  nodeId: string, edges: readonly { target: string; targetHandle?: string | null }[],
+): ReadonlySet<string> {
+  return new Set(edges.flatMap((edge) => edge.target === nodeId && edge.targetHandle ? [edge.targetHandle] : []))
 }
 
 export function exposableInputsFor(nodeType: string): readonly ExposableInput[] {

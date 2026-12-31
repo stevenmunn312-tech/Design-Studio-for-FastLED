@@ -39,7 +39,7 @@ function render(props: Record<string, unknown>, frames = 40, W = 12, H = 10): Fr
       t: i / 60, W, H,
       stateKey: (id: string) => `trails:${id}`,
       incoming: new Map(),
-      input: () => undefined,
+      input: (_id: string, _port: string, fallback: unknown) => fallback,
       num: (_id: string, _key: string, p: Record<string, unknown>, prop: string, fallback: number) => Number(p[prop] ?? fallback),
       pal: () => 'rainbow',
     }

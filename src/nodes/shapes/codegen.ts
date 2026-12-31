@@ -29,7 +29,7 @@ import {
 import { pathTable } from './customPath'
 import { gradientMixMode } from '../../state/palettes/hueMix'
 import type { NodeEmitters } from '../../codegen/emitContext'
-import { safeId, floatLit } from '../../codegen/cppLiterals'
+import { safeId, floatLit, pickCpp, whenCpp, type SwitchCpp } from '../../codegen/cppLiterals'
 import { RING_ROUND } from '../../state/output/ledOutputForm'
 import { hexCrgbCpp } from '../../codegen/colorControlCpp'
 import {
@@ -63,8 +63,14 @@ import { SPI_BUS_CPP } from '../../codegen/helpers/spiBusCpp'
 import { CLOCK_TIMER_MAX_SEC } from './clockTimer'
 import { WIRED_TEXT_MAX, fontColCppName, fontCppHelper, fontCppMarker } from '../shared/fontCpp'
 import { paletteBlendCpp } from '../shared/paletteLookup'
-import { centerAxisCpp, clockCenterAxisCpp, lineAxisCpp, positionUnits, textAxisStartCpp } from './positionUnits'
+import { centerAxisCpp, clockCenterAxisCpp, lineAxisCpp, positionUnits, textAxisStartCpp, type TextAlign } from './positionUnits'
 import { FLAT_PATH_ROW_CPP, SIZING_SIDE_CPP } from '../shared/stringCanvas'
+
+/** The nine-copy loop of a wrapped shape or text: with Wrap wired and off, only the middle copy draws. */
+function wrapCopiesCpp(wrap: SwitchCpp, loop: string): string {
+  return typeof wrap === 'boolean' ? loop
+    : loop.replace(/= ?0;/g, `=(${wrap})?0:1;`).replace(/< ?3;/g, `<((${wrap})?3:2);`)
+}
 
 const SHAPES_NODE_EMITTERS: NodeEmitters = {
   SDVideo({ nodes, props, id, f, ln, ownBuf, needsT, needsSdVideo, globalLines, p }) {
@@ -214,7 +220,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
   // and/or outlined (edge colour, thickness), over-composited with AA.
   // Fractional `sides` blends floor/ceil polygon SDFs for a seamless morph.
   // SDF maths comes from the same helper family as Shape Field.
-  Shape({ node, p, ln, f, ownBuf, seedFrom, incoming, colorExpr, needsSdf }) {
+  Shape({ node, p, ln, f, sw, ownBuf, seedFrom, incoming, colorExpr, needsSdf }) {
     needsSdf.v = true
     const ob = ownBuf()
     const shape = ['rect', 'ellipse'].includes(String(p.shape)) ? String(p.shape) : 'polygon'
@@ -223,7 +229,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     const aspect = shape === 'polygon' ? 1 : Math.max(0.01, Number(p.aspect ?? 1))
     const rot = Number(p.rotation ?? 0)
     const thick = Math.max(0, Number(p.thickness ?? 1.5))
-    const filled = (p.filled ?? true) !== false
+    const filled = sw('filled', true), wrap = sw('wrap', false)
     const fillE = incoming.get(`${node.id}:fill`) ? colorExpr(node.id, 'fill') : hexCrgbCpp(p.fill, 0xff3080)
     const edgeE = incoming.get(`${node.id}:edge`) ? colorExpr(node.id, 'edge') : hexCrgbCpp(p.edge, 0x00e0ff)
     const units = positionUnits(p.units)
@@ -237,7 +243,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
       } else {
         ln(`${indent}  _sd=_sdfMorphPolygon(_lx,_ly,_sides,_size);`)
       }
-      ln(`${indent}  float _fc=${filled ? 'constrain(0.5f-_sd,0.0f,1.0f)' : '0.0f'};`)
+      ln(`${indent}  float _fc=${pickCpp(filled, 'constrain(0.5f-_sd,0.0f,1.0f)', '0.0f')};`)
       // No outline at all at thickness 0, as the preview draws none.
       ln(`${indent}  float _ec=_th>0.0f?constrain(_th*0.5f+0.5f-fabsf(_sd),0.0f,1.0f):0.0f;`)
       ln(`${indent}  float _al=max(_fc,_ec); if(_al<=0.0f) continue;`)
@@ -248,7 +254,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     ln(`    CRGB _fill=${fillE},_edge=${edgeE};`)
     ln(`    float _th=max(0.0f,${nanZeroCpp(f('thickness', 'thickness', thick))});`)
     // The extent only sets the off-edge margin of an unwrapped 0–1 position.
-    const margined = units === 'normalized' && !p.wrap
+    const margined = units === 'normalized' && wrap !== true
     if (margined && shape === 'polygon') {
       ln(`    float _extentX=_size+_th*0.5f,_extentY=_size+_th*0.5f;`)
     } else if (margined) {
@@ -257,17 +263,18 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     }
     if (shape === 'polygon') ln(`    float _sides=max(3.0f,(float)(${f('sides', 'sides', 5)}));`)
     ln(`    float _cxv=${nanZeroCpp(f('cx', 'cx', cx))},_cyv=${nanZeroCpp(f('cy', 'cy', cy))};`)
-    if (p.wrap) {
-      ln(`    float _cx=${centerAxisCpp('_cxv', units, 'WIDTH', '', true)},_cy=${centerAxisCpp('_cyv', units, 'HEIGHT', '', true)};`)
+    if (margined) ln(`    float _mx=_extentX+1.0f,_my=_extentY+1.0f;`)
+    const centre = (value: string, size: string, margin: string) =>
+      pickCpp(wrap, centerAxisCpp(value, units, size, margin, true), centerAxisCpp(value, units, size, margin, false))
+    ln(`    float _cx=${centre('_cxv', 'WIDTH', '_mx')},_cy=${centre('_cyv', 'HEIGHT', '_my')};`)
+    if (wrap !== false) {
       ln(`    float _wrapX[3]={-(float)WIDTH,0.0f,(float)WIDTH};`)
       ln(`    float _wrapY[3]={-(float)HEIGHT,0.0f,(float)HEIGHT};`)
-      ln(`    for(int _wy=0;_wy<3;_wy++) for(int _wx=0;_wx<3;_wx++){`)
+      ln(`    ${wrapCopiesCpp(wrap, 'for(int _wy=0;_wy<3;_wy++) for(int _wx=0;_wx<3;_wx++){')}`)
       ln(`      float _wcx=_cx+_wrapX[_wx],_wcy=_cy+_wrapY[_wy];`)
       emitShapePass('_wcx', '_wcy', '      ')
       ln(`    }`)
     } else {
-      if (margined) ln(`    float _mx=_extentX+1.0f,_my=_extentY+1.0f;`)
-      ln(`    float _cx=${centerAxisCpp('_cxv', units, 'WIDTH', '_mx', false)},_cy=${centerAxisCpp('_cyv', units, 'HEIGHT', '_my', false)};`)
       emitShapePass('_cx', '_cy', '    ')
     }
     ln(`  }`)
@@ -327,7 +334,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
   },
   // The coefficient table is computed in TypeScript and baked as numbers;
   // the per-frame sum and the drawing order are evalFourierEpicycles'.
-  FourierEpicycles({ node, id, p, ln, f, channelColor, ownBuf, seedFrom, needsT, needsFourier, edges }) {
+  FourierEpicycles({ sw, node, id, p, ln, f, channelColor, ownBuf, seedFrom, needsT, needsFourier, edges }) {
     needsT.v = true
     needsFourier.v = true
     const ob = ownBuf()
@@ -354,13 +361,14 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     // One row runs flat (flatPathRow): the pen and trail sweep the strip and
     // no guide circle is drawn. Both fold to constants on a single canvas.
     const flat = `${FLAT_PATH_ROW_CPP}?true:false`
-    const rings = p.showCircles !== false ? `${FLAT_PATH_ROW_CPP}?0:${ob}` : '0'
+    const rings = pickCpp(sw('showCircles', true), `${FLAT_PATH_ROW_CPP}?0:${ob}`, '0')
     ln(`    _fePen(${A},${table.length},_hw,_hfr,_turn,_ext,_cx,_cy,${flat},${rings},WIDTH,HEIGHT,_col,&_penX,&_penY);`)
     // Persistence is a half-life (trailFadeCpp), the evaluator's trailFadeSteps.
     trailFadeCpp(ln, phaseTag(id), f('persistence', 'persistence', 1), `${A}trail`)
     ln(`    _feTrail(${A}trail,WIDTH,HEIGHT,${A},${table.length},_hw,_hfr,_turn,_ext,_cx,_cy,${flat},_penX,_penY,_rad8,_col,&${A}turn,&${A}x,&${A}y,&${A}has);`)
     ln(`    for(int _i=0;_i<NUM_LEDS;_i++) ${ob}[_i]+=${A}trail[_i];`)
-    if (p.showPen !== false) ln(`    _feDisc(${ob},WIDTH,HEIGHT,_penX,_penY,_rad8+128,_col,false);`)
+    const pen = whenCpp(sw('showPen', true), `_feDisc(${ob},WIDTH,HEIGHT,_penX,_penY,_rad8+128,_col,false);`)
+    if (pen) ln(`    ${pen}`)
     ln(`  }`)
   },
   // Rotating 3D wireframe. The selected preset (or validated custom
@@ -368,7 +376,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
   // per-frame rotation/projection/edge-rasterization math is a hand-port
   // of projectWireframeVertices() in nodes/shapes/wireframeModel.ts and the
   // Wireframe3D case in graphEvaluator.ts — keep all three in lockstep.
-  Wireframe3D({ id, p, ln, f, channelColor, ownBuf, seedFrom, needsT }) {
+  Wireframe3D({ id, p, ln, f, sw, channelColor, ownBuf, seedFrom, needsT }) {
     const ob = ownBuf()
     needsT.v = true
     const mesh = resolveWireframeMesh(p.model, p.mesh)
@@ -388,7 +396,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     // an unused local is a warning per sketch.
     const strength = `constrain(${nanZeroCpp(f('perspectiveStrength', 'perspectiveStrength', 0.4))}, 0.0f, 1.0f)`
     const camDist = `_wfCam_${id}`
-    const depthShade = p.depthShade !== false
+    const depthShade = sw('depthShade', true)
     const colorE = channelColor('color', 0, 200, 255)
     ln(`  { ${seedFrom('base')}`)
     ln(`    static const float _vtx_${id}[] = {${mesh.vertices.map((n) => `${n.toFixed(6)}f`).join(',')}};`)
@@ -426,13 +434,17 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     for (const line of wireframeEdgeCpp(ob, `_edg_${id}`, edgeCount, depthShade)) ln(`    ${line}`)
     ln(`  }`)
   },
-  Text({ node, id, p, ln, f, channelColor, ownBuf, incoming, needsT, globalLines, seedFrom }) {
+  Text({ node, id, p, ln, f, sw, channelColor, ownBuf, incoming, needsT, globalLines, seedFrom }) {
     const ob = ownBuf()
     const letterSpacing = textLetterSpacing(p.letterSpacing)
     const hAlign = textAlignMode(p.hAlign ?? 'center', 'left', 'right')
     const vAlign = textAlignMode(p.vAlign ?? 'middle', 'top', 'bottom')
     const scrollAxis: 'horizontal' | 'vertical' = p.scrollAxis === 'vertical' ? 'vertical' : 'horizontal'
-    const wrap = Boolean(p.wrap)
+    const wrap = sw('wrap', false)
+    const startCpp = (value: string, axis: string, length: string, align: TextAlign) => pickCpp(wrap,
+      textAxisStartCpp(value, units, axis, length, align, true), textAxisStartCpp(value, units, axis, length, align, false))
+    const periodCpp = (length: string, axis: string) => pickCpp(wrap,
+      textScrollPeriodCpp(length, axis, size, true), textScrollPeriodCpp(length, axis, size, false))
     const units = positionUnits(p.units)
     // Size draws each font pixel size x size: drawn column `_ci` and row `_r`
     // read the font's `_ci / size` and `_r / size`. At size 1 the lines are
@@ -473,24 +485,24 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
         ln(`    float _scr = ${finiteOrCpp(f('scroll', 'scroll', 0))};`)
         const ph = speedPhaseCpp(ln, phaseTag(id), '_scr')
         if (scrollAxis === 'vertical') {
-          ln(`    int _totY = ${textScrollPeriodCpp(`${lineH}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totY + _totY) % _totY) : 0, _offX = 0;`)
+          ln(`    int _totY = ${periodCpp(`${lineH}`, 'HEIGHT')}, _offY = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totY + _totY) % _totY) : 0, _offX = 0;`)
         } else {
-          ln(`    int _totX = ${textScrollPeriodCpp('_tn', 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totX + _totX) % _totX) : 0, _offY = 0;`)
+          ln(`    int _totX = ${periodCpp('_tn', 'WIDTH')}, _offX = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totX + _totX) % _totX) : 0, _offY = 0;`)
         }
       } else {
         ln(`    int _offX = 0, _offY = 0;`)
       }
-      ln(`    int _sy = (int)${textAxisStartCpp(nanZeroCpp(f('y', 'y', 0.5)), units, 'HEIGHT', `${lineH}`, vAlign, wrap)};`)
-      ln(`    int _sx = (int)${textAxisStartCpp(nanZeroCpp(f('x', 'x', 0.5)), units, 'WIDTH', '_tn', hAlign, wrap)};`)
+      ln(`    int _sy = (int)${startCpp(nanZeroCpp(f('y', 'y', 0.5)), 'HEIGHT', `${lineH}`, vAlign)};`)
+      ln(`    int _sx = (int)${startCpp(nanZeroCpp(f('x', 'x', 0.5)), 'WIDTH', '_tn', hAlign)};`)
       const draw = (sx: string, sy: string, indent: string) => {
         ln(`${indent}for (int _x = 0; _x < WIDTH; _x++) { int _ci = _x - (${sx}) + _offX; if (_ci < 0 || _ci >= _tn) continue; int _gc = ${fontColumn('_ci')} % ${stride}; if (_gc >= ${font.w}) continue; ${colType} _col = ${fontColCppName(fontId)}(_ts[${fontColumn('_ci')} / ${stride}], _gc);`)
         ln(`${indent}  for (int _r = 0; _r < ${lineH}; _r++) if (_col & (1 << ${rowBit})) { int _yy = (${sy}) + _r - _offY; if (_yy >= 0 && _yy < HEIGHT) ${ob}[_yy * WIDTH + _x] = ${colorE}; } }`)
       }
-      if (wrap) {
+      if (wrap !== false) {
         const spanX = textWrapSpanCpp('_tn', 'WIDTH', size), spanY = textWrapSpanCpp(`${lineH}`, 'HEIGHT', size)
         ln(`    int _wrapX[3] = {-${spanX}, 0, ${spanX}};`)
         ln(`    int _wrapY[3] = {-${spanY}, 0, ${spanY}};`)
-        ln(`    for (int _wy = 0; _wy < 3; _wy++) for (int _wx = 0; _wx < 3; _wx++) {`)
+        ln(`    ${wrapCopiesCpp(wrap, 'for (int _wy = 0; _wy < 3; _wy++) for (int _wx = 0; _wx < 3; _wx++) {')}`)
         draw('_sx + _wrapX[_wx]', '_sy + _wrapY[_wy]', '      ')
         ln(`    }`)
       } else {
@@ -517,24 +529,24 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
       ln(`    float _scr = ${finiteOrCpp(f('scroll', 'scroll', 0))};`)
       const ph = speedPhaseCpp(ln, phaseTag(id), '_scr')
       if (scrollAxis === 'vertical') {
-        ln(`    int _totY = ${textScrollPeriodCpp(`${layout.height}`, 'HEIGHT', size, wrap)}, _offY = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totY + _totY) % _totY) : 0, _offX = 0;`)
+        ln(`    int _totY = ${periodCpp(`${layout.height}`, 'HEIGHT')}, _offY = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totY + _totY) % _totY) : 0, _offX = 0;`)
       } else {
-        ln(`    int _totX = ${textScrollPeriodCpp(`${layout.width}`, 'WIDTH', size, wrap)}, _offX = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totX + _totX) % _totX) : 0, _offY = 0;`)
+        ln(`    int _totX = ${periodCpp(`${layout.width}`, 'WIDTH')}, _offX = _scr != 0.0f ? (int)((((int32_t)floorf(${ph})) % _totX + _totX) % _totX) : 0, _offY = 0;`)
       }
     } else {
       ln(`    int _offX = 0, _offY = 0;`)
     }
-    const syExpr = textAxisStartCpp(nanZeroCpp(f('y', 'y', 0.5)), units, 'HEIGHT', `${layout.height}`, vAlign, wrap)
+    const syExpr = startCpp(nanZeroCpp(f('y', 'y', 0.5)), 'HEIGHT', `${layout.height}`, vAlign)
     ln(`    int _sy = (int)${syExpr};`)
     for (const line of renderableLines) {
-      const sxExpr = textAxisStartCpp(nanZeroCpp(f('x', 'x', 0.5)), units, 'WIDTH', `_tn_${id}_${line.index}`, hAlign, wrap)
+      const sxExpr = startCpp(nanZeroCpp(f('x', 'x', 0.5)), 'WIDTH', `_tn_${id}_${line.index}`, hAlign)
       ln(`    int _sx_${line.index} = (int)${sxExpr};`)
     }
-    if (wrap) {
+    if (wrap !== false) {
       const spanX = textWrapSpanCpp(`${layout.width}`, 'WIDTH', size), spanY = textWrapSpanCpp(`${layout.height}`, 'HEIGHT', size)
       ln(`    int _wrapX[3] = {-${spanX}, 0, ${spanX}};`)
       ln(`    int _wrapY[3] = {-${spanY}, 0, ${spanY}};`)
-      ln(`    for (int _wy = 0; _wy < 3; _wy++) for (int _wx = 0; _wx < 3; _wx++) {`)
+      ln(`    ${wrapCopiesCpp(wrap, 'for (int _wy = 0; _wy < 3; _wy++) for (int _wx = 0; _wx < 3; _wx++) {')}`)
       for (const line of renderableLines) {
         const lineOffset = line.index * layout.lineStep
         ln(`      for (int _x = 0; _x < WIDTH; _x++) { int _ci = _x - (_sx_${line.index} + _wrapX[_wx]) + _offX; if (_ci < 0 || _ci >= _tn_${id}_${line.index}) continue; ${colType} _col = ${colRead}(&_txt_${id}_${line.index}[${fontColumn('_ci')}]);`)
@@ -768,7 +780,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     for (const line of POLAR_PIXEL_CPP) ln(`      ${line}`)
     ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},_pgIdx,255,${paletteBlendCpp('position')});}}`)
   },
-  Image({ node, id, p, ln, f, ownBuf }) {
+  Image({ node, id, p, ln, f, sw, ownBuf }) {
     const ob = ownBuf()
     // Animation if one is loaded, else the still — the node carries one only.
     const animation = asAnimatedImage(p.animation)
@@ -789,7 +801,8 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
       const n = Number(value ?? fallback)
       return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback
     }
-    const saturation = p.monochrome ? 0 : finite(p.saturation, 1, 0, 2)
+    const monochrome = sw('monochrome', false)
+    const saturation = finite(p.saturation, 1, 0, 2)
     const contrast = finite(p.contrast, 1, 0, 2)
     const gamma = finite(p.gamma, 1, 1, 3.5)
     const rawLevels = Number(p.paletteLevels)
@@ -833,8 +846,9 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     else if (dithering === 'ordered4x4') ln(`    static const uint8_t _idither[] PROGMEM={0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};`)
     ln(`    struct _ImgPx { float r,g,b,a; };`)
     ln(`    auto _imgpx=[&](int _px,int _py)->_ImgPx{`)
-    if (p.flipX) ln(`      _px=_rw-1-_px;`)
-    if (p.flipY) ln(`      _py=_rh-1-_py;`)
+    for (const flip of [whenCpp(sw('flipX', false), '_px=_rw-1-_px;'), whenCpp(sw('flipY', false), '_py=_rh-1-_py;')]) {
+      if (flip) ln(`      ${flip}`)
+    }
     ln(`      int _sx=_px,_sy=_py; if(_rot==1){ _sx=_py; _sy=_ih-1-_px; } else if(_rot==2){ _sx=_iw-1-_px; _sy=_ih-1-_py; } else if(_rot==3){ _sx=_iw-1-_py; _sy=_px; }`)
     ln(`      int _ai=_ibase+_sy*_iw+_sx, _pi=_ai*3;`)
     if (storedAlpha) ln(`      float _a=pgm_read_byte(&_imga_${id}[_ai])/255.0f;`)
@@ -848,7 +862,7 @@ const SHAPES_NODE_EMITTERS: NodeEmitters = {
     ln(`      float _hr=_r*(.213f+.787f*_hc-.213f*_hs)+_g*(.715f-.715f*_hc-.715f*_hs)+_b*(.072f-.072f*_hc+.928f*_hs);`)
     ln(`      float _hg=_r*(.213f-.213f*_hc+.143f*_hs)+_g*(.715f+.285f*_hc+.140f*_hs)+_b*(.072f-.072f*_hc-.283f*_hs);`)
     ln(`      float _hb=_r*(.213f-.213f*_hc-.787f*_hs)+_g*(.715f-.715f*_hc+.715f*_hs)+_b*(.072f+.928f*_hc+.072f*_hs);`)
-    ln(`      float _sat=${p.monochrome ? '0.0f' : `max(0.0f,min(2.0f,${nanZeroCpp(f('saturation', 'saturation', saturation))}))`}, _con=max(0.0f,min(2.0f,${nanZeroCpp(f('contrast', 'contrast', contrast))}));`)
+    ln(`      float _sat=${pickCpp(monochrome, '0.0f', `max(0.0f,min(2.0f,${nanZeroCpp(f('saturation', 'saturation', saturation))}))`)}, _con=max(0.0f,min(2.0f,${nanZeroCpp(f('contrast', 'contrast', contrast))}));`)
     ln(`      float _lum=_hr*0.2126f+_hg*0.7152f+_hb*0.0722f; _r=(_lum+(_hr-_lum)*_sat-127.5f)*_con+127.5f; _g=(_lum+(_hg-_lum)*_sat-127.5f)*_con+127.5f; _b=(_lum+(_hb-_lum)*_sat-127.5f)*_con+127.5f;`)
     ln(`      float _gamma=max(1.0f,min(3.5f,${nanZeroCpp(f('gamma', 'gamma', gamma))})); if(fabsf(_gamma-1.0f)>0.0001f){ _r=powf(constrain(_r,0.0f,255.0f)/255.0f,_gamma)*255.0f; _g=powf(constrain(_g,0.0f,255.0f)/255.0f,_gamma)*255.0f; _b=powf(constrain(_b,0.0f,255.0f)/255.0f,_gamma)*255.0f; } else { _r=constrain(_r,0.0f,255.0f); _g=constrain(_g,0.0f,255.0f); _b=constrain(_b,0.0f,255.0f); }`)
     // Brightness last, as the preview applies it (shared/image.ts).

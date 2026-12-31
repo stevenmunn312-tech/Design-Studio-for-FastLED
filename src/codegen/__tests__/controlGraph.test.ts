@@ -139,6 +139,18 @@ describe('typed control graph', () => {
     expect(outputs.get('held')?.result).toBe(1)
   })
 
+  it('reads a switch as 1 and 0 on a value input, and refuses it on any other number', () => {
+    const nodes = [node('press', 'ButtonBank', { buttons: singleButtonRow(0) }), node('toggle', 'Trigger', { triggerOp: 'toggle' }),
+      node('fade', 'Smooth', { response: 1 }), node('out', 'MatrixOutput')]
+    const edges = [edge('press', FIRST_BUTTON_HANDLE, 'toggle', 'trigger'), edge('toggle', 'out', 'fade', 'value'), edge('fade', 'result', 'out', 'brightness')]
+    const graph = createControlGraph(nodes, edges)
+    expect(graph.input('out', 'brightness', 'float')).toEqual({ nodeId: 'fade', port: 'result', type: 'float' })
+    expect([...graph.errors]).toEqual([])
+    expect(controlGraphCpp(graph).loop.join('\n')).toContain('float _in = (n_toggle_out ? 1.0f : 0.0f);')
+    const straight = createControlGraph(nodes, [edges[0], edge('toggle', 'out', 'out', 'brightness')])
+    expect(straight.input('out', 'brightness', 'float')).toBeNull()
+    expect([...straight.errors].join()).toContain('requires float')
+  })
   it('rejects wrong types, missing sources, unknown handles and unsupported nodes', () => {
     for (const [nodes, id, port, type] of [
       [[node('button', 'ButtonBank', { buttons: singleButtonRow(0) })], 'button', FIRST_BUTTON_HANDLE, 'float'],

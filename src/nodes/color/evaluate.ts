@@ -244,9 +244,9 @@ const COLOR_NODE_EVALUATORS: NodeEvaluators = {
   // Keep in lockstep with the `PaletteTransform` emitter: entry by entry
   // (clamped) at rest, a wrapping sample once Offset rotates it, then the
   // black point, then scaled. With nothing wired it transforms its own preset.
-  PaletteTransform({ num, pal }, id, props) {
+  PaletteTransform({ input, num, pal }, id, props) {
     const src = pal(id, 'paletteIn', props, 'paletteIn', 'rainbow')
-    const reverse = Boolean(props.reverse)
+    const reverse = Boolean(input(id, 'reverse', Boolean(props.reverse)))
     const rawOffset = num(id, 'offset', props, 'offset', 0)
     const offset = ((rawOffset % 1) + 1) % 1
     const brightness = Math.max(0, Math.min(1, num(id, 'brightness', props, 'brightness', 1)))

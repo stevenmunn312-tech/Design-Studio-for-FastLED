@@ -99,12 +99,20 @@ function withTarget(engine: Engine, nodeType: string, port: string, wired: boole
       SegmentDisplay: { partId: 'tm1637-4digit-display', clkPin: 32, dioPin: 33 },
     }
     nodes.push(node('target', nodeType, parts[nodeType]))
-    edges.push(edge(engineId, 'display', 'target', 'display'))
+    // A slideshow gives a segment module its pattern number, which has no
+    // colon, so there the colon is read on a clock.
+    if (port === 'showColon' && engine === 'show') {
+      nodes.push(node('clock', 'RTCInput'))
+      edges.push(edge('clock', 'display', 'target', 'display'))
+    } else edges.push(edge(engineId, 'display', 'target', 'display'))
   } else {
     target = target === 'target' ? engineId : target
   }
-  // Audio Reactive gates the show's Audio wire, so there has to be one.
-  if (port === 'audioReactive') {
+  // Audio Reactive gates the show's Audio wire, and the timing switches act
+  // only while it is on, so there has to be one.
+  const timing = ['beatTransitions', 'energyPacing', 'dwellsAndBursts'].includes(port)
+  if (timing && engine === 'show') nodes.find((entry) => entry.id === engineId)!.data.properties.audioReactive = true
+  if (port === 'audioReactive' || (timing && engine === 'show')) {
     nodes.push(node('mic', 'MicInput', { i2sWs: 25, i2sSck: 26, i2sSd: 33 }), node('audio', 'Audio', { sourceId: 'mic' }))
     edges.push(edge('audio', 'audio', engineId, 'audio'))
   }

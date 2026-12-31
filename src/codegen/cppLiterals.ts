@@ -7,6 +7,30 @@ export function safeId(id: string): string {
   return id.replace(/[^a-zA-Z0-9_]/g, '_')
 }
 
+/**
+ * A switch as an emitter reads it: its own setting, known when the sketch is
+ * written, or the C++ expression of the wire that drives it.
+ */
+export type SwitchCpp = boolean | string
+
+/** `on` or `off` by a switch: the one its setting picks, or both when a wire decides. */
+export function pickCpp(state: SwitchCpp, on: string, off: string): string {
+  if (typeof state === 'boolean') return state ? on : off
+  return on === off ? on : `((${state})?(${on}):(${off}))`
+}
+
+/** Two switches that must both be on. */
+export function bothCpp(a: SwitchCpp, b: SwitchCpp): SwitchCpp {
+  if (a === false || b === false) return false
+  return a === true ? b : b === true ? a : `(${a} && ${b})`
+}
+
+/** A statement a switch turns on: always, never (null), or behind the wire. */
+export function whenCpp(state: SwitchCpp, statement: string): string | null {
+  if (typeof state === 'boolean') return state ? statement : null
+  return `if (${state}) { ${statement} }`
+}
+
 export function seedProp(p: Record<string, unknown>): number {
   const n = Math.round(Number(p.seed ?? 0))
   return Number.isFinite(n) ? Math.max(0, n) >>> 0 : 0

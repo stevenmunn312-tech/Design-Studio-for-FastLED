@@ -9,6 +9,7 @@ import type { CaptureSwitch } from './audio/audioEngineCpp'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import type { BakedCustomDisplayAsset } from '../state/displays/customDisplayResources'
 import type { OutputRoute } from '../state/output/outputRouting'
+import type { SwitchCpp } from './cppLiterals'
 import type { ShapeMap } from './output/shapeMapCpp'
 import type { LedHardware } from './output/ledHardwareCpp'
 import type { Hub75Hardware } from './output/hub75Cpp'
@@ -199,6 +200,8 @@ export interface NodeEmitContext {
   v: (port: string) => string
   /** A float input: the wire's expression, else the property's literal. */
   f: (port: string, pk: string, def: number) => string
+  /** A switch property and its input of the same name: the wire's expression, else the setting. */
+  sw: (key: string, def: boolean) => SwitchCpp
   /** A colour whose channels can each carry a wire. */
   channelColor: (port: string | null, dr: number, dg: number, db: number, keys?: readonly [string, string, string]) => string
   /** One channel of a linear A-to-B mix, rounded as the evaluator rounds it. */

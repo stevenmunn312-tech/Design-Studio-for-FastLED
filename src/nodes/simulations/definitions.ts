@@ -25,8 +25,9 @@ export const SIMULATIONS_DEFINITIONS: NodeDefinition[] = [
       { id: 'sparking', label: 'Sparking', dataType: 'float' },
       { id: 'paletteIn', label: 'Palette', dataType: 'palette' },
       { id: 'turbulence', label: 'Turbulence', dataType: 'float' },
+      { id: 'mirror', label: 'Mirror', dataType: 'bool' },
     ],
-    propertyInputs: { intensity: 'intensity', cooling: 'cooling', sparking: 'sparking', palette: 'paletteIn', turbulence: 'turbulence' },
+    propertyInputs: { intensity: 'intensity', cooling: 'cooling', sparking: 'sparking', palette: 'paletteIn', turbulence: 'turbulence', mirror: 'mirror' },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
       // Wire-or-field: the same reading the evaluator and the generator already

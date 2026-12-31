@@ -9,7 +9,7 @@ import { ErrorBoundary } from '../Layout/ErrorBoundary'
 import type { StudioEdge, StudioNode as StudioNodeT, StudioNodeData } from '../../state/graphStore'
 import { useUiStore, type ConnectionDragHint } from '../../state/uiStore'
 import { EXPERIMENTAL_LABEL, isExperimentalPropertyOption } from '../../utils/experimentalFeatures'
-import { NODE_LIBRARY, NODE_DESCRIPTIONS, CATEGORY_ACCENT_VAR, portColor, portsCompatible, propertyMetaFor, propertyOptions, selectOptionLabel, propertyDescription, propertyLabel, hasClampableInputs, bypassPort, nodeDisplayLabel, isPropertyEnabled, libraryDefaults, propertyGroupsFor, supportsScalarExpression, isGpioPinProperty, gpioRequirementForProperty } from '../../state/nodeLibrary'
+import { NODE_LIBRARY, NODE_DESCRIPTIONS, CATEGORY_ACCENT_VAR, portColor, propertyMetaFor, propertyOptions, selectOptionLabel, propertyDescription, propertyLabel, hasClampableInputs, bypassPort, nodeDisplayLabel, isPropertyEnabled, libraryDefaults, propertyGroupsFor, supportsScalarExpression, isGpioPinProperty, gpioRequirementForProperty, wireDropRefusal, FLOAT_TO_BOOL_THRESHOLD } from '../../state/nodeLibrary'
 import { isPinnableProperty } from '../../state/player/performanceDeck'
 import { useUploadStore, boardGpioInfo } from '../../state/upload/uploadStore'
 import { evaluateScalarExpression, SCALAR_EXPRESSION_HELP } from '../../nodes/shared/scalarExpression'
@@ -148,7 +148,7 @@ const DebugNodeBody = lazy(() => import('./bodies/DebugNodeBody'))
 
 type PortDef = { id: string; label: string; dataType: string; carriedByControls?: boolean }
 type ConnectionTargetHint = {
-  kind: 'compatible' | 'range' | 'conversion' | 'blocked'
+  kind: 'compatible' | 'range' | 'blocked'
   title: string
   aria: string
 }
@@ -244,7 +244,7 @@ function connectionTargetHint(
   targetNodeType: string,
   targetPort: { id: string; dataType: string },
   drag: ConnectionDragHint | null,
-  target?: { properties: Record<string, unknown>; driven: boolean },
+  target?: { properties: Record<string, unknown>; driven: boolean; wiredInputs: ReadonlySet<string> },
 ): ConnectionTargetHint | null {
   if (!drag) return null
   // A Touch node's trailing socket creates the control it lands on, so it is
@@ -255,7 +255,8 @@ function connectionTargetHint(
     const plan = touchControlPlan(
       targetNodeType, targetPort.id, target?.properties ?? {},
       // A Web Remote replaces the wire on a driven row, as every other source does.
-      drag.sourceNodeType === 'WebRemoteInput' ? false : target?.driven ?? false)
+      drag.sourceNodeType === 'WebRemoteInput' ? false : target?.driven ?? false,
+      target?.wiredInputs)
     // The shortcut is named only where it would do something. It is offered
     // on the row rather than announced afterwards for the same reason the
     // refusal is: while the noodle is in the air is when it can still change
@@ -273,12 +274,9 @@ function connectionTargetHint(
         }
       : { kind: 'blocked', title: plan.refusal.message, aria: plan.refusal.message }
   }
-  if (!portsCompatible(drag.sourceDataType, targetPort.dataType)) {
-    return {
-      kind: 'blocked',
-      title: `${drag.sourceDataType} cannot connect to ${targetPort.dataType}.`,
-      aria: `Incompatible with dragged ${drag.sourceDataType} output.`,
-    }
+  const refusal = wireDropRefusal(drag.sourceDataType, targetNodeType, targetPort)
+  if (refusal) {
+    return { kind: 'blocked', title: refusal, aria: refusal }
   }
   const sourceRange = drag.sourceRange ?? (isNormalizedOutput(drag.sourceNodeType, drag.sourcePortId)
     ? { min: 0, max: 1 }
@@ -294,11 +292,10 @@ function connectionTargetHint(
     }
   }
   if (drag.sourceDataType !== targetPort.dataType) {
-    return {
-      kind: 'conversion',
-      title: `${drag.sourceDataType} can connect to ${targetPort.dataType}; add Trigger or Map Range if you need explicit conversion behaviour.`,
-      aria: `Compatible ${drag.sourceDataType} to ${targetPort.dataType} conversion.`,
-    }
+    const reading = targetPort.dataType === 'bool'
+      ? `Fires as the number rises past ${FLOAT_TO_BOOL_THRESHOLD}.`
+      : 'Reads on as 1 and off as 0.'
+    return { kind: 'compatible', title: reading, aria: `Compatible. ${reading}` }
   }
   return {
     kind: 'compatible',
@@ -310,7 +307,7 @@ function connectionTargetHint(
 function connectionHintClass(hint: ConnectionTargetHint | null): string {
   if (!hint) return ''
   if (hint.kind === 'blocked') return styles.connectionBlocked
-  if (hint.kind === 'range' || hint.kind === 'conversion') return styles.connectionNeedsAdapter
+  if (hint.kind === 'range') return styles.connectionNeedsAdapter
   return styles.connectionCompatible
 }
 
@@ -808,7 +805,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
                   ? String(ledOutputSupplyVolts(props))
                   : String(val)
         const connectionHint = propertyInput
-          ? connectionTargetHint(nodeType, propertyInput, connectionDrag, { properties: props, driven: wired })
+          ? connectionTargetHint(nodeType, propertyInput, connectionDrag, { properties: props, driven: wired, wiredInputs: wiredInputIds })
           : null
         const hintedTitle = connectionHint
           ? [rowTitle, connectionHint.title].filter(Boolean).join(' ')
@@ -1468,7 +1465,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   // (The editable filter below still uses hasRGB, so r/g/b never leak into the
   // generic field list while the swatch is hidden.)
   const showRGB = hasRGB
-    && (d.nodeType !== 'Mirror' || mirrorGlows(props))
+    && (d.nodeType !== 'Mirror' || mirrorGlows(props, new Set(sourceMap.keys())))
     && (d.nodeType !== 'Boids' || props.colorMode === 'solid')
     && (!['BeatFlash', 'DanceFlash', 'GravityWell'].includes(d.nodeType) || isPropertyEnabled(d.nodeType, 'r', props))
   // A gradient's A and B colours get a swatch each alongside, whatever showRGB says.
@@ -2016,7 +2013,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
             && controllableInputsFor(d.nodeType).some((port) => port.id === input.id)
           const inputHint = input
             ? connectionTargetHint(d.nodeType, input, connectionDrag, controllable
-              ? { properties: d.properties ?? {}, driven: sourceMap.has(input.id) }
+              ? { properties: d.properties ?? {}, driven: sourceMap.has(input.id), wiredInputs: new Set(sourceMap.keys()) }
               : undefined)
             : null
           return (

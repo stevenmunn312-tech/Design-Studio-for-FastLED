@@ -111,12 +111,14 @@ export function playerControlGraph(
   const bursts = !!particleWire && (
     !!nodes.find((node) => node.id === particleWire.source)?.data.properties.enabled
     || edges.some((edge) => edge.target === particleWire.source && edge.targetHandle === 'enabled'))
+  const beatSwitchWired = edges.some((edge) => edge.target === master?.id && edge.targetHandle === 'beatTransitions')
   const routing = templateControlRouting(nodes, edges, documents, {
     label: 'an SD player', widgetLabel: 'the SD player',
     destinationIds: new Set(master ? [master.id] : []), sampledSources: sources,
     scalarInputs: master?.data.nodeType === 'PatternMaster' ? [
-      ...(master.data.properties.beatTransitions === true || bursts ? [{ nodeId: master.id, port: 'beat', type: 'bool' as const }] : []),
+      ...(master.data.properties.beatTransitions === true || beatSwitchWired || bursts ? [{ nodeId: master.id, port: 'beat', type: 'bool' as const }] : []),
       ...['minTime', 'maxTime', 'transitionSec'].map((port) => ({ nodeId: master.id, port, type: 'float' as const })),
+      ...PLAYER_TIMING_SWITCHES.map((port) => ({ nodeId: master.id, port, type: 'bool' as const })),
       // Player Particles' wired ports, read live as the preview reads them.
       ...playerParticleControlInputs(nodes, edges, master.id),
       ...(postChain?.inputs ?? []),
@@ -178,13 +180,16 @@ export function playerControlGraph(
     usesDecoderBeat: usedDecoderBeats.length > 0,
     /** The Audio node's wired Source, read in the loop; absent when nothing switches. */
     audioSourceExpr: audioSwitch ? routing.scalarInputs.get(`${audioSwitch.audioNode.id}:${AUDIO_SOURCE_INPUT}`) : undefined,
-    timingInputs: Object.fromEntries(['beat', 'minTime', 'maxTime', 'transitionSec'].map((port) =>
+    timingInputs: Object.fromEntries(['beat', 'minTime', 'maxTime', 'transitionSec', ...PLAYER_TIMING_SWITCHES].map((port) =>
       [port, routing.scalarInputs.get(`${master?.id}:${port}`)])),
     /** Wired Player Particles ports, by port; absent ports use the node's field. */
     particleInputs: master?.data.nodeType === 'PatternMaster'
       ? playerParticleLiveInputs(nodes, edges, master.id, routing.scalarInputs) : {},
   }
 }
+
+/** The Music Player's timing switches, which a wire can drive while it plays. */
+const PLAYER_TIMING_SWITCHES = ['beatTransitions', 'energyPacing', 'dwellsAndBursts'] as const
 
 export type PlayerControlGraph = ReturnType<typeof playerControlGraph>
 

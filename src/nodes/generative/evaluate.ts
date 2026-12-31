@@ -331,12 +331,12 @@ const CORE_GENERATIVE_EVALUATORS: NodeEvaluators = {
   // Gabor). All share the same scalar-field core; the node exposes that raw
   // `field` output and also maps it through a palette to its normal `frame`
   // output. Keep in sync with NOISE_TYPES and the `Noise` emitter.
-  Noise({ num, pal, t, W, H, stateKey }, id, props) {
+  Noise({ input, num, pal, t, W, H, stateKey }, id, props) {
     const noiseType = noiseTypeOf(props.noiseType)
     const speed = denormRate(num(id, 'speed', props, 'speed', 0.5), NOISE_SPEED_MAX[noiseType])
     const scale = denormRate(num(id, 'scale', props, 'scale', 0.5), NOISE_SCALE_MAX[noiseType])
     const palette = pal(id, 'paletteIn', props, 'palette', 'rainbow')
-    const field = evalNoiseFieldByType(stateKey(id), noiseType, speed, scale, t, W, H, normalizedSeed(props.seed), props.wrapX === true, {
+    const field = evalNoiseFieldByType(stateKey(id), noiseType, speed, scale, t, W, H, normalizedSeed(props.seed), Boolean(input(id, 'wrapX', props.wrapX === true)), {
       worley: worleyMode(props.worleyMode),
       octaves: num(id, 'octaves', props, 'octaves', 4),
       frequency: num(id, 'frequency', props, 'frequency', 1.2),

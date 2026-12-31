@@ -47,7 +47,7 @@ import { asSlideshowOrder, type PatternSlideshowOrder } from '../state/patterns/
 import { PALETTE_IDS, STUDIO_PALETTES, customPaletteDeclarationsCpp, paletteCppRef } from '../state/palettes/paletteCatalog'
 import { ledHardwareFromProps, overclockDefineCpp, fastledSetupCpp, hub75HardwareFromProps, hub75SetupCpp, hub75IncludesCpp, hub75GlobalsCpp, hub75BlitRowsCpp, psramBufferDecl, PSRAM_ALLOC_CPP } from './cppGenerator'
 import { sanitizePin } from './hardwarePins'
-import { cppStringLiteral } from './cppLiterals'
+import { type SwitchCpp, cppStringLiteral } from './cppLiterals'
 import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { ledSupplyVolts } from '../build/controllerSettings'
 import { ledOutputGammaExpr, ledOutputManualExprs, ledOutputRuntimeCpp, withOutputGammaTables } from './output/ledOutputRuntimeCpp'
@@ -629,10 +629,16 @@ export function generatePlayerSketch(
   const hasStereoVu = stereoVuMeters.length > 0
   const vuNeeds = stereoVuNeeds(stereoVuMeters)
   const patternTiming = musicPlayerTiming(opts.patternTiming ?? {})
+  // The timing switches: their settings, or the wires that drive them.
+  const timingSwitch = (port: 'beatTransitions' | 'energyPacing' | 'dwellsAndBursts'): SwitchCpp =>
+    (opts.genericPlayer ? opts.controlGraph?.timingInputs[port] : undefined) ?? patternTiming[port]
+  const beatSwitch = timingSwitch('beatTransitions')
+  const energySwitch = timingSwitch('energyPacing')
+  const dwellSwitch = timingSwitch('dwellsAndBursts')
   const patternProfiles = opts.patternProfiles
   const hasEnergyTags = patternProfiles?.energy.some((tags) => tags.length > 0) ?? false
   const decoderTap = (collection && (opts.decoderTap === true || hasEnergyTags
-    || (opts.genericPlayer === true && (patternTiming.beatTransitions || patternTiming.energyPacing)))) || hasStereoVu
+    || (opts.genericPlayer === true && (beatSwitch !== false || energySwitch !== false)))) || hasStereoVu
   // ESP32-audioI2S's own volumetable, mirrored so the meter can undo the gain
   // the decoder applies before the tap sees a sample. The player only changes
   // volume at runtime when it has controls, so setup can state the starting
@@ -719,7 +725,8 @@ export function generatePlayerSketch(
   // Paced holds replace the fixed rotateMs with a lead plus a hold read every
   // loop (patternPacing.ts); without pacing the rotation is emitted as before.
   // A sequence counts its own holds, so Energy Pacing and Dwells & Bursts stay out.
-  const pacing = sequenceOrder ? null : (patternTiming.energyPacing || patternTiming.dwellsAndBursts ? patternPacingCpp(patternTiming) : null)
+  const pacing = sequenceOrder ? null : (energySwitch !== false || dwellSwitch !== false
+    ? patternPacingCpp({ energyPacing: energySwitch, dwellsAndBursts: dwellSwitch }) : null)
   const pick = patternProfiles && patternCount > 1
     ? patternPickCpp(patternProfiles.weights, patternProfiles.energy, 'random', sequenceActive ? (patternProfiles.sections ?? []) : [])
     : { prelude: '', needsTable: false }
@@ -730,7 +737,7 @@ export function generatePlayerSketch(
   // `+ random`, so an unweighted player stays byte-identical.
   // Only Energy Pacing declares `intensity`; Dwells & Bursts alone does not.
   const bandDecl = !pick.needsTable ? ''
-    : (pacing && patternTiming.energyPacing) || !hasEnergyTags
+    : (pacing && energySwitch !== false) || !hasEnergyTags
       ? (hasEnergyTags
         ? `    const uint8_t bandBit = ${energyBandBitExpr()};\n`
         : '    const uint8_t bandBit = 0;\n')
@@ -1404,6 +1411,9 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
   const pickPrelude = pick.needsTable
     ? `${hasPatternSelection ? '' : `#define PATTERN_COUNT ${patternCount}\n`}${pick.prelude}\n`
     : ''
+  const seqTimeDue = 'posMs - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])'
+  const seqBeatDue = (table: string) => `beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&${table}[seqStep])`
+  const beatDue = beatSwitch === false ? '' : typeof beatSwitch === 'string' ? ` && (beatEdge || !${beatSwitch})` : ' && beatEdge'
   const sequenceWalker = sequenceActive ? [
     '  // Sequence order walks its own steps. Next and Previous land in seqDelta.',
     '  {',
@@ -1412,7 +1422,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     '    static uint16_t seqBeats = 0;',
     '    static bool seqInit = false;',
     '    static uint32_t seqPrevPos = 0;',
-    ...(patternTiming.beatTransitions ? [
+    ...(beatSwitch !== false ? [
       `    const bool beatNow = ${graphRouting?.timingInputs.beat ?? '_audioBeat'};`,
       '    static bool seqLastBeat = beatNow;',
       '    bool beatEdge = beatNow && !seqLastBeat;',
@@ -1449,7 +1459,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     '      seqDelta = 0;',
     '      takeSeq(true);',
     '    } else {',
-    patternTiming.beatTransitions
+    beatSwitch !== false
       ? `      if (posMs < seqPrevPos) { seqAt = posMs; seqBeats = 0; beatEdge = false;${sequenceTransitions ? ' transDurMs = 0.0f;' : ''} }`
       : `      if (posMs < seqPrevPos) { seqAt = posMs; seqBeats = 0;${sequenceTransitions ? ' transDurMs = 0.0f;' : ''} }`,
     '      seqPrevPos = posMs;',
@@ -1464,17 +1474,16 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     '        takeSeq(false);',
     // A step landing mid-transition cuts, rather than waiting its turn.
     ...(sequenceTransitions ? ['        if (seqTransitioning) transDurMs = 0.0f;'] : []),
-    '      } else if (!seqTransitioning && (' + (patternTiming.beatTransitions
-      ? 'beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&seqHoldMs[seqStep])'
-      : 'posMs - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])') + ')) {',
+    `      } else if (!seqTransitioning && (${typeof beatSwitch === 'string' ? `${beatSwitch} ? (${seqBeatDue('seqHoldBeats')}) : (${seqTimeDue})`
+      : beatSwitch ? seqBeatDue('seqHoldMs') : seqTimeDue})) {`,
     '        seqStep = (uint16_t)((seqStep + 1) % SEQ_COUNT);',
     '        seqAt = posMs;',
     '        seqBeats = 0;',
     '        takeSeq(false);',
-    patternTiming.beatTransitions
+    beatSwitch !== false
       // A beat hold counts while holding: beats under the transition are not
       // counted, as the preview and the slideshow sketch have it.
-      ? '      } else if (!seqTransitioning && beatEdge) seqBeats++;'
+      ? `      } else if (!seqTransitioning && beatEdge${typeof beatSwitch === 'string' ? ` && ${beatSwitch}` : ''}) seqBeats++;`
       : '      }',
     '    }',
     ...sequenceRoles.service('posMs', '    '),
@@ -3097,7 +3106,7 @@ ${compensateDecoderVolume ? `  _decoderVolumeComp = ${decoderVolumeComp};   // u
 }
 
 // ── Loop ──────────────────────────────────────────────────────────────────────
-${pickPrelude}${sequenceActive ? `${sequenceTableCpp(sequenceSteps, patternTiming.beatTransitions)}\n` : ''}void loop() {
+${pickPrelude}${sequenceActive ? `${sequenceTableCpp(sequenceSteps, typeof beatSwitch === 'string' ? 'gated' : beatSwitch)}\n` : ''}void loop() {
 ${!sdPlayer ? '' : `  // Accepting new show files is checked before anything else, so a board that
   // found nothing playable still answers the host instead of sitting mute.
   provServiceSerial();
@@ -3254,7 +3263,7 @@ ${pacing ? `${pacing.declarations}
     };
     static uint32_t rotateMs = pickHoldMs();
 `}    static uint32_t rotatedAtMs = 0;
-${patternTiming.beatTransitions ? `    const bool beatNow = ${patternTiming.beatTransitions ? (graphRouting?.timingInputs.beat ?? '_audioBeat') : 'false'};
+${beatSwitch !== false ? `    const bool beatNow = ${graphRouting?.timingInputs.beat ?? '_audioBeat'};
     static bool lastBeat = beatNow;
     bool beatEdge = beatNow && !lastBeat;
     lastBeat = beatNow;
@@ -3264,7 +3273,7 @@ ${patternTiming.beatTransitions ? `    const bool beatNow = ${patternTiming.beat
     if (posMs < previousPosMs) {
       rotatedAtMs = posMs;
 ${pacing ? '      rotateLeadMs = 0;\n      paceReset();' : '      rotateMs = pickHoldMs();'}
-${patternTiming.beatTransitions ? '      beatEdge = false;\n' : ''}${transitions ? '      transDurMs = 0.0f;   // nor may the last track\'s transition run again\n' : ''}
+${beatSwitch !== false ? '      beatEdge = false;\n' : ''}${transitions ? '      transDurMs = 0.0f;   // nor may the last track\'s transition run again\n' : ''}
     }
     previousPosMs = posMs;
 ${bandDecl}${hasPatternSelection ? `    // Through the selection, so a stepped pattern and a dwell-driven one
@@ -3276,9 +3285,9 @@ ${transitions ? '    bool stepped = false;\n' : ''}    // Any move the show did 
     if (selActive != rotatedFrom) {
       rotatedFrom = selActive; rotatedAtMs = posMs;
 ${transitions ? '      stepped = true;\n' : ''}${pacing ? '      rotateLeadMs = selActive != patternId ? transitionMs : 0;\n      paceReset();' :'      rotateMs = pickHoldMs() + (selActive != patternId ? transitionMs : 0);'}
-${patternTiming.beatTransitions ? '      beatEdge = false;\n' : ''}
+${beatSwitch !== false ? '      beatEdge = false;\n' : ''}
     }
-    if (posMs - rotatedAtMs >= ${rotationDue}${patternTiming.beatTransitions ? ' && beatEdge' : ''}) {
+    if (posMs - rotatedAtMs >= ${rotationDue}${beatDue}) {
       rotatedAtMs = posMs;
       ${rotationAdvance}
       _selSetActive(_sel_${PLAYER_SELECTION_STEM}, PATTERN_COUNT,
@@ -3287,7 +3296,7 @@ ${patternTiming.beatTransitions ? '      beatEdge = false;\n' : ''}
     }
     uint8_t nextPattern = (uint8_t)_sel_${PLAYER_SELECTION_STEM}.active;
 ` : `    static uint8_t rotateIndex = patternId;
-    if (posMs - rotatedAtMs >= ${rotationDue}${patternTiming.beatTransitions ? ' && beatEdge' : ''}) {
+    if (posMs - rotatedAtMs >= ${rotationDue}${beatDue}) {
       rotatedAtMs = posMs;
       ${rotationAdvance}
       rotateIndex = ${rotatePick};

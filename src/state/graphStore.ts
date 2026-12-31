@@ -3,7 +3,7 @@ import { temporal } from 'zundo'
 import type { TemporalState } from 'zundo'
 import { applyNodeChanges, applyEdgeChanges, addEdge, reconnectEdge } from '@xyflow/react'
 import { portColor } from './nodeLibrary'
-import { controllableInputsFor, exposableInputsFor, normalizeExposedInputs } from './propertyInputs'
+import { wiredInputIds, controllableInputsFor, exposableInputsFor, normalizeExposedInputs } from './propertyInputs'
 import { templateControlPlan, type TemplateControlPlan } from './displays/templateControlPlan'
 import type { GroupRegistry } from './graphEvaluator'
 import { isContentKnown, rememberContent, savedPatternUntrustsWorkspace } from './patterns/patternTrust'
@@ -3480,6 +3480,7 @@ export function connectTouchControl(
     targetPort,
     target.data.properties as Record<string, unknown>,
     driven,
+    wiredInputIds(targetId, state.edges),
   )
   if (!plan.ok) return plan
   if (displayWidgetRoom(document) < 1) {
@@ -3663,7 +3664,8 @@ export function connectWebRemoteControl(
   // an encoder, a button) replaces the wire on it, so the new control does too.
   // The old wire goes in the same `set` below, so one undo restores it.
   const plan = touchControlPlan(
-    target.data.nodeType, targetPort, target.data.properties as Record<string, unknown>, false)
+    target.data.nodeType, targetPort, target.data.properties as Record<string, unknown>, false,
+    wiredInputIds(targetId, state.edges))
   if (!plan.ok) return plan
   if (!isWebRemoteControlType(plan.spec.type)) {
     return { ok: false, refusal: { code: 'unsupported-type', message: `A Web Remote has no ${plan.spec.type} control.` } }

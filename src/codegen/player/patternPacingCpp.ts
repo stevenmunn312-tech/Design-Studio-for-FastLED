@@ -1,3 +1,4 @@
+import { bothCpp, type SwitchCpp } from '../cppLiterals'
 import {
   BURST_CHANCE, BURST_CHANGES_MAX, BURST_CHANGES_MIN, BURST_HOLD_SEC,
   DWELL_CHANCE, DWELL_HOLD_FACTOR, ENERGY_LEAN, PACING_LEVEL_TAU_MS, PACING_RANGE_MIN, PACING_RANGE_TAU_MS,
@@ -12,15 +13,18 @@ const f = (value: number) => `${value.toFixed(4)}f`
  * replaces its fixed `rotateMs` with a lead (the transition, when one runs)
  * plus `paceHoldMs()`, read every loop so a normal hold shortens as the music
  * builds; the slideshow compares its hold against it directly. Only what the
- * options use is emitted. `gate` is a C++ condition that switches both options
- * off while it is false, leaving the plain random hold.
+ * options use is emitted. An option that is a wire's C++ expression is compiled
+ * in and read as the show runs. `gate` is a C++ condition that switches both
+ * options off while it is false, leaving the plain random hold.
  */
 export function patternPacingCpp(
-  o: { energyPacing: boolean; dwellsAndBursts: boolean; gate?: string | null },
+  o: { energyPacing: SwitchCpp; dwellsAndBursts: SwitchCpp; gate?: string | null },
   clock = 'posMs',
   /** Emit `paceReset()`. A caller with no seek or step to restart from leaves it out. */
   withReset = true,
 ) {
+  const energy = bothCpp(o.energyPacing, o.gate ?? true)
+  const dwells = bothCpp(o.dwellsAndBursts, o.gate ?? true)
   const lines: string[] = [
     '    // Hold pacing, the same moves as the preview\'s patternPacing.ts.',
     '    static float holdU = random(10000) / 10000.0f;',
@@ -53,7 +57,7 @@ export function patternPacingCpp(
     )
   }
   const lean = `holdU * ${f(1 - ENERGY_LEAN)} + (1.0f - intensity) * ${f(ENERGY_LEAN)}`
-  const normalFraction = !o.energyPacing ? 'holdU' : o.gate ? `${o.gate} ? ${lean} : holdU` : lean
+  const normalFraction = energy === false ? 'holdU' : typeof energy === 'string' ? `${energy} ? ${lean} : holdU` : lean
   lines.push('    auto paceHoldMs = [&]() -> uint32_t {')
   if (o.dwellsAndBursts) {
     lines.push(
@@ -76,8 +80,8 @@ export function patternPacingCpp(
       '    // The hold after a change. A burst runs out first, and a dwell or a',
       '    // burst is always followed by a normal hold.',
       '    auto paceNext = [&]() {',
-      ...(o.gate ? [`      if (!${o.gate}) { holdKind = 0; burstLeft = 0; }`] : []),
-      `      ${o.gate ? 'else ' : ''}if (burstLeft > 0) { burstLeft--; holdKind = 2; }`,
+      ...(typeof dwells === 'string' ? [`      if (!${dwells}) { holdKind = 0; burstLeft = 0; }`] : []),
+      `      ${typeof dwells === 'string' ? 'else ' : ''}if (burstLeft > 0) { burstLeft--; holdKind = 2; }`,
       '      else if (holdKind != 0) holdKind = 0;',
       '      else {',
       '        const float r = random(10000) / 10000.0f;',

@@ -1246,7 +1246,7 @@ const EVALUATORS: NodeEvaluators = {
         num(id, ['bass', 'mids', 'treble'][i], props, ['bass', 'mids', 'treble'][i], third))
       const energy = num(id, 'reactivity', props, 'reactivity', 0.7)
       const speed = num(id, 'speed', props, 'speed', 0.6)
-      return { frame: evalThreeBand(stateKey(id), bass, mids, treble, energy, speed, t, palette, props.mirror !== false, W, H) }
+      return { frame: evalThreeBand(stateKey(id), bass, mids, treble, energy, speed, t, palette, Boolean(input(id, 'mirror', props.mirror !== false)), W, H) }
     }
     // Smoothing, peaks and the waterfall are timed on the wall clock, as the
     // sketch's millis() is, so Master Speed never slows or freezes them.
@@ -1544,7 +1544,7 @@ const EVALUATORS: NodeEvaluators = {
     const bands = audioBands(ctx, id)
     const palette = pal(id, 'paletteIn', props, 'palette', 'rainbow')
     // Linked, the one Flow set drives both axes; Independent axes reads X and Y apart.
-    const axes = colorTrailsIndependent(props)
+    const axes = input(id, 'independentAxes', colorTrailsIndependent(props))
       ? {
         xSpeed: num(id, 'xSpeed', props, 'xSpeed', 0.1),
         xStrength: num(id, 'xStrength', props, 'xStrength', 1),

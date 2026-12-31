@@ -42,6 +42,11 @@ share link, migrating it where a shape has changed.
 - A Pattern Slideshow's **Audio Reactive** can be wired, so a Toggle switches the
   patterns between listening and ignoring the music while the show runs, in the
   preview and on the board. Drop the wire on the row, or use **Expose input…**.
+- Switches that change the picture or the show can be wired, in the preview and on
+  the board. A Pattern Slideshow and a Music Player take a wire on **Beat
+  Transitions**, **Energy Pacing** and **Dwells & Bursts**. So do 26 pattern, field,
+  palette and frame switches, such as Flip, Wrap, Filled, Mirror's Glow and each
+  zone's Enabled, and a 7-segment display's colon.
 - The Stereo VU Meter's **Enabled** and **Brightness** can be wired, so a Toggle
   switches the rails and a knob dims them, in the preview and on the board.
 - **Export PlatformIO** (experimental), on the Upload tab beside Export .ino,
@@ -56,6 +61,11 @@ share link, migrating it where a shape has changed.
 
 ### Changed
 
+- Dragging a wire highlights only the settings it makes sense on, and only those
+  take it. An on/off wire no longer drops on a number such as Min Time, and a number
+  no longer drops on a switch. An on/off wire still feeds a math node's value, so a
+  Toggle through Smooth fades the LED brightness, now in slideshow and Music Player
+  sketches too. Wires already in a project keep working.
 - Generated sketches are smaller. A panel of 256 LEDs or fewer stores its wiring
   map in half the flash. Display fonts, seven-segment digits, the presence
   sensor's frame bytes and Slice Tiling's pattern bits no longer take RAM on

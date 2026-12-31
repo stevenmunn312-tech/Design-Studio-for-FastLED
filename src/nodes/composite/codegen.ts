@@ -1,6 +1,6 @@
 import { finiteClampCpp, nanZeroCpp, finiteOrCpp, finiteWireEmitters } from '../shared/finiteCpp'
 import type { NodeEmitters } from '../../codegen/emitContext'
-import { floatLit, seedProp } from '../../codegen/cppLiterals'
+import { floatLit, pickCpp, seedProp } from '../../codegen/cppLiterals'
 import { wallpaperGroupIndex, WALLPAPER_GROUPS } from '../../state/evaluator/symmetry'
 import { GLITTER_PER_LED, glitterMode } from './glitter'
 import {
@@ -17,7 +17,7 @@ import {
 import { transformZoomCpp } from './transformZoom'
 import { ARRAY_COPIES } from './limits'
 import { BLEND_NODE_MODES, FEEDBACK_BLEND_MODES } from './blendModes'
-import { diagonalFoldCpp, mirrorGlows, radialTurnCpp, radialWedgeCpp } from './mirror'
+import { diagonalFoldCpp, radialTurnCpp, radialWedgeCpp } from './mirror'
 import { WARP_MOTIONS, warpPushCpp } from './frameWarpMotion'
 
 const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
@@ -44,14 +44,16 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
   // Rectangular zones — mirrors the evaluator's Zones case: seed
   // from base (or black), then for each enabled+wired zone, copy its own
   // buffer into this node's buffer only within that zone's rectangle.
-  Zones({ p, ln, ownBuf, srcBuf }) {
+  Zones({ p, ln, sw, ownBuf, srcBuf }) {
     const ob = ownBuf()
     const base = srcBuf('base')
     ln(base ? `  ::memmove(${ob}, ${base}, sizeof(CRGB) * NUM_LEDS);` : `  fill_solid(${ob}, NUM_LEDS, CRGB::Black);`)
     for (const key of ['a', 'b', 'c', 'd'] as const) {
-      if (p[`${key}Enabled`] === false) continue
+      const enabled = sw(`${key}Enabled`, true)
+      if (enabled === false) continue
       const zbuf = srcBuf(key)
       if (!zbuf) continue
+      const when = enabled === true ? '' : `if (${enabled}) `
       const zx = Math.max(0, Math.min(1, Number(p[`${key}X`] ?? 0)))
       const zy = Math.max(0, Math.min(1, Number(p[`${key}Y`] ?? 0)))
       const zw = Math.max(0, Math.min(1, Number(p[`${key}W`] ?? 1)))
@@ -61,13 +63,13 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
       if (p[`${key}Fit`] === true) {
         // Fit: each zone pixel reads the source under its centre, scaled
         // from the zone's size to the whole frame, in integers as the preview.
-        ln(`  { int _zx0=${edge(zx, 'WIDTH')},_zx1=min(${edge(zx + zw, 'WIDTH')},WIDTH),_zy0=${edge(zy, 'HEIGHT')},_zy1=min(${edge(zy + zh, 'HEIGHT')},HEIGHT);`)
+        ln(`  ${when}{ int _zx0=${edge(zx, 'WIDTH')},_zx1=min(${edge(zx + zw, 'WIDTH')},WIDTH),_zy0=${edge(zy, 'HEIGHT')},_zy1=min(${edge(zy + zh, 'HEIGHT')},HEIGHT);`)
         ln(`    for (int _y=_zy0; _y<_zy1; _y++) for (int _x=_zx0; _x<_zx1; _x++) {`)
         ln(`      int _sx=(int)((2*(int32_t)(_x-_zx0)+1)*WIDTH/(2*(int32_t)(_zx1-_zx0))),_sy=(int)((2*(int32_t)(_y-_zy0)+1)*HEIGHT/(2*(int32_t)(_zy1-_zy0)));`)
         ln(`      ${ob}[_y*WIDTH+_x] = ${zbuf}[_sy*WIDTH+_sx]; } }`)
         continue
       }
-      ln(`  for (int _y=${edge(zy, 'HEIGHT')}; _y<${edge(zy + zh, 'HEIGHT')} && _y<HEIGHT; _y++)`)
+      ln(`  ${when}for (int _y=${edge(zy, 'HEIGHT')}; _y<${edge(zy + zh, 'HEIGHT')} && _y<HEIGHT; _y++)`)
       ln(`    for (int _x=${edge(zx, 'WIDTH')}; _x<${edge(zx + zw, 'WIDTH')} && _x<WIDTH; _x++)`)
       ln(`      ${ob}[_y*WIDTH+_x] = ${zbuf}[_y*WIDTH+_x];`)
     }
@@ -209,12 +211,12 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
   // Keep in lockstep with the `FrameTransform` evaluator (./frameTransform.ts).
   // A step the graph can never move is left out: an unwired value at rest and
   // an unwired rate of 0 emit nothing, and a fixed turn in Exact is unrolled.
-  FrameTransform({ node, id, p, ln, f, ownBuf, srcBuf, incoming, needsT, needsFrameSample }) {
+  FrameTransform({ node, id, p, ln, f, sw, ownBuf, srcBuf, incoming, needsT, needsFrameSample }) {
     const ob = ownBuf()
     const src = srcBuf('frame')
     if (!src) { ln(`  fill_solid(${ob}, NUM_LEDS, CRGB::Black); // Frame Transform: no input`); return }
     const smooth = frameTransformMode(p.mode) === 'smooth'
-    const flipX = Boolean(p.flipX), flipY = Boolean(p.flipY)
+    const flipX = sw('flipX', false), flipY = sw('flipY', false)
     const wired = (port: string) => incoming.has(`${node.id}:${port}`)
     // A value's expression, or null while it is unwired and at rest.
     const value = (port: string, rest: number) => !wired(port) && Number(p[port] ?? rest) === rest ? null : f(port, port, rest)
@@ -237,7 +239,7 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
     if (zoom !== null) lines.push(`    ${transformZoomCpp(zoom)}`)
     const scale = !smooth || (value('scale', 1) === null && zoom === null) ? null
       : `constrain(${nanZeroCpp(f('scale', 'scale', 1))},${floatLit(FRAME_SCALE.min)},${floatLit(FRAME_SCALE.max)})${zoom !== null ? '*_s' : ''}`
-    if (turn === null && scale === null && offsetX === null && offsetY === null && !flipX && !flipY) {
+    if (turn === null && scale === null && offsetX === null && offsetY === null && flipX === false && flipY === false) {
       ln(`  ::memmove(${ob}, ${src}, sizeof(CRGB) * NUM_LEDS); // Frame Transform: no change`)
       return
     }
@@ -279,18 +281,23 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
   // RGB→HSV→scale saturation→RGB, on the preview's wheel. Keep brightness
   // scales each channel's distance from the Rec. 709 luma instead, rounding
   // (+0.5f) as the preview's Math.round does.
-  Saturation({ p, ln, f, ownBuf, seedFrom, needsHsv }) {
+  Saturation({ ln, f, sw, ownBuf, seedFrom, needsHsv }) {
     const ob = ownBuf()
     const amount = nanZeroCpp(f('amount', 'amount', 1))
-    if (p.keepBrightness === true) {
-      ln(`  { ${seedFrom('frame')} float _sm = fmaxf(0.0f, ${amount}); for (int _i = 0; _i < NUM_LEDS; _i++) {`)
+    const keep = sw('keepBrightness', false)
+    const wired = typeof keep === 'string'
+    // Wired, both ways are written after one seed and the switch picks the loop.
+    if (wired) ln(`  { ${seedFrom('frame')} if (${keep})`)
+    const seed = wired ? '' : `${seedFrom('frame')} `
+    if (keep !== false) {
+      ln(`  { ${seed}float _sm = fmaxf(0.0f, ${amount}); for (int _i = 0; _i < NUM_LEDS; _i++) {`)
       ln(`      float _l = ${ob}[_i].r * 0.2126f + ${ob}[_i].g * 0.7152f + ${ob}[_i].b * 0.0722f;`)
       for (const c of ['r', 'g', 'b']) ln(`      ${ob}[_i].${c} = (uint8_t)(constrain(_l + (${ob}[_i].${c} - _l) * _sm, 0.0f, 255.0f) + 0.5f);`)
       ln(`    } }`)
-      return
+      if (!wired) return
     }
     needsHsv.v = true
-    ln(`  { ${seedFrom('frame')} float _sm = ${amount}; for (int _i = 0; _i < NUM_LEDS; _i++) ${ob}[_i] = _hsvAdjust(${ob}[_i], 0.0f, _sm); }`)
+    ln(`  ${wired ? 'else ' : ''}{ ${seed}float _sm = ${amount}; for (int _i = 0; _i < NUM_LEDS; _i++) ${ob}[_i] = _hsvAdjust(${ob}[_i], 0.0f, _sm); }${wired ? ' }' : ''}`)
   },
   Gamma({ ln, f, ownBuf, seedFrom }) {
     const ob = ownBuf()
@@ -375,7 +382,7 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
   // samples the source there, through the same integer kernel the evaluator
   // runs. Its turn is emitted only while Rotation or Spin can move it, so an
   // unturned fold is the Kaleidoscope's block.
-  Mirror({ node, id, p, ln, f, channelColor, ownBuf, srcBuf, incoming, needsT, needsAtan16 }) {
+  Mirror({ node, id, p, ln, f, sw, channelColor, ownBuf, srcBuf, incoming, needsT, needsAtan16 }) {
     const ob = ownBuf()
     const src = srcBuf('frame')
     if (!src) { ln(`  fill_solid(${ob}, NUM_LEDS, CRGB::Black); // Mirror: no input`); return }
@@ -404,7 +411,7 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
       ln(`    } }`)
       return
     }
-    const glow = mirrorGlows(p)
+    const glow = sw('glow', false)
     ln(`  { for(int _y=0;_y<HEIGHT;_y++) for(int _x=0;_x<WIDTH;_x++){`)
     // base = the mirrored source pixel (min-side of the reflection)
     ln(`    int _sx=_x,_sy=_y;`)
@@ -412,11 +419,12 @@ const COMPOSITE_NODE_EMITTERS: NodeEmitters = {
     if (mode === 'vertical' || mode === 'quad') ln(`    _sy=min(_y,HEIGHT-1-_y);`)
     // Diagonal folds across the corner-to-corner line (./mirror.ts), and
     // declares the glow's partner itself.
-    if (mode === 'diagonal') for (const line of diagonalFoldCpp(glow)) ln(`    ${line}`)
-    if (glow) {
+    if (mode === 'diagonal') for (const line of diagonalFoldCpp(glow !== false)) ln(`    ${line}`)
+    if (glow !== false) {
       // additive bloom: base + glowAmount× the discarded partner, tinted
       // per-channel by the `color` input (white neutral). scale8 chain = g/255.
-      const g = f('glowAmount', 'glowAmount', 0.35)
+      // A wired Glow that is off adds none.
+      const g = pickCpp(glow, f('glowAmount', 'glowAmount', 0.35), '0.0f')
       const tintE = channelColor('color', 255, 255, 255)
       if (mode !== 'diagonal') ln(`    int _ax=_x,_ay=_y;`)
       if (mode === 'horizontal' || mode === 'quad') ln(`    _ax=max(_x,WIDTH-1-_x);`)

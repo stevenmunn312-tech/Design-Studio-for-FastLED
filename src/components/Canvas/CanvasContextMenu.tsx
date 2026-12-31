@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { autoConnectPlacedNode, canAddNodeType, useGraphStore } from '../../state/graphStore'
-import { NODE_LIBRARY, CATEGORIES, NODE_DESCRIPTIONS, portsCompatible } from '../../state/nodeLibrary'
+import { NODE_LIBRARY, CATEGORIES, NODE_DESCRIPTIONS, wireDropRefusal } from '../../state/nodeLibrary'
 import { resolveDefaultProperties } from '../../state/nodeDefaults'
 import { runTidy } from '../../utils/tidyGraph'
 import type { NodeDefinition, NodePort } from '../../types'
@@ -140,7 +140,7 @@ function bridgeStepDescriptions(bridge: BridgeSuggestion) {
 }
 
 function compatibleInputFor(def: NodeDefinition, connectFrom?: { handleId: string; dataType: string }) {
-  return connectFrom && def.inputs.find((p) => portsCompatible(connectFrom.dataType, p.dataType))
+  return connectFrom && def.inputs.find((p) => wireDropRefusal(connectFrom.dataType, def.type, p) === null)
 }
 
 function scoreDirectSuggestion(

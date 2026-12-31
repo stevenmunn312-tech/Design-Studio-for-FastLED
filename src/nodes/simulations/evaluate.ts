@@ -1109,14 +1109,14 @@ function evalFire2012(
 }
 
 const SIMULATIONS_NODE_EVALUATORS: NodeEvaluators = {
-  Fire({ num, pal, t, W, H, stateKey }, id, props) {
+  Fire({ input, num, pal, t, W, H, stateKey }, id, props) {
     const intensity = num(id, 'intensity', props, 'intensity', 0.7)
     const cooling = num(id, 'cooling', props, 'cooling', 55)
     const sparking = num(id, 'sparking', props, 'sparking', 120)
     const palette = pal(id, 'paletteIn', props, 'palette', 'fire')
     const direction = fireDirection(props.direction, W, H)
     const turbulence = Math.max(0, Math.min(2, num(id, 'turbulence', props, 'turbulence', 1)))
-    const mirror = Boolean(props.mirror)
+    const mirror = Boolean(input(id, 'mirror', Boolean(props.mirror)))
     const seed = Math.max(0, Math.round(Number(props.seed ?? 0)))
     const style = fireStyle(props.fireStyle)
     if (style === 'fire2012') return { frame: evalFire2012(stateKey(id), cooling, sparking, palette, W, H, direction, turbulence, mirror, seed, t) }

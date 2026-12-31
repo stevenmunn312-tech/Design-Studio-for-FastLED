@@ -73,7 +73,7 @@ describe('the sketch HSV helper', () => {
       colors.forEach((c, i) => expect(sketch._hsvAdjust(c, shift, 1), `shift ${shift}`).toEqual(out[0][i]))
     }
     for (const amount of [0, 0.4, 1, 2.5]) {
-      const ctx = { input: () => frame, num: () => amount } as unknown as EvalContext
+      const ctx = { input: (_id: string, port: string, fallback: unknown) => (port === 'frame' ? frame : fallback), num: () => amount } as unknown as EvalContext
       const out = COMPOSITE_EVALUATORS.Saturation!(ctx, 'n', {}, node, 'Saturation').frame as RGB[][]
       colors.forEach((c, i) => expect(sketch._hsvAdjust(c, 0, amount), `amount ${amount}`).toEqual(out[0][i]))
     }

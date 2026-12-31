@@ -171,6 +171,11 @@ Differences from Music Player, each with its reason:
   compiles everything that listens and gates it on `_showReactive`: `mutedAudioCpp`
   zeroes the audio globals the patterns read around their render and restores them,
   so VU rails, particles and frame nodes after the show still hear the room.
+- **The timing switches are live too**, here and on the Music Player: Beat Transitions,
+  Energy Pacing and Dwells & Bursts each take a wire. Wired, its timing is compiled in
+  and read every pass, together with Audio Reactive on a slideshow. A wired Beat
+  Transitions keeps a Sequence's holds both ways, in seconds and in beats
+  (`seqHoldBeats`).
 - **A built-in fade.** Transition 0 is a cut; above it, with nothing wired, a fade,
   so the one everybody wants first needs no `TransitionPool`.
 - **Audio is live-only and off by default.** No decoder to tap, so `audio` accepts a

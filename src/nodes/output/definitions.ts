@@ -655,11 +655,12 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
     type: 'SegmentDisplay',
     label: '7-Segment Display',
     category: 'output',
-    propertyInputs: { enabled: 'enabled' },
+    propertyInputs: { enabled: 'enabled', showColon: 'showColon' },
     defaultExposedInputs: ['enabled'],
     inputs: [
       { id: 'display', label: 'Display', dataType: 'display' },
       { id: 'enabled', label: 'Enabled', dataType: 'bool' },
+      { id: 'showColon', label: 'Colon', dataType: 'bool' },
     ],
     outputs: [],
     defaultProperties: {

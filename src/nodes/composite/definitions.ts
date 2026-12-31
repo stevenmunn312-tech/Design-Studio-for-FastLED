@@ -98,10 +98,13 @@ export const COMPOSITE_DEFINITIONS: NodeDefinition[] = [
       { id: 'offsetY', label: 'Offset Y (px)', dataType: 'float' },
       { id: 'offsetXRate', label: 'X Rate (px/s)', dataType: 'float' },
       { id: 'offsetYRate', label: 'Y Rate (px/s)', dataType: 'float' },
+      { id: 'flipX', label: 'Flip X', dataType: 'bool' },
+      { id: 'flipY', label: 'Flip Y', dataType: 'bool' },
     ],
     propertyInputs: {
       rotation: 'rotation', rotationRate: 'rotationRate', scale: 'scale', scaleRate: 'scaleRate',
       offsetX: 'offsetX', offsetY: 'offsetY', offsetXRate: 'offsetXRate', offsetYRate: 'offsetYRate',
+      flipX: 'flipX', flipY: 'flipY',
     },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
@@ -168,8 +171,9 @@ export const COMPOSITE_DEFINITIONS: NodeDefinition[] = [
     inputs: [
       { id: 'frame', label: 'Frame', dataType: 'frame' },
       { id: 'amount', label: 'Amount', dataType: 'float' },
+      { id: 'keepBrightness', label: 'Keep Brightness', dataType: 'bool' },
     ],
-    propertyInputs: { amount: 'amount' },
+    propertyInputs: { amount: 'amount', keepBrightness: 'keepBrightness' },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: { amount: 1, keepBrightness: false },
   },
@@ -239,16 +243,18 @@ export const COMPOSITE_DEFINITIONS: NodeDefinition[] = [
     inputs: [
       { id: 'frame', label: 'Frame', dataType: 'frame' },
       { id: 'color', label: 'Tint', dataType: 'color' },
-      { id: 'glowAmount', label: 'Glow', dataType: 'float' },
+      { id: 'glowAmount', label: 'Glow Amount', dataType: 'float' },
       { id: 'segments', label: 'Segments', dataType: 'float' },
       { id: 'rotation', label: 'Rotation', dataType: 'float' },
       { id: 'spin', label: 'Spin (°/s)', dataType: 'float' },
       { id: 'r', label: 'R', dataType: 'float' },
       { id: 'g', label: 'G', dataType: 'float' },
       { id: 'b', label: 'B', dataType: 'float' },
+      { id: 'glow', label: 'Glow', dataType: 'bool' },
     ],
     propertyInputs: {
       glowAmount: 'glowAmount', segments: 'segments', rotation: 'rotation', spin: 'spin', r: 'r', g: 'g', b: 'b',
+      glow: 'glow',
     },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
@@ -396,7 +402,12 @@ export const COMPOSITE_DEFINITIONS: NodeDefinition[] = [
       { id: 'b', label: 'Zone B', dataType: 'frame' },
       { id: 'c', label: 'Zone C', dataType: 'frame' },
       { id: 'd', label: 'Zone D', dataType: 'frame' },
+      { id: 'aEnabled', label: 'Zone A Enabled', dataType: 'bool' },
+      { id: 'bEnabled', label: 'Zone B Enabled', dataType: 'bool' },
+      { id: 'cEnabled', label: 'Zone C Enabled', dataType: 'bool' },
+      { id: 'dEnabled', label: 'Zone D Enabled', dataType: 'bool' },
     ],
+    propertyInputs: { aEnabled: 'aEnabled', bEnabled: 'bEnabled', cEnabled: 'cEnabled', dEnabled: 'dEnabled' },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
       aEnabled: true, aX: 0,   aY: 0,   aW: 0.5, aH: 0.5, aFit: false,

@@ -13,7 +13,7 @@ import {
 } from '../../state/palettes/paletteBank'
 import { normalizeCustomPalette, customPaletteStops16, hexToRgb as customHexToRgb } from '../../state/palettes/customPalette'
 import type { NodeEmitters } from '../../codegen/emitContext'
-import { cppStringLiteral } from '../../codegen/cppLiterals'
+import { cppStringLiteral, pickCpp } from '../../codegen/cppLiterals'
 import { POLINE_HELPER_CPP, polinePositionId } from '../../codegen/helpers/polineHelperCpp'
 import { hexCrgbCpp, hsvColorCpp } from '../../codegen/colorControlCpp'
 import { phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
@@ -273,9 +273,9 @@ const COLOR_NODE_EMITTERS: NodeEmitters = {
   // a wrapping ColorFromPalette once Offset rotates it, the black point
   // (paletteBlackPoint.ts), then nscale8. The source is the node's own preset
   // until a palette is wired in.
-  PaletteTransform({ node, id, p, ln, f, paletteExpr, incoming }) {
+  PaletteTransform({ node, id, p, ln, f, sw, paletteExpr, incoming }) {
     const src = paletteExpr(node.id, 'paletteIn', { palette: p.paletteIn ?? 'rainbow' })
-    const reverse = Boolean(p.reverse)
+    const reverse = sw('reverse', false)
     // A floor of 0 changes nothing, so it costs nothing until it can move.
     const usesBlackPoint = incoming.has(`${node.id}:blackPoint`) || Number(p.blackPoint ?? 0) > 0
     ln(`  CRGBPalette16 pal_${id};`)
@@ -283,7 +283,7 @@ const COLOR_NODE_EMITTERS: NodeEmitters = {
     if (usesBlackPoint) {
       ln(`    const uint8_t _bp=${blackPointByteCpp(f('blackPoint', 'blackPoint', 0))}; ${BLACK_POINT_LAMBDA_CPP}`)
     }
-    ln(`    for(int _i=0;_i<16;_i++){ int _k=${reverse ? '15-_i' : '_i'}; CRGB _c=_off>0.0f?ColorFromPalette(${src},(uint8_t)(fmodf(_k/15.0f+_off,1.0f)*255.0f),255,LINEARBLEND):${src}[_k];`)
+    ln(`    for(int _i=0;_i<16;_i++){ int _k=${pickCpp(reverse, '15-_i', '_i')}; CRGB _c=_off>0.0f?ColorFromPalette(${src},(uint8_t)(fmodf(_k/15.0f+_off,1.0f)*255.0f),255,LINEARBLEND):${src}[_k];`)
     if (usesBlackPoint) ln(`      _c=CRGB(_lv(_c.r),_lv(_c.g),_lv(_c.b));`)
     ln(`      _c.nscale8(_br); pal_${id}[_i]=_c; } }`)
   },

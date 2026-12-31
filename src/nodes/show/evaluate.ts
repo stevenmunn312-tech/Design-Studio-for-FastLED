@@ -1619,6 +1619,9 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       minTime: num(id, 'minTime', props, 'minTime', 4),
       maxTime: num(id, 'maxTime', props, 'maxTime', 12),
       transitionSec: num(id, 'transitionSec', props, 'transitionSec', 1),
+      beatTransitions: Boolean(input(id, 'beatTransitions', props.beatTransitions === true)),
+      energyPacing: Boolean(input(id, 'energyPacing', props.energyPacing === true)),
+      dwellsAndBursts: Boolean(input(id, 'dwellsAndBursts', props.dwellsAndBursts === true)),
     })
     // Resolved once per frame: the pick table and the energy-band switch
     // below both read it.
@@ -1771,6 +1774,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       : undefined
     const wired = (port: 'minTime' | 'maxTime' | 'transitionSec', fallback: number) =>
       incoming.has(`${id}:${port}`) ? num(id, port, props, port, fallback) : null
+    const wiredSwitch = (port: string) => incoming.has(`${id}:${port}`) ? Boolean(input(id, port, false)) : null
     const beatWired = incoming.has(`${id}:beat`)
     const settings = slideshowSettings(props, {
       minTime: wired('minTime', SLIDESHOW_DEFAULT_MIN_TIME),
@@ -1780,7 +1784,10 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       // Audio wire's own detector. With neither it is off, as the node's
       // disabled row says, and the slideshow runs on its timer.
       beatSource: beatWired || incoming.has(`${id}:audio`),
-      audioReactive: incoming.has(`${id}:audioReactive`) ? Boolean(input(id, 'audioReactive', false)) : null,
+      audioReactive: wiredSwitch('audioReactive'),
+      beatTransitions: wiredSwitch('beatTransitions'),
+      energyPacing: wiredSwitch('energyPacing'),
+      dwellsAndBursts: wiredSwitch('dwellsAndBursts'),
     })
     const audioSignal = input(id, 'audio', null)
     // Reactivity is a switch, not a consequence of wiring: a slideshow with

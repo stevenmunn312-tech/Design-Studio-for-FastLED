@@ -864,7 +864,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     for (const line of tftDisplaySetupCpp(emit)) setupLines.push(line)
     for (const line of tftDisplayLoopCpp(emit)) ln(line)
   },
-  SegmentDisplay({ node, id, p, ln, ledStatusEmit, incoming, nodeMap, intProp, boolExpr, setupLines, segmentDisplays, boardLink }) {
+  SegmentDisplay({ sw, node, id, p, ln, ledStatusEmit, incoming, nodeMap, intProp, boolExpr, setupLines, segmentDisplays, boardLink }) {
     // Same one input as the OLED, same one source a normal sketch has, or
     // the fields a board link carries.
     const displayUp = incoming.get(`${node.id}:display`)
@@ -897,7 +897,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
         ? (linked ? linkedPowerMonitor(linked) : powerMonitorExpressions(displayUp?.srcId)) : undefined,
       ledStatus: segKind === 'ledOutput' && !linked ? ledStatusEmit(displaySource) : undefined,
       ...(linked && segAnswerable ? { waitingExpr: `!${linked.upExpr}` } : {}),
-      showColon: p.showColon !== false,
+      showColon: sw('showColon', true),
       valueExpr: segValue ?? '0.0f',
       dateTimeExpr: segClockExpr,
       enabledExpr: incoming.get(`${node.id}:enabled`)

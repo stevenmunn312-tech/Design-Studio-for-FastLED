@@ -201,7 +201,7 @@ describe('Mirror', () => {
     return out
   }
   const preview = (properties: Record<string, unknown>, src: RGB[][]) => COMPOSITE_EVALUATORS.Mirror!({
-    input: (_id: string, port: string) => (port === 'frame' ? src : null),
+    input: (_id: string, port: string, fallback: unknown = null) => (port === 'frame' ? src : fallback),
     num: (_id: string, _port: string, p: Record<string, unknown>, key: string, def: number) => Number(p[key] ?? def),
     W: src[0].length, H: src.length,
   } as unknown as EvalContext, 'fx', properties, studio, 'Mirror').frame as RGB[][]
@@ -219,7 +219,7 @@ describe('Mirror', () => {
   // Radial, the old Kaleidoscope: its kernel's C++ is held to this preview by
   // integerPatternsNativeParity.test.ts, turned and unturned.
   const radial = (properties: Record<string, unknown>, src: RGB[][], t = 0, key = `radial-${run++}`) => COMPOSITE_EVALUATORS.Mirror!({
-    input: (_id: string, port: string) => (port === 'frame' ? src : null),
+    input: (_id: string, port: string, fallback: unknown = null) => (port === 'frame' ? src : fallback),
     num: (_id: string, _port: string, p: Record<string, unknown>, k: string, def: number) => Number(p[k] ?? def),
     t, stateKey: () => key, W: src[0].length, H: src.length,
   } as unknown as EvalContext, 'fx', { mirrorMode: 'radial', ...properties }, studio, 'Mirror').frame as RGB[][]
@@ -322,7 +322,7 @@ describe('Brightness', () => {
 
 describe('Saturation', () => {
   const preview = (properties: Record<string, unknown>, pixels: RGB[]) => COMPOSITE_EVALUATORS.Saturation!({
-    input: () => [pixels], num: (_id: string, _port: string, props: Record<string, unknown>) => Number(props.amount),
+    input: (_id: string, port: string, fallback: unknown) => (port === 'frame' ? [pixels] : fallback), num: (_id: string, _port: string, props: Record<string, unknown>) => Number(props.amount),
   } as unknown as EvalContext, 'fx', properties, studio, 'Saturation').frame as RGB[][]
 
   it('keeps brightness the same way on the board, rounding both sides', () => {
@@ -389,7 +389,7 @@ describe('Zones', () => {
       WIDTH: W, HEIGHT: H, [out]: board as never, [zone]: source.flat() as never,
     })
     const preview = COMPOSITE_EVALUATORS.Zones!({
-      input: (_id: string, port: string) => (port === 'a' ? source : null), W, H,
+      input: (_id: string, port: string, fallback: unknown) => (port === 'a' ? source : fallback), W, H,
     } as unknown as EvalContext, 'z', properties, studio, 'Zones').frame as RGB[][]
     expect(board).toEqual(preview.flat())
     // The zone is columns 2-5 and rows 1-3; each pixel reads the source under

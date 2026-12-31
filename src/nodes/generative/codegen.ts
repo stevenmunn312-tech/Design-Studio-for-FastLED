@@ -33,7 +33,7 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
   // writes a raw scalar field, held at 0 and 1, then the node maps that field
   // through its palette for the normal frame output. Keep the cases in sync
   // with NOISE_TYPES (noiseTypes.ts) and the `Noise` evaluator.
-  Noise({ node, id, p, ln: emitLine, f, ownBuf, ownField, paletteExpr, needsWorley, needsSimplex, needsT, needsWrapX }) {
+  Noise({ node, id, p, ln: emitLine, f, sw, ownBuf, ownField, paletteExpr, needsWorley, needsSimplex, needsT, needsWrapX }) {
     needsT.v = true
     // The variant is written as one block, then repeated shifted and blended
     // when `wrapX` asks for a seamless left/right join (see wrapXHelperCpp.ts).
@@ -48,12 +48,9 @@ const CORE_GENERATIVE_EMITTERS: NodeEmitters = {
     const seed = seedProp(p)
     const pal = paletteExpr(node.id, 'paletteIn', p)
     emitNoiseVariantCpp(noiseType, { id, ln, f, of, speed, scale, seed, worley: wMode, needsSimplex, needsWorley })
-    if (p.wrapX === true) {
-      needsWrapX.v = true
-      for (const line of wrapXBlockLines(block, of)) emitLine(line)
-    } else {
-      for (const line of block) emitLine(line)
-    }
+    const wrapX = sw('wrapX', false)
+    if (wrapX !== false) needsWrapX.v = true
+    for (const line of wrapXBlockLines(block, of, wrapX)) emitLine(line)
     // Contrast, then shape, as the preview applies them; neither is emitted at rest.
     const contrast = noiseContrastOf(p.contrast)
     const shape = noiseShape(p.noiseShape)

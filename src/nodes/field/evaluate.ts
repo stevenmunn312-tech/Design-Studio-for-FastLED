@@ -647,14 +647,14 @@ const FIELD_NODE_EVALUATORS: NodeEvaluators = {
     const formula = String(props.formula ?? 'sin8(r*200 + t*60)/255')
     return { field: trusted ? evalFieldFormula(stateKey(id), formula, a, b, fieldIn, t, W, H) : allocField(W * H) }
   },
-  FieldNoise({ num, t, W, H, stateKey }, id, props) {
+  FieldNoise({ input, num, t, W, H, stateKey }, id, props) {
     const key = stateKey(id)
     const type = fieldNoiseType(props.noiseType)
     const shared = sharedNoiseType(type)
     const speed   = denormRate(num(id, 'speed', props, 'speed', 0.25), NOISE_SPEED_MAX[shared])
     const scale   = denormRate(num(id, 'scale', props, 'scale', 0.3), NOISE_SCALE_MAX[shared])
     // The Noise node's own fields (generative/noiseField.ts), wrapX included.
-    const out = evalNoiseFieldByType(key, shared, speed, scale, t, W, H, normalizedSeed(props.seed), props.wrapX === true, {
+    const out = evalNoiseFieldByType(key, shared, speed, scale, t, W, H, normalizedSeed(props.seed), Boolean(input(id, 'wrapX', props.wrapX === true)), {
       worley: worleyMode(props.worleyMode),
       octaves: num(id, 'octaves', props, 'octaves', 4),
       frequency: num(id, 'frequency', props, 'frequency', 1.2),
@@ -742,7 +742,7 @@ const FIELD_NODE_EVALUATORS: NodeEvaluators = {
     const impulse = Math.max(0.1, Math.min(1, num(id, 'impulse', props, 'impulse', 1)))
     const at = (port: string) => { const v = input(id, port, null); return typeof v === 'number' ? v : null }
     const steps = passStepFrames(`${key}:steps`, passFrames(key, t))
-    return { field: evalWaveSim(key, trigger, speed, damping, impulse, props.wrapEdges !== false, props.halfDuplex === true, at('splashX'), at('splashY'), W, H, steps) }
+    return { field: evalWaveSim(key, trigger, speed, damping, impulse, Boolean(input(id, 'wrapEdges', props.wrapEdges !== false)), props.halfDuplex === true, at('splashX'), at('splashY'), W, H, steps) }
   },
   FluidSim({ input, num, t, W, H, stateKey }, id, props) {
     const key = stateKey(id)
@@ -771,14 +771,14 @@ const FIELD_NODE_EVALUATORS: NodeEvaluators = {
     }
     return { field: dye, velocityX: vx, velocityY: vy }
   },
-  FractalField({ num, W, H }, id, props) {
+  FractalField({ input, num, W, H }, id, props) {
     const sample = fractalSampler({
       type: fractalType(props.fractalType),
       cRe: num(id, 'cRe', props, 'cRe', -0.8), cIm: num(id, 'cIm', props, 'cIm', 0.156),
       depth: num(id, 'depth', props, 'depth', 0),
       centerX: num(id, 'centerX', props, 'centerX', 0), centerY: num(id, 'centerY', props, 'centerY', 0),
       rotation: num(id, 'rotation', props, 'rotation', 0),
-      iterations: num(id, 'iterations', props, 'iterations', 32), smooth: props.smooth !== false,
+      iterations: num(id, 'iterations', props, 'iterations', 32), smooth: Boolean(input(id, 'smooth', props.smooth !== false)),
     }, W, H)
     const out = allocField(W * H)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = sample(x, y)
@@ -832,7 +832,7 @@ const FIELD_NODE_EVALUATORS: NodeEvaluators = {
       num(id, 'low', props, 'low', 0),
       num(id, 'high', props, 'high', 1),
       Number(props.steps ?? 1),
-      Boolean(props.invert),
+      Boolean(input(id, 'invert', Boolean(props.invert))),
       W, H,
     ) }
   },

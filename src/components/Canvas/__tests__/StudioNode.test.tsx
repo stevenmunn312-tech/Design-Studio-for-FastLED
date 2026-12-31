@@ -356,7 +356,13 @@ describe('StudioNode', () => {
 
     expect(blocked.className).toContain('connectionBlocked')
     expect(blocked.style.background).toBe(frameColor)
-    expect(blocked.getAttribute('aria-label')).toContain('Incompatible with dragged bool output')
+    expect(blocked.getAttribute('aria-label')).toContain('bool cannot connect to frame')
+
+    // On/off belongs on Enabled, and nowhere near Brightness.
+    openAllGroups(view.container)
+    const row = (port: string) => view.container.querySelector(`[data-property-input="${n.id}|${port}"]`) as HTMLElement
+    expect(row('enabled').className).toContain('connectionCompatible')
+    expect(row('brightness').className).toContain('connectionBlocked')
   })
 
   /*

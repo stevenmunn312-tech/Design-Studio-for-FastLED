@@ -28,15 +28,15 @@ export const MAIN_SUBSTANCE_TYPES = new Set([
 
 /** Live runtime fields that already have a verified property input. */
 export const LIVE_PLAYER_SHOW_PROPERTIES: Record<string, readonly string[]> = {
-  PatternMaster: ['volume', 'minTime', 'maxTime', 'transitionSec'],
-  PatternSlideshow: ['minTime', 'maxTime', 'transitionSec', 'audioReactive'],
+  PatternMaster: ['volume', 'minTime', 'maxTime', 'transitionSec', 'beatTransitions', 'energyPacing', 'dwellsAndBursts'],
+  PatternSlideshow: ['minTime', 'maxTime', 'transitionSec', 'audioReactive', 'beatTransitions', 'energyPacing', 'dwellsAndBursts'],
   PatternSetSwitch: ['select'],
   PlayerParticles: ['enabled', 'intensity', 'randomStyle', 'randomColor'],
   MatrixOutput: ['enabled', 'outputBrightness'],
   StereoVuMeter: ['enabled', 'brightness'],
   TransportDisplay: ['enabled'],
   InfoDisplay: ['enabled'],
-  SegmentDisplay: ['enabled'],
+  SegmentDisplay: ['enabled', 'showColon'],
 }
 
 /**
@@ -47,8 +47,8 @@ export const LIVE_PLAYER_SHOW_PROPERTIES: Record<string, readonly string[]> = {
  * would work in preview and compile to the value frozen at Generate.
  */
 export const BAKE_TIME_PROPERTIES: Record<string, readonly string[]> = {
-  PatternMaster: ['seed', 'beatTransitions', 'energyPacing', 'dwellsAndBursts'],
-  PatternSlideshow: ['order', 'beatTransitions', 'energyPacing', 'dwellsAndBursts', 'seed'],
+  PatternMaster: ['seed'],
+  PatternSlideshow: ['order', 'seed'],
   PerformanceGenerator: [
     'beatIntensity',
     'beatFlashes',

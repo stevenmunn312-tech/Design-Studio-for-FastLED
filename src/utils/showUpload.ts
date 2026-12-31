@@ -223,7 +223,8 @@ export function buildShowPlayer(
   const decoderTap = patternRenderersUseAudio(renderers)
     || playerParticlesActive(particleFx, controlGraph.particleInputs)
     || stereoVuMeters.length > 0
-    || (opts.genericPlayer === true && (pgProps.beatTransitions === true || pgProps.energyPacing === true || hasEnergyTags))
+    || (opts.genericPlayer === true && (pgProps.beatTransitions === true || pgProps.energyPacing === true || hasEnergyTags
+      || !!controlGraph.timingInputs.beatTransitions || !!controlGraph.timingInputs.energyPacing))
     || controlGraph.usesDecoderBeat
   return generatePlayerSketch(playerConfigFromGraph(nodes, edges, opts.fqbn, selectedEngine?.id), renderers, {
     audioEnvelope: opts.bakedAudio && (!!renderers || stereoVuMeters.length > 0),

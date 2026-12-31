@@ -720,7 +720,7 @@ export default function DisplayEditor() {
     ? displayControlInitialValues(displayId, graphNodes, graphEdges, mountedPanel.id)
     : {}
   const inertReasons = new Map(document.widgets.flatMap((widget) => {
-    const reason = displayControlWiresInertReason(widget, controlWires.get(widget.id) ?? [], graphNodes)
+    const reason = displayControlWiresInertReason(widget, controlWires.get(widget.id) ?? [], graphNodes, graphEdges)
     return reason ? [[widget.id, reason] as const] : []
   }))
   const unnamedCaption = (widgetId: string) => {

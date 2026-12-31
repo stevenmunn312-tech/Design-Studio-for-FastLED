@@ -4,7 +4,7 @@ import { audioFlowExpr } from '../../state/audio/audioFlowRange'
 import { animartrixCppLines } from '../../animartrix/codegen'
 import type { EmitContext, NodeEmitter, NodeEmitters } from '../../codegen/emitContext'
 import { spectrumThirdBounds } from '../../state/evaluator/signals'
-import { cppComment, floatLit, seedProp } from '../../codegen/cppLiterals'
+import { cppComment, floatLit, pickCpp, seedProp, whenCpp } from '../../codegen/cppLiterals'
 import { driftPhasesCpp, phaseTag, speedPhaseCpp } from '../shared/speedClockCpp'
 import { AUDIO_SPEED_NODE_TYPES, audioSpeedRateCpp } from './audioSpeed'
 import { DRIFT_RATES, driftRateCpp } from './driftRates'
@@ -24,7 +24,7 @@ import {
 import { METER_PEAK_FALL, METER_PEAK_HOLD, meterOrigin } from './levelMeter'
 import { trebleSparksFadeByCpp } from './trebleSparks'
 import { demoDrumsCpp } from './demoDrums'
-import { colorTrailsIndependent, colorTrailsKeepCpp } from './colorTrails'
+import { colorTrailsKeepCpp } from './colorTrails'
 import { envelopeDtCpp, keepOverCpp } from '../shared/envelopeClock'
 import { audioBandsCpp } from './audioBands'
 import {
@@ -37,7 +37,7 @@ import {
  * Spectrum Visualizer's Three Band style. A wired band wins; an unwired one
  * is that third of the resampled spectrum, the split FFT Analyzer makes.
  */
-function threeBandCpp({ node, id, p, ln, f, ownBuf, incoming, paletteExpr, needsT, hasExplicitAudioInput }: EmitContext): void {
+function threeBandCpp({ node, id, p, ln, f, sw, ownBuf, incoming, paletteExpr, needsT, hasExplicitAudioInput }: EmitContext): void {
   needsT.v = true
   const ob = ownBuf()
   const bands = Math.max(4, Math.min(32, Math.round(Number(p.bands ?? 16))))
@@ -54,7 +54,7 @@ function threeBandCpp({ node, id, p, ln, f, ownBuf, incoming, paletteExpr, needs
   const energy = f('reactivity', 'reactivity', 0.7)
   const speed = f('speed', 'speed', 0.6)
   const pal = paletteExpr(node.id, 'paletteIn', p)
-  const mirror = p.mirror !== false
+  const mirror = sw('mirror', true)
   ln(`  { // SpectrumVisualizer · Three Band`)
   // The spectrum is read only for an unwired band.
   if (eased) ln(`    float _svGain=constrain(${f('gain', 'gain', 1.25)},0.25f,4.0f);`)
@@ -75,7 +75,7 @@ function threeBandCpp({ node, id, p, ln, f, ownBuf, incoming, paletteExpr, needs
   ln(`    float _b = min(1.0f, max(0.0f, ${bass})), _m = min(1.0f, max(0.0f, ${mids})), _t = min(1.0f, max(0.0f, ${treble}));`)
   ln(`    float _strength = min(1.0f, max(0.0f, ${energy}));`)
   ln(`    float _spd = min(1.0f, max(0.0f, ${speed}));`)
-  ln(`    const int _cols = max(1, ${mirror ? '((WIDTH + 1) / 2)' : 'WIDTH'});`)
+  ln(`    const int _cols = max(1, ${pickCpp(mirror, '((WIDTH + 1) / 2)', 'WIDTH')});`)
   ln(`    float _levels[3] = { _b, _m, _t };`)
   ln(`    float _geomRate = 0.45f + _spd * 3.2f;`)
   const phRipple = speedPhaseCpp(ln, phaseTag(id, 'ripple'), '_geomRate * (1.1f + _t * 1.8f)')
@@ -103,7 +103,8 @@ function threeBandCpp({ node, id, p, ln, f, ownBuf, incoming, paletteExpr, needs
   ln(`        CRGB _px = ColorFromPalette(${pal}, (uint8_t)((_pt - floorf(_pt)) * 255), 255, ${paletteBlendCpp('position')});`)
   ln(`        _px.nscale8((uint8_t)(_v * 255));`)
   ln(`        ${ob}[_y * WIDTH + _x] = _px;`)
-  if (mirror) ln(`        ${ob}[_y * WIDTH + (WIDTH - 1 - _x)] = _px;`)
+  const copy = whenCpp(mirror, `${ob}[_y * WIDTH + (WIDTH - 1 - _x)] = _px;`)
+  if (copy) ln(`        ${copy}`)
   ln(`      }`)
   ln(`      if (_barH > 0) {`)
   ln(`        int _peakY = max(0, HEIGHT - _barH);`)
@@ -111,7 +112,8 @@ function threeBandCpp({ node, id, p, ln, f, ownBuf, incoming, paletteExpr, needs
   ln(`        CRGB _peak = ColorFromPalette(${pal}, (uint8_t)((_pkt - floorf(_pkt)) * 255), 255, ${paletteBlendCpp('position')});`)
   ln(`        _peak.nscale8((uint8_t)(min(1.0f, 0.6f + _t * 0.35f + _strength * 0.2f) * 255));`)
   ln(`        ${ob}[_peakY * WIDTH + _x] = _peak;`)
-  if (mirror) ln(`        ${ob}[_peakY * WIDTH + (WIDTH - 1 - _x)] = _peak;`)
+  const peakCopy = whenCpp(mirror, `${ob}[_peakY * WIDTH + (WIDTH - 1 - _x)] = _peak;`)
+  if (peakCopy) ln(`        ${peakCopy}`)
   ln(`      }`)
   ln(`    }`)
   ln(`  }`)
@@ -931,7 +933,7 @@ const EMITTERS: NodeEmitters = {
     ln(`      ${ob}[_y*WIDTH+_x]=ColorFromPalette(${pal},(uint8_t)(int)(_v+_tr*80), 255, ${paletteBlendCpp('position')}); ${ob}[_y*WIDTH+_x].nscale8(_bright);}}`)
   },
   ColorTrails(ctx) {
-    const { node, id, p, ln, f, ownBuf, boolExpr, paletteExpr, needsT, frameBufs } = ctx
+    const { node, id, p, ln, f, sw, ownBuf, boolExpr, paletteExpr, needsT, frameBufs } = ctx
     const bands = audioBandsCpp(ctx, ['bass', 'mids', 'treble'])
     needsT.v = true
     const ob = ownBuf({ persists: true })
@@ -941,18 +943,14 @@ const EMITTERS: NodeEmitters = {
     const bass = bands.f('bass', 'bass', 0), mids = bands.f('mids', 'mids', 0), treble = bands.f('treble', 'treble', 0)
     const beat = boolExpr(node.id, 'beat')
     const pal = paletteExpr(node.id, 'paletteIn', p)
-    // Independent axes is never wired, so the axes are chosen here: linked,
-    // the Flow set drives both, as the preview's handler reads them.
-    const independent = colorTrailsIndependent(p)
-    const flowSpeed = independent ? '' : f('flowSpeed', 'flowSpeed', 0.1)
-    const flowStrength = independent ? '' : f('flowStrength', 'flowStrength', 1)
-    const flowScale = independent ? '' : f('flowScale', 'flowScale', 0.33)
-    const xSpeed = independent ? f('xSpeed', 'xSpeed', 0.1) : flowSpeed
-    const xAmp = independent ? f('xStrength', 'xStrength', 1) : flowStrength
-    const xFreq = independent ? f('xScale', 'xScale', 0.33) : flowScale
-    const ySpeed = independent ? f('ySpeed', 'ySpeed', 0.1) : flowSpeed
-    const yAmp = independent ? f('yStrength', 'yStrength', 1) : flowStrength
-    const yFreq = independent ? f('yScale', 'yScale', 0.32) : flowScale
+    // Linked, the Flow set drives both axes; Independent axes reads X and Y
+    // apart, as the preview's handler does. Wired, the switch picks each frame.
+    const independent = sw('independentAxes', false)
+    const axis = (key: string, own: number, flowKey: string, flow: number) =>
+      pickCpp(independent, f(key, key, own), f(flowKey, flowKey, flow))
+    const xSpeed = axis('xSpeed', 0.1, 'flowSpeed', 0.1), ySpeed = axis('ySpeed', 0.1, 'flowSpeed', 0.1)
+    const xAmp = axis('xStrength', 1, 'flowStrength', 1), yAmp = axis('yStrength', 1, 'flowStrength', 1)
+    const xFreq = axis('xScale', 0.33, 'flowScale', 0.33), yFreq = axis('yScale', 0.32, 'flowScale', 0.33)
     const displacement = f('displacement', 'displacement', 1.8)
     const endpointSpeed = f('endpointSpeed', 'endpointSpeed', 0.35)
     const colorSpeed = f('colorSpeed', 'colorSpeed', 0.1)

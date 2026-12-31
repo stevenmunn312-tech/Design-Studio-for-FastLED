@@ -17,6 +17,7 @@ import {
   SEGMENT_FAULT_CODES, SEGMENT_GLYPHS, SEGMENT_CONTROLLERS, type SegmentDisplayMode,
   SEGMENT_POWER_SMOOTH_MS, SEGMENT_POWER_UPDATE_MS,
 } from '../../state/displays/segmentDisplay'
+import { bothCpp, type SwitchCpp } from '../cppLiterals'
 
 const MAX_DIGITS = Math.max(...Object.values(SEGMENT_CONTROLLERS).map((c) => c.digits))
 
@@ -470,7 +471,7 @@ export interface SegmentDisplayEmit {
   csPin: number
   brightness: number
   mode: SegmentDisplayMode
-  showColon: boolean
+  showColon: SwitchCpp
   valueExpr: string | null
   dateTimeExpr: string | null
   /**
@@ -512,7 +513,7 @@ export function segmentDisplayLoopCpp(display: SegmentDisplayEmit): string[] {
   const digits = display.digits
   // The colon belongs to the clock renderer, as in the preview: lit only on a
   // branch that drew a time, never over an index, a level, dashes or a fault.
-  const colon = display.showColon && SEGMENT_CONTROLLERS[display.controller].hasColon
+  const colon = bothCpp(display.showColon, SEGMENT_CONTROLLERS[display.controller].hasColon)
   const lines = [
     `  { // Segment Display`,
     `    char ${v}[SEG_MAX_DIGITS + 1];`,
@@ -546,7 +547,7 @@ export function segmentDisplayLoopCpp(display: SegmentDisplayEmit): string[] {
       `    } else if (${dt ? `${dt}.valid` : 'false'}) {`,
       `      _segClock(${v}, ${digits}, ${dt ? `${dt}.hour` : '0'}, ` +
         `${dt ? `${dt}.minute` : '0'}, ${dt ? `${dt}.second` : '0'});`,
-      ...(colon ? [`      ${col} = ((millis() / 1000) % 2) == 0;`] : []),
+      ...(colon === false ? [] : [`      ${col} = ${colon === true ? '' : `${colon} && `}((millis() / 1000) % 2) == 0;`]),
       `    } else {`,
       `      _segAllDash(${v}, ${digits});`,
     )
@@ -607,7 +608,7 @@ export function segmentDisplayLoopCpp(display: SegmentDisplayEmit): string[] {
       `      _segClock(${v}, ${digits}, ${clockArgs});`,
       // Elapsed keeps a steady colon: a blinking one on a running clock reads
       // as the second hand, and on a track position it reads as a fault.
-      ...(colon ? [`      ${col} = true;`] : []),
+      ...(colon === false ? [] : [`      ${col} = ${colon === true ? 'true' : colon};`]),
     )
   } else {
     // Nothing plugged in. A segment module cannot spell it, so it says the

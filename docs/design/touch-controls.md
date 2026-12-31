@@ -73,15 +73,18 @@ until the evaluator and every generator read the property through that port.
 - Integer inputs are bounded then rounded once at the consumer, in preview and
   firmware alike.
 - Live versus bake-time: `src/state/player/runtimeControlScope.ts` lists live
-  fields (Music Player `volume`/`minTime`/`maxTime`/`transitionSec`; Slideshow
-  `minTime`/`maxTime`/`transitionSec`/`audioReactive`; Player Particles fields; LED output
-  `enabled`/`outputBrightness`; every display's `enabled`). Authoring knobs
+  fields (Music Player and Slideshow `minTime`/`maxTime`/`transitionSec`/
+  `beatTransitions`/`energyPacing`/`dwellsAndBursts`; Music Player `volume`; Slideshow
+  `audioReactive`; Player Particles fields; LED output `enabled`/`outputBrightness`;
+  every display's `enabled`, and a segment module's `showColon`). Authoring knobs
   baked at Generate stay off it, so a socket never works in preview and
   compiles to a frozen value. Group instances' published ports stay visible.
   Inner sliders are live only while the group is evaluated as a subgraph.
-- Not exposed: boolean and trigger pulses (`beat`, `silence`; they want a
-  momentary action input, not a checkbox), selection and text fields. Each
-  needs a code change per node.
+- A switch that changes the picture or the show while it runs is wireable (Flip X,
+  Wrap, Filled, Glow, a zone's Enabled). `wiredSwitches.test.ts` proves each one in
+  preview and in the sketch. Setup and debug switches (Serpentine, Dither, Pull-up,
+  Serial Debug) are not: there is nothing for a wire to change once the board runs.
+- Not exposed: selection and text fields. Each needs a code change per node.
 
 ### Actions
 

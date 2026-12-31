@@ -72,8 +72,10 @@ function GlowEdge({
   const controlInert = useGraphStore((state) => (
     touchControlWireInert(state, source, sourceHandleId, target, targetHandleId)
   ))
-  const inert = controlInert ?? wiredPropertyIsInert(
-    targetData?.nodeType ?? '', targetHandleId, targetData?.properties ?? {})
+  const propertyInert = useGraphStore((state) => (
+    wiredPropertyIsInert(targetData?.nodeType ?? '', targetHandleId, targetData?.properties ?? {}, target, state.edges)
+  ))
+  const inert = controlInert ?? propertyInert
   const category = (sourceNode?.data as { category?: string })?.category ?? 'output'
   const sourceType = (sourceNode?.data as { outputs?: Array<{ id: string; dataType: string }> } | undefined)?.outputs
     ?.find((output) => output.id === sourceHandleId)?.dataType

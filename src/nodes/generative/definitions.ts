@@ -23,10 +23,12 @@ export const GENERATIVE_DEFINITIONS: NodeDefinition[] = [
       { id: 'octaves', label: 'Octaves', dataType: 'float' },
       { id: 'frequency', label: 'Frequency', dataType: 'float' },
       { id: 'orientation', label: 'Orientation', dataType: 'float' },
+      { id: 'wrapX', label: 'Wrap X', dataType: 'bool' },
     ],
     propertyInputs: {
       speed: 'speed', scale: 'scale', palette: 'paletteIn',
       octaves: 'octaves', frequency: 'frequency', orientation: 'orientation',
+      wrapX: 'wrapX',
     },
     outputs: [
       { id: 'frame', label: 'Frame', dataType: 'frame' },

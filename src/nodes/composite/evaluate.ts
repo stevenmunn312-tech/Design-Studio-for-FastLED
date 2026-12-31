@@ -27,7 +27,7 @@ import { gammaVideoTable } from './gamma'
 import { transformZoom } from './transformZoom'
 import { ARRAY_COPIES } from './limits'
 import { FEEDBACK_BLEND_MODES } from './blendModes'
-import { diagonalFold, mirrorGlows, radialTurn16, radialWedge } from './mirror'
+import { diagonalFold, radialTurn16, radialWedge } from './mirror'
 import { WARP_MOTIONS, warpPush } from './frameWarpMotion'
 import {
   FEEDBACK_TRANSFORMS, arrayCopy, arrayDim, arrayOver, arraySource, blendMix8, div255, feedbackFrame, feedbackSource, kaleidoSource,
@@ -269,7 +269,7 @@ const COMPOSITE_NODE_EVALUATORS: NodeEvaluators = {
     const base = input(id, 'base', null) as Frame | null
     const result = base ? cloneFrame(base) : blankFrame(W, H)
     for (const key of ['a', 'b', 'c', 'd'] as const) {
-      if (props[`${key}Enabled`] === false) continue
+      if (!input(id, `${key}Enabled`, props[`${key}Enabled`] !== false)) continue
       const src = input(id, key, null) as Frame | null
       if (!src) continue
       const zx = Math.max(0, Math.min(1, Number(props[`${key}X`] ?? 0)))
@@ -440,7 +440,7 @@ const COMPOSITE_NODE_EVALUATORS: NodeEvaluators = {
         * transformZoom(speedPhase(key, t, num(id, 'scaleRate', props, 'scaleRate', 0), 'scale'))
       : 1
     return { frame: evalFrameTransform(
-      src, smooth, turn, scale, Boolean(props.flipX), Boolean(props.flipY), ox, oy,
+      src, smooth, turn, scale, Boolean(input(id, 'flipX', Boolean(props.flipX))), Boolean(input(id, 'flipY', Boolean(props.flipY))), ox, oy,
       frameTransformEdge(props.edgeMode), props.sampling !== 'nearest', W, H,
     ) }
   },
@@ -490,7 +490,7 @@ const COMPOSITE_NODE_EVALUATORS: NodeEvaluators = {
     const src = input(id, 'frame', null) as Frame | null
     const amount = num(id, 'amount', props, 'amount', 1) || 0
     if (!src) { return { frame: null } }
-    if (props.keepBrightness === true) {
+    if (input(id, 'keepBrightness', props.keepBrightness === true)) {
       const scale = Math.max(0, amount)
       const channel = (v: number, luma: number) => Math.max(0, Math.min(255, Math.round(luma + (v - luma) * scale)))
       return {
@@ -551,7 +551,7 @@ const COMPOSITE_NODE_EVALUATORS: NodeEvaluators = {
         return i < 0 ? { r: 0, g: 0, b: 0 } : { ...src[Math.trunc(i / W)][i % W] }
       }) }
     }
-    const glow = mirrorGlows(props)
+    const glow = Boolean(input(id, 'glow', props.glow === true))
     // Additive bloom: the plain mirror (base) plus a `glowAmount` fraction of
     // the discarded partner, tinted per-channel by the `color` input (white =
     // neutral). 0 = clean mirror, 1 = full add. Both coords are symmetric under

@@ -64,7 +64,7 @@ describe('SegmentDisplay ownership', () => {
   it('takes one content input and produces nothing', () => {
     const def = NODE_LIBRARY.find((n) => n.type === 'SegmentDisplay')!
     expect(def.outputs).toEqual([])
-    expect(def.inputs.map((port) => port.id)).toEqual(['display', 'enabled'])
+    expect(def.inputs.map((port) => port.id)).toEqual(['display', 'enabled', 'showColon'])
     expect(def.defaultProperties).not.toHaveProperty('segmentMode')
   })
 })

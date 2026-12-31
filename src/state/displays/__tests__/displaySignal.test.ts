@@ -158,7 +158,7 @@ describe('what a panel makes of it', () => {
     for (const type of ['InfoDisplay', 'SegmentDisplay']) {
       const def = NODE_LIBRARY.find((entry) => entry.type === type)!
       expect(def.inputs.filter((port) => port.dataType === 'display'), type).toHaveLength(1)
-      expect(def.inputs.map((port) => port.id), type).toEqual(['display', 'enabled'])
+      expect(def.inputs.map((port) => port.id), type).toEqual(type === 'SegmentDisplay' ? ['display', 'enabled', 'showColon'] : ['display', 'enabled'])
     }
   })
 })

@@ -20,6 +20,7 @@
 // than emitting a display that quietly shows nothing.
 
 import { controlReferenceCpp } from '../controlGraph'
+import { bothCpp, type SwitchCpp } from '../cppLiterals'
 import { i2cBusBehind } from '../peripherals/pinProvidersCpp'
 import type { I2cMuxLink } from '../../state/peripherals/i2cMultiplexer'
 import { infoLayoutForKind, type InfoDisplayLayout } from '../../state/displays/infoDisplay'
@@ -128,7 +129,7 @@ export interface PlayerSegmentDisplay {
   sdaPin?: number
   sclPin?: number
   brightness: number
-  showColon: boolean
+  showColon: SwitchCpp
   enabled: boolean
   /** Runtime gate: the wire feeding Enabled, or the property as a constant. */
   enabledExpr: string
@@ -590,7 +591,7 @@ export function playerDisplaysFromGraph(
         csPin: intProp(props.csPin, 21),
         ...(isI2c ? { sdaPin: intProp(props.sdaPin, 21), sclPin: intProp(props.sclPin, 22) } : {}),
         brightness: clampSegmentBrightness(props.brightness, controller),
-        showColon: props.showColon !== false && controller.hasColon,
+        showColon: bothCpp(options.controlSources?.get(`${node.id}:showColon`) ?? props.showColon !== false, controller.hasColon),
         enabled: props.enabled !== false,
         enabledExpr: enabledExprFor(node.id, props),
         powerMonitor: kind === 'powerMonitor' ? powerMonitorFor(node.id) : undefined,

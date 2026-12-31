@@ -25,10 +25,11 @@ export const MIRROR_MODES = ['horizontal', 'vertical', 'quad', 'diagonal', 'radi
 
 /**
  * Whether the glow bloom applies. Radial has no single partner to blend in
- * (a pixel's reflection is a whole ring of wedges), so it never glows.
+ * (a pixel's reflection is a whole ring of wedges), so it never glows. A
+ * wired Glow can turn on at any moment, so it counts as on.
  */
-export function mirrorGlows(props: Record<string, unknown>): boolean {
-  return props.glow === true && props.mirrorMode !== 'radial'
+export function mirrorGlows(props: Record<string, unknown>, wiredInputs?: ReadonlySet<string>): boolean {
+  return (props.glow === true || wiredInputs?.has('glow') === true) && props.mirrorMode !== 'radial'
 }
 
 /** Radial wedge count; fewer than two has nothing to mirror. */

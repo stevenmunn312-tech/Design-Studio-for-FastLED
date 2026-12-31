@@ -2,7 +2,7 @@
 // Building the IR performs no I/O or evaluation of authored scripts. Template
 // generators use the same resolver for validation and emission.
 import type { StudioNode, StudioEdge } from '../state/graphStore'
-import { inputClampRange, resolveNodeNumericProperties } from '../state/nodeLibrary'
+import { FLOAT_TO_BOOL_THRESHOLD, inputClampRange, resolveNodeNumericProperties, wireDropRefusal } from '../state/nodeLibrary'
 import { compositionDims } from '../state/output/outputRouting'
 import { controlInputCpp, SERIAL_DEBUG_INPUT_TYPES, type ControlInputEmission } from './controlInputCpp'
 import { sanitizePin } from './hardwarePins'
@@ -37,7 +37,13 @@ import { KELVIN_TO_RGB_CPP } from './helpers/kelvinCpp'
 export const MAX_CONTROL_GRAPH_NODES = 256
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_]/g, '_')
 
-export interface ControlReference { nodeId: string; port: string; type: ControlDataType }
+export interface ControlReference {
+  nodeId: string
+  port: string
+  type: ControlDataType
+  /** The source's own type, where a switch is read as a number or a number as a switch. */
+  from?: 'float' | 'bool'
+}
 export type ControlOperand =
   | { kind: 'literal'; value: number }
   | { kind: 'reference'; reference: ControlReference; clamp?: { min: number; max: number } }
@@ -56,7 +62,11 @@ export type ControlInstruction =
   | { kind: 'timed'; nodeId: string; nodeType: string; properties: Record<string, unknown>; inputs: Record<string, string>; attackWired: boolean }
 
 export function controlReferenceCpp(reference: ControlReference): string {
-  return `n_${safeId(reference.nodeId)}_${safeId(reference.port)}`
+  const symbol = `n_${safeId(reference.nodeId)}_${safeId(reference.port)}`
+  // As the preview reads the same wire: on is 1, and a number is on from the threshold up.
+  if (reference.from === 'bool' && reference.type === 'float') return `(${symbol} ? 1.0f : 0.0f)`
+  if (reference.from === 'float' && reference.type === 'bool') return `(${symbol} >= ${FLOAT_TO_BOOL_THRESHOLD}f)`
+  return symbol
 }
 
 export function createControlGraph(
@@ -92,7 +102,16 @@ export function createControlGraph(
     symbols.set(symbol, owner)
   }
 
-  const resolve = (nodeId: string, port: string, type: ControlDataType): ControlReference | null => {
+  /** The source of a wire, as its input reads it. A switch counts as a number, and a number as a
+   *  switch, only on an input that takes such a wire at all (`wireDropRefusal`). */
+  const feed = (edge: StudioEdge, type: ControlDataType): ControlReference | null => {
+    const other = type === 'float' ? 'bool' : type === 'bool' ? 'float' : null
+    const port = { id: edge.targetHandle ?? '', label: '', dataType: type }
+    const converts = other !== null && wireDropRefusal(other, String(byId.get(edge.target)?.data.nodeType), port) === null
+    return resolve(edge.source, edge.sourceHandle ?? '', type, converts)
+  }
+
+  const resolve = (nodeId: string, port: string, type: ControlDataType, mayConvert = false): ControlReference | null => {
     const node = byId.get(nodeId)
     if (!node) return fail(`Control graph: missing source ${nodeId}.`)
     const color = Object.hasOwn(COLOR_CONTROL_NODES, node.data.nodeType) ? COLOR_CONTROL_NODES[node.data.nodeType] : undefined
@@ -132,8 +151,9 @@ export function createControlGraph(
       : rtc ? RTC_CONTROL_OUTPUTS
       : gpio?.outputs ?? {}
     const actualType = sample?.type ?? (Object.hasOwn(outputs, port) ? outputs[port] : undefined)
-    if (actualType !== type) return fail(`${label(nodeId)}.${port}: control graph requires ${type}; this source or port is unsupported.`)
-    const reference = { nodeId, port, type }
+    const converts = mayConvert && ((actualType === 'bool' && type === 'float') || (actualType === 'float' && type === 'bool'))
+    if (actualType !== type && !converts) return fail(`${label(nodeId)}.${port}: control graph requires ${type}; this source or port is unsupported.`)
+    const reference: ControlReference = { nodeId, port, type, ...(converts ? { from: actualType as 'float' | 'bool' } : {}) }
     const owner = JSON.stringify([nodeId, port])
     // A producer emits all its outputs, including ones no consumer asks for.
     // Reserve every emitted symbol, not just the currently requested port.
@@ -144,7 +164,7 @@ export function createControlGraph(
       symbols.set(symbol, outputOwner)
     }
     // Touch outputs depend on the pre-pass sample, never on a wired Set value.
-    if (sample) { usedSamples.set(owner, reference); return reference }
+    if (sample) { usedSamples.set(owner, sample); return reference }
     if (done.has(nodeId)) return reference
     if (visiting.has(nodeId)) return fail(`${label(nodeId)}: control graph contains an instantaneous cycle. Remove a feedback wire.`)
     if (visiting.size + done.size >= MAX_CONTROL_GRAPH_NODES) return fail(`Control graph exceeds ${MAX_CONTROL_GRAPH_NODES} nodes. Split or simplify its wiring.`)
@@ -159,7 +179,7 @@ export function createControlGraph(
       const takeFloat = (inputPort: string, fallback: number): ControlOperand | null => {
         const edge = incoming.get(`${nodeId}:${inputPort}`)
         if (edge) {
-          const upstream = resolve(edge.source, edge.sourceHandle ?? '', 'float')
+          const upstream = feed(edge, 'float')
           if (!upstream) return null
           const clamp = properties.clampInputs ? inputClampRange(node.data.nodeType, inputPort) : null
           return { kind: 'reference', reference: upstream, ...(clamp ? { clamp } : {}) }
@@ -176,7 +196,7 @@ export function createControlGraph(
       for (const spec of color.colors) {
         const edge = incoming.get(`${nodeId}:${spec.port}`)
         if (edge) {
-          const upstream = resolve(edge.source, edge.sourceHandle ?? '', 'color')
+          const upstream = feed(edge, 'color')
           if (!upstream) { visiting.delete(nodeId); return null }
           inputs[spec.port] = { kind: 'color', reference: upstream }
         } else {
@@ -217,7 +237,7 @@ export function createControlGraph(
           continue
         }
         if (edge) {
-          const upstream = resolve(edge.source, edge.sourceHandle ?? '', spec.type)
+          const upstream = feed(edge, spec.type)
           if (!upstream) { visiting.delete(nodeId); return null }
           if (inputPort === 'attack') attackWired = true
           let expression = controlReferenceCpp(upstream)
@@ -252,7 +272,7 @@ export function createControlGraph(
       for (const [input, fallback] of Object.entries(scalarControlInputDefaults(node.data.nodeType, properties))) {
         const edge = incoming.get(`${nodeId}:${input}`)
         if (edge) {
-          const upstream = resolve(edge.source, edge.sourceHandle ?? '', scalarControlInputType(node.data.nodeType, input))
+          const upstream = feed(edge, scalarControlInputType(node.data.nodeType, input))
           if (!upstream) { visiting.delete(nodeId); return null }
           const clamp = properties.clampInputs ? inputClampRange(node.data.nodeType, input) : null
           inputs[input] = { kind: 'reference', reference: upstream, ...(clamp ? { clamp } : {}) }
@@ -283,7 +303,7 @@ export function createControlGraph(
 
   const input = (nodeId: string, port: string, type: ControlDataType): ControlReference | null => {
     const edge = incoming.get(`${nodeId}:${port}`)
-    return edge ? resolve(edge.source, edge.sourceHandle ?? '', type) : null
+    return edge ? feed(edge, type) : null
   }
   // Include unwired hardware when diagnostics are explicitly requested.
   for (const node of nodes) {

@@ -426,3 +426,58 @@ describe('what the graph refuses', () => {
     expect(errors.join(' ')).not.toContain('has no audio')
   })
 })
+
+describe.each(['PatternSlideshow', 'PatternMaster'])('%s with its timing switches wired', (nodeType) => {
+  beforeEach(() => resetEvaluatorState())
+  const press = (on: boolean) => useHardwareInputStore.getState().setButton(buttonPressKey('btn'), on)
+  const run = (props: Record<string, unknown>, seconds: number, port: string) => {
+    const nodes = [
+      node('coll', 'PatternCollection', { patternIds: IDS }),
+      node('show', nodeType, { audioReactive: true, order: 'Sequential', minTime: 1, maxTime: 1, transitionSec: 0, ...props }),
+      node('out', 'MatrixOutput', {}), node('mic-provider', 'MicInput'), node('audio', 'Audio', { sourceId: 'mic-provider' }),
+      node('btn', 'ButtonBank', { buttons: singleButtonRow(12) }),
+    ]
+    const edges = [
+      edge('e1', 'coll', 'patternset', 'show', 'patternset'), edge('e2', 'show', 'frame', 'out', 'frame'),
+      edge('ea', 'audio', 'audio', 'show', 'audio'), edge('es', 'btn', FIRST_BUTTON_HANDLE, 'show', port),
+    ]
+    const silentRoom: AudioSignal = {
+      active: true, micActive: true, beat: false, micBass: 0.5, micMids: 0.5, micTreble: 0.5, spectrum: [], detectorSpectrum: [],
+    }
+    evaluateGraph(nodes, edges, seconds * 60, 4, 4, GROUPS, '', new Set(), {}, silentRoom, true, nodes, seconds * 60)
+  }
+
+  it('declares each as an input that stays hidden until exposed', () => {
+    const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
+    for (const key of ['beatTransitions', 'energyPacing', 'dwellsAndBursts']) {
+      expect(definition.propertyInputs?.[key]).toBe(key)
+      expect(definition.defaultExposedInputs ?? []).not.toContain(key)
+    }
+  })
+
+  it('waits for beats while the wire is on, whatever the switch says', () => {
+    for (const setting of [false, true]) {
+      resetEvaluatorState()
+      const props = { beatTransitions: setting }
+      press(true)
+      for (const at of [0, 2, 3]) run(props, at, 'beatTransitions')
+      expect(playingIndex()).toBe(0)
+      press(false)
+      for (const at of [3.1, 3.2]) run(props, at, 'beatTransitions')
+      expect(playingIndex()).toBe(1)
+    }
+  })
+
+  it('takes dwells and bursts from the wire', () => {
+    // A burst holds two seconds and a dwell twice Max Time, so neither can
+    // happen in a run whose every hold ends after the one second set.
+    const changes = (on: boolean) => {
+      resetEvaluatorState()
+      press(on)
+      const seen: number[] = []
+      for (let at = 0; at < 60; at += 0.25) { run({ dwellsAndBursts: !on, seed: 7 }, at, 'dwellsAndBursts'); seen.push(playingIndex()) }
+      return seen.filter((index, i) => i > 0 && index !== seen[i - 1]).length
+    }
+    expect(changes(true)).toBeLessThan(changes(false))
+  })
+})

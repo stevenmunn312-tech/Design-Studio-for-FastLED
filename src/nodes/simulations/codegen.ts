@@ -27,7 +27,7 @@ import { PARTICLE_DECAY_SCALE, particleMode, particlePoolSize } from './particle
 import { BOID_PALETTE_MODES } from './limits'
 import type { EmitContext, NodeEmitters } from '../../codegen/emitContext'
 import { withOwnRandom } from '../../codegen/nodeRandomCpp'
-import { cppComment, floatLit, seedProp } from '../../codegen/cppLiterals'
+import { cppComment, floatLit, seedProp, whenCpp, type SwitchCpp } from '../../codegen/cppLiterals'
 import { RING_ROUND } from '../../state/output/ledOutputForm'
 import { REACTION_DIFFUSION_RATES, reactionDiffusionRates } from './reactionDiffusionPresets'
 import { angle16Cpp, phyllotaxisPointCpp, splatDiscQ8Cpp } from '../shared/integerPatterns'
@@ -56,11 +56,13 @@ function fireDirectionCpp({ p, nativeMultiRender, width, height }: EmitContext):
  * mirror columns, left/right mirror rows. The preview's is `fireMirror` in
  * ./evaluate.ts.
  */
-function fireMirrorCpp(ln: (line: string) => void, direction: string, ob: string): void {
+function fireMirrorCpp(ln: (line: string) => void, mirror: SwitchCpp, direction: string, ob: string): void {
   const rows = `for (int _y=0;_y<HEIGHT/2;_y++) for (int _x=0;_x<WIDTH;_x++) ${ob}[(HEIGHT-1-_y)*WIDTH+_x] = ${ob}[_y*WIDTH+_x];`
   const columns = `for (int _y=0;_y<HEIGHT;_y++) for (int _x=0;_x<WIDTH/2;_x++) ${ob}[_y*WIDTH+(WIDTH-1-_x)] = ${ob}[_y*WIDTH+_x];`
-  if (direction === 'auto') ln(`    if (${FIRE_ALONG_CPP}) { ${rows} } else { ${columns} }`)
-  else ln(`    ${direction === 'left' || direction === 'right' ? rows : columns}`)
+  const fold = whenCpp(mirror, direction === 'auto'
+    ? `if (${FIRE_ALONG_CPP}) { ${rows} } else { ${columns} }`
+    : direction === 'left' || direction === 'right' ? rows : columns)
+  if (fold) ln(`    ${fold}`)
 }
 
 /**
@@ -78,7 +80,7 @@ function poolCpp(
 
 /** Fire's `fire2012` style: FastLED's Fire2012 heat algorithm. */
 function fire2012Cpp(ctx: EmitContext): void {
-  const { node, id, p, ln, f, ownBuf, paletteExpr, needsT } = ctx
+  const { node, id, p, ln, f, sw, ownBuf, paletteExpr, needsT } = ctx
   // The heat steps once for each whole 60th of a second since the last frame.
   needsT.v = true
   const ob = ownBuf()
@@ -89,7 +91,7 @@ function fire2012Cpp(ctx: EmitContext): void {
   // size, so both become runtime reads of one local.
   const spread = `_fireSpread_${id}`
   const spreadDecl = `    int ${spread}=(int)roundf(constrain(${nanZeroCpp(f('turbulence', 'turbulence', 1))},0.0f,2.0f));`
-  const mirrorP = Boolean(p.mirror)
+  const mirror = sw('mirror', false)
   const seedP = Math.max(0, Math.round(Number(p.seed ?? 0)))
   const { P, S } = fireGridCpp(direction)
   const HB = `_heat_${id}`
@@ -123,14 +125,14 @@ function fire2012Cpp(ctx: EmitContext): void {
   const { x: fx, y: fy } = fireXYCpp(direction, '_p', '_s')
   ln(`      ${ob}[(${fy})*WIDTH+(${fx})] = ColorFromPalette(${pal}, ${HB}[_p][_s], 255, ${paletteBlendCpp('amount')});`)
   ln(`    }`)
-  if (mirrorP) fireMirrorCpp(ln, direction, ob)
+  fireMirrorCpp(ln, mirror, direction, ob)
   ln(`  }`)
 }
 
 const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
   Fire(ctx) {
     if (fireStyle(ctx.p.fireStyle) === 'fire2012') { fire2012Cpp(ctx); return }
-    const { node, id, p, ln, f, ownBuf, paletteExpr, needsT } = ctx
+    const { node, id, p, ln, f, sw, ownBuf, paletteExpr, needsT } = ctx
     const ob = ownBuf()
     const intensity = f('intensity', 'intensity', 0.7)
     const cooling = f('cooling', 'cooling', 55)
@@ -145,7 +147,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     // size, so both become runtime reads of one local.
     const spread = `_fireSpread_${id}`
     const spreadDecl = `    int ${spread}=(int)roundf(constrain(${nanZeroCpp(f('turbulence', 'turbulence', 1))},0.0f,2.0f));`
-    const mirrorP = Boolean(p.mirror)
+    const mirror = sw('mirror', false)
     const seedP = Math.max(0, Math.round(Number(p.seed ?? 0)))
     const { P, S } = fireGridCpp(direction)
     const HB = `_fireHeat_${id}`
@@ -186,7 +188,7 @@ const SIMULATIONS_BASE_EMITTERS: NodeEmitters = {
     } else ln(`      uint8_t _h=${HB}[_p][_s]; CRGB _c=ColorFromPalette(${pal}, _h, 255, ${paletteBlendCpp('amount')});`)
     ln(`      ${ob}[(${fy})*WIDTH+(${fx})] = _c;`)
     ln(`    }`)
-    if (mirrorP) fireMirrorCpp(ln, direction, ob)
+    fireMirrorCpp(ln, mirror, direction, ob)
     ln(`  }`)
   },
   Particles({ node, id, p, ln, f, ownBuf, width, height, paletteExpr, needsT }) {

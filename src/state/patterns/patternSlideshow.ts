@@ -92,6 +92,10 @@ export interface SlideshowWiredTiming {
   beatSource?: boolean
   /** A wired Audio Reactive, which takes over from the switch on the node. */
   audioReactive?: boolean | null
+  /** The timing switches, wired. They still need Audio Reactive on. */
+  beatTransitions?: boolean | null
+  energyPacing?: boolean | null
+  dwellsAndBursts?: boolean | null
 }
 
 /** The longest hold the firmware's unsigned millisecond clock can count. */
@@ -120,9 +124,9 @@ export function slideshowSettings(
     // A transition of zero is a cut the user asked for, so it is left alone
     // rather than floored up to a minimum they did not.
     transitionSec: seconds(wired.transitionSec, props.transitionSec, SLIDESHOW_DEFAULT_TRANSITION_SEC),
-    beatTransitions: audioReactive && props.beatTransitions === true && wired.beatSource !== false,
-    energyPacing: audioReactive && props.energyPacing === true,
-    dwellsAndBursts: audioReactive && props.dwellsAndBursts === true,
+    beatTransitions: audioReactive && (wired.beatTransitions ?? props.beatTransitions === true) && wired.beatSource !== false,
+    energyPacing: audioReactive && (wired.energyPacing ?? props.energyPacing === true),
+    dwellsAndBursts: audioReactive && (wired.dwellsAndBursts ?? props.dwellsAndBursts === true),
     audioReactive,
     seed: Number.isFinite(seed) ? Math.max(0, seed) : 0,
   }

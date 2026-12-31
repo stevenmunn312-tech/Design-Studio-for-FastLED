@@ -42,6 +42,7 @@ let run = 0
 const presetField = (props: Record<string, unknown>, t: number): number[] => {
   const key = `noise-preset-${run++}`
   const ctx = {
+    input: (_id: string, _port: string, fallback: unknown) => fallback,
     num: (_id: string, _port: string, p: Record<string, unknown>, k: string, fallback: number) => Number(p[k] ?? fallback),
     pal: () => 'rainbow', W, H, stateKey: () => key, t,
   } as unknown as EvalContext

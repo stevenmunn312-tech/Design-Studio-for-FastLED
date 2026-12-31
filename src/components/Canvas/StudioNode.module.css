@@ -517,7 +517,8 @@
 
 .portRow.connectionCompatible,
 .propRow.connectionCompatible {
-  background: color-mix(in srgb, var(--success, var(--paint-56f39a)) 8%, transparent);
+  background: color-mix(in srgb, var(--success, var(--paint-56f39a)) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success, var(--paint-56f39a)) 55%, transparent);
 }
 
 .portRow.connectionNeedsAdapter,
@@ -611,6 +612,11 @@ span.connectionBlocked {
 .propRow.gated .propKey,
 .propRow.gated .propVal {
   opacity: 0.4;
+}
+
+/* A greyed setting still takes the wire, so its name reads as plainly as the rest. */
+.propRow.gated.connectionCompatible .propKey {
+  opacity: 1;
 }
 
 .propRow :disabled {

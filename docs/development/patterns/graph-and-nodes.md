@@ -185,7 +185,20 @@ except the live ones. Design: [preview worker](../../design/preview-worker.md).
   `buildEvalMaps`) and `cppGenerator.ts`'s `floatIntoBool` emits the same `>= 0.5f`
   in `boolExpr` and `floatExpr` (`FLOAT_TO_BOOL_THRESHOLD`, `nodeLibrary.ts`), so
   `num()`/`f()` see 0 or 1 on both sides. A Kick envelope wired to a Beat once
-  fired every frame of its tail. The control graph refuses float into bool.
+  fired every frame of its tail.
+- **What a new wire may drop on is narrower than what a wire may carry.**
+  `wireDropRefusal` (`nodeLibrary.ts`) is the one rule for drops, the drag
+  highlight, Create Input and splicing. A bool drops on another bool, and on a
+  number only where on and off read as 1 and 0 (`ON_OFF_VALUE_INPUTS`: Math, Smooth
+  and the like), so Toggle into Smooth into Brightness fades and Toggle into Min Time
+  is refused. A float drops on a trigger (`TRIGGER_INPUTS`), never on a switch.
+  `portsCompatible` stays wider, so a saved wire keeps working. The control graph
+  converts on the inputs the rule allows and refuses the rest.
+- **A wireable switch** declares a bool port with the property's own key. The preview
+  reads `input(id, key, setting)`; the emitter reads `sw(key, default)`, a plain
+  boolean while unwired and the wire's C++ when wired. `pickCpp`, `whenCpp` and
+  `bothCpp` (`cppLiterals.ts`) turn it into code and leave the unwired sketch as it
+  was. Rows that depend on the switch check `wiredInputs` in `isPropertyEnabled`.
 - A pattern group open on the canvas is evaluated on its own, with no Group node
   and no LED output. `LEDPreview.tsx` shows the subgraph's Group Output frame
   whenever the active graph has no LED output, and binds the project's live audio

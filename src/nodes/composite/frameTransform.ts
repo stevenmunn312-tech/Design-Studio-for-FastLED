@@ -16,6 +16,7 @@
  * speed clock by the evaluator and emitter; the scale rate breathes between
  * double and half size (./transformZoom.ts). The kernels here take the totals.
  */
+import { whenCpp, type SwitchCpp } from '../../codegen/cppLiterals'
 import type { FrameEdgeMode } from '../../state/evaluator/frames'
 
 export const FRAME_TRANSFORM_MODES = ['exact', 'smooth'] as const
@@ -95,8 +96,8 @@ export function exactSource(x: number, y: number, f: ExactTransformFrame): numbe
  */
 export interface ExactTransformCppSpec {
   turns: number | string
-  flipX: boolean
-  flipY: boolean
+  flipX: SwitchCpp
+  flipY: SwitchCpp
   offsetX: string | null
   offsetY: string | null
 }
@@ -116,8 +117,8 @@ export function exactTransformCpp(spec: ExactTransformCppSpec): { frame: string[
     `int _px=${px},_py=${py};`,
     'float _u=WIDTH>1?(float)_px/(WIDTH-1):0.0f,_v=HEIGHT>1?(float)_py/(HEIGHT-1):0.0f;',
   ]
-  if (spec.flipX) pixel.push('_u=1.0f-_u;')
-  if (spec.flipY) pixel.push('_v=1.0f-_v;')
+  const flips = [whenCpp(spec.flipX, '_u=1.0f-_u;'), whenCpp(spec.flipY, '_v=1.0f-_v;')]
+  pixel.push(...flips.filter((line) => line !== null))
   const turn = '{ float _nu=_v; _v=1.0f-_u; _u=_nu; }'
   if (runtimeTurns) pixel.push(`for(int _q=0;_q<_ftK;_q++) ${turn}`)
   else for (let k = 0; k < (spec.turns as number); k++) pixel.push(turn)
@@ -166,8 +167,8 @@ export const DEG_TO_RAD = 0.01745329252
 export interface SmoothTransformCppSpec {
   degrees: string | null
   scale: string | null
-  flipX: boolean
-  flipY: boolean
+  flipX: SwitchCpp
+  flipY: SwitchCpp
   offsetX: string | null
   offsetY: string | null
 }
@@ -184,8 +185,8 @@ export function smoothTransformCpp(spec: SmoothTransformCppSpec): { frame: strin
   const rx = spec.offsetX !== null ? '_x-_ftOx-_ftCx' : '_x-_ftCx'
   const ry = spec.offsetY !== null ? '_y-_ftOy-_ftCy' : '_y-_ftCy'
   const pixel = [`float _rx=${rx},_ry=${ry};`]
-  if (spec.flipX) pixel.push('_rx=-_rx;')
-  if (spec.flipY) pixel.push('_ry=-_ry;')
+  const flips = [whenCpp(spec.flipX, '_rx=-_rx;'), whenCpp(spec.flipY, '_ry=-_ry;')]
+  pixel.push(...flips.filter((line) => line !== null))
   const across = spec.degrees !== null ? '(_rx*_ftCo+_ry*_ftSi)' : '_rx'
   const down = spec.degrees !== null ? '(_ry*_ftCo-_rx*_ftSi)' : '_ry'
   const per = spec.scale !== null ? '/_ftS' : ''

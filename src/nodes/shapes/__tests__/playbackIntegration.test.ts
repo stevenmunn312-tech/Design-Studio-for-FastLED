@@ -58,6 +58,7 @@ describe('late setting changes', () => {
     const red = (t: number, rate: number) => {
       const ctx = {
         elapsedT: t, W: 1, H: 1, stateKey: (id: string) => id,
+        input: (_id: string, _port: string, fallback: unknown) => fallback,
         num: (_id: string, key: string, _p: unknown, _prop: string, fallback: number) => (key === 'playbackRate' ? rate : fallback),
       } as unknown as EvalContext
       return (SHAPES_EVALUATORS.Image!(ctx, 'img', { animation }, {} as StudioNode, 'Image').frame as RGB[][])[0][0].r

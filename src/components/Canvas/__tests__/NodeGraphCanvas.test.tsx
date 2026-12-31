@@ -422,6 +422,13 @@ describe('NodeGraphCanvas start screen', () => {
           outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
         },
       },
+      {
+        id: 'toggle', type: 'studioNode', position: { x: 0, y: 200 },
+        data: {
+          nodeType: 'Trigger', label: 'Toggle', category: 'math', properties: { triggerOp: 'toggle' },
+          inputs: [], outputs: [{ id: 'out', label: 'Out', dataType: 'bool' }],
+        },
+      },
     ], [])
     getNodeMock.mockImplementation((id: string) =>
       useGraphStore.getState().nodes.find((node) => node.id === id))
@@ -473,7 +480,15 @@ describe('NodeGraphCanvas start screen', () => {
     onConnectStart({}, { nodeId: 'pot', handleId: 'value', handleType: 'source' })
     onConnectEnd(new MouseEvent('mouseup', { clientX: 30, clientY: 30 }), { toHandle: null })
     expect(useGraphStore.getState().edges).toHaveLength(1)
-    expect(useUiStore.getState().statusText).toContain('cannot drive')
+    expect(useUiStore.getState().statusText).toContain('cannot connect')
+
+    // Nor can an on/off wire set one, and the row stays unexposed.
+    row.setAttribute('data-property-input', 'juggle|size')
+    row.setAttribute('data-property-type', 'float')
+    onConnectStart({}, { nodeId: 'toggle', handleId: 'out', handleType: 'source' })
+    onConnectEnd(new MouseEvent('mouseup', { clientX: 30, clientY: 30 }), { toHandle: null })
+    expect(useGraphStore.getState().edges).toHaveLength(1)
+    expect(useUiStore.getState().statusText).toBe('An on/off wire cannot set a number.')
 
     pointer.mockRestore()
     row.remove()

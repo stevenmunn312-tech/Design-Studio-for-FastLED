@@ -48,7 +48,7 @@ import { CUSTOM_FONT_CPP_BLOCK, fontCppHelper } from '../nodes/shared/fontCpp'
 import { DEFAULT_FONT_ID, TEXT_FONT_IDS } from '../nodes/shared/font'
 import { buildXYTable } from '../state/output/xyLayout'
 import { SHAPE_COUNT_MACRO, shapeCopyCpp, shapeCountDefineCpp, shapeMapFor, shapeTableCpp, shapeTableName } from './output/shapeMapCpp'
-import { cppComment, floatLit } from './cppLiterals'
+import { bothCpp, type SwitchCpp, cppComment, floatLit } from './cppLiterals'
 import { sanitizePin } from './hardwarePins'
 import { bufferAliasCpp, parseBufferAlias, parseBufferDecl, type RenderBufferType } from './renderBuffers'
 import { applyEntryReset, entrySlotCpp, persistentBuffer, type PersistentBuffer } from './player/entryReset'
@@ -207,13 +207,17 @@ function showInfo(nodes: StudioNode[], edges: StudioEdge[], engineId?: string): 
   const steps = asPatternSteps(props(master).sequence, patternIds)
   // The evaluator reads the same resolver, so a preview that fades for a second
   // and a device that cuts cannot be built from one graph.
+  const wired = (port: string) => edges.some((edge) => edge.target === master.id && edge.targetHandle === port) || null
   const settings = slideshowSettings(props(master), {
     // Beat Transitions needs a Beat wire or the Audio wire's detector; with
     // neither the node shows the row disabled, and the show runs on its timer.
     beatSource: edges.some((edge) => edge.target === master.id
       && (edge.targetHandle === 'beat' || edge.targetHandle === 'audio')),
-    // Wired, everything that listens is compiled in and the wire gates it live.
-    audioReactive: edges.some((edge) => edge.target === master.id && edge.targetHandle === 'audioReactive') || null,
+    // Wired, everything a switch turns on is compiled in and the wire gates it live.
+    audioReactive: wired('audioReactive'),
+    beatTransitions: wired('beatTransitions'),
+    energyPacing: wired('energyPacing'),
+    dwellsAndBursts: wired('dwellsAndBursts'),
   })
   // A sequence walks one list, so it does not run across two sets. Validation
   // refuses the pair; the preview plays Random too.
@@ -1317,7 +1321,16 @@ export function generateShowSketch(
   const gateExpr = controls.timingInputs.audioReactive
   const reactive = gateExpr && (slideshowAudioAvailable || beatGated || countBeats || (holdTiming && info.dwellsAndBursts))
     ? SHOW_REACTIVE : null
-  const pacingOptions = { energyPacing: info.energyPacing && timingAudio, dwellsAndBursts: info.dwellsAndBursts, gate: reactive }
+  /** A timing switch the show uses: on for good, or its wire. */
+  const timingSwitch = (port: 'beatTransitions' | 'energyPacing' | 'dwellsAndBursts', used: boolean): SwitchCpp =>
+    used && (controls.timingInputs[port] ?? true)
+  const pacingOptions = {
+    energyPacing: timingSwitch('energyPacing', info.energyPacing && timingAudio),
+    dwellsAndBursts: timingSwitch('dwellsAndBursts', info.dwellsAndBursts),
+    gate: reactive,
+  }
+  // Whether changes wait for beats now: Beat Transitions while Audio Reactive is on.
+  const beatOn = bothCpp(timingSwitch('beatTransitions', info.beatTransitions), reactive ?? true)
   const muted = reactive && slideshowAudioAvailable
     ? mutedAudioCpp([...renderers.helpers, ...renderers.functions], reactive)
     : { before: [], after: [] }
@@ -1705,8 +1718,8 @@ export function generateShowSketch(
   // Read every pass, so a wired Min, Max or Transition moves the show live.
   const transDur = controls.timingInputs.transitionSec ? 'transitionMs' : String(transMs)
   const holdDue = pacing ? 'paceHoldMs()' : String(dwellMs)
-  // With the gate off a hold ends on its timer, as it does without Audio Reactive.
-  const beatDue = beatGated ? (reactive ? ` && (beatEdge || !${reactive})` : ' && beatEdge') : ''
+  // With Audio Reactive or Beat Transitions off a hold ends on its timer.
+  const beatDue = beatGated ? (typeof beatOn === 'string' ? ` && (beatEdge || !${beatOn})` : ' && beatEdge') : ''
   const paceNext = pacing ? ` ${pacing.next}` : ''
   const paceReset = pacing ? ' paceReset();' : ''
   // Sequential starts at the top of the collection, because a slideshow whose
@@ -1740,7 +1753,7 @@ export function generateShowSketch(
     L.push('')
   }
   if (sequenceActive) {
-    L.push(sequenceTableCpp(info.steps, countBeats && reactive ? 'gated' : countBeats))
+    L.push(sequenceTableCpp(info.steps, countBeats && typeof beatOn === 'string' ? 'gated' : countBeats))
     L.push('')
   }
   const weightedNext = pick.needsTable ? inSet(`patternPick(${curInSet}, 1, 0, 0)`) : nextPattern
@@ -1931,11 +1944,11 @@ export function generateShowSketch(
     const seqTimeDue = 'now - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])'
     const seqBeatDue = (table: string) => `beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&${table}[seqStep])`
     const seqHoldDue = !countBeats ? seqTimeDue
-      : reactive ? `(${reactive} ? (${seqBeatDue('seqHoldBeats')}) : (${seqTimeDue}))`
+      : typeof beatOn === 'string' ? `(${beatOn} ? (${seqBeatDue('seqHoldBeats')}) : (${seqTimeDue}))`
         : seqBeatDue('seqHoldMs')
     // Next and Previous do not wait out a transition; a hold coming due does.
     L.push(`  bool seqDue = ${locked(`(seqDelta != 0 || (!transitioning && ${seqHoldDue}))`)};`)
-    if (countBeats) L.push(`  if (!seqDue && !transitioning && beatEdge${reactive ? ` && ${reactive}` : ''}) seqBeats++;`)
+    if (countBeats) L.push(`  if (!seqDue && !transitioning && beatEdge${typeof beatOn === 'string' ? ` && ${beatOn}` : ''}) seqBeats++;`)
     L.push('  if (seqDue) {')
     L.push('    if (seqDelta != 0) {')
     L.push('      int nextStep = (int)seqStep + seqDelta;')

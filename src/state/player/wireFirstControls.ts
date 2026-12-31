@@ -75,6 +75,8 @@ export function touchControlPlan(
   portId: string,
   properties: Record<string, unknown>,
   driven = false,
+  /** Which of the node's inputs are wired, so a row a wired switch can turn on is not refused. */
+  wiredInputs?: ReadonlySet<string>,
 ): TouchControlPlan {
   // Both kinds, because both are things a finger can drive: a property input
   // takes a value, an action input takes a press. Controllable, not merely
@@ -109,7 +111,8 @@ export function touchControlPlan(
   // A colour held in three channels is switched on and off as one; its red
   // channel answers for all three.
   const backing = input.propertyKey ?? input.channels?.[0]
-  if (backing && !isPropertyEnabled(nodeType, backing, properties)) {
+  if (backing && !isPropertyEnabled(nodeType, backing, properties)
+    && !(wiredInputs && isPropertyEnabled(nodeType, backing, properties, wiredInputs))) {
     return {
       ok: false,
       refusal: {
@@ -638,6 +641,7 @@ export function displayControlInertReason(
   widget: DisplayWidget,
   edge: Pick<StudioEdge, 'target' | 'targetHandle'> | undefined,
   nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[] = [],
 ): DisplayControlInertReason | null {
   if (!displayWidgetIsControl(widget.type)) return null
   if (!edge) return widget.bounds === undefined ? 'unplaced' : 'unconnected'
@@ -651,6 +655,8 @@ export function displayControlInertReason(
     target.data.nodeType,
     edge.targetHandle,
     target.data.properties as Record<string, unknown>,
+    target.id,
+    edges,
   ) ? 'target-disabled' : null
 }
 
@@ -659,9 +665,10 @@ export function displayControlWiresInertReason(
   widget: DisplayWidget,
   wires: readonly Pick<StudioEdge, 'target' | 'targetHandle'>[],
   nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[] = [],
 ): DisplayControlInertReason | null {
   if (wires.length === 0) return displayControlInertReason(widget, undefined, nodes)
-  const reasons = wires.map((edge) => displayControlInertReason(widget, edge, nodes))
+  const reasons = wires.map((edge) => displayControlInertReason(widget, edge, nodes, edges))
   return reasons.includes(null) ? null : reasons[0]
 }
 
@@ -707,6 +714,7 @@ export function touchControlDisplayId(
 export function touchControlWireInert(
   state: {
     nodes: readonly StudioNode[]
+    edges?: readonly StudioEdge[]
     displayDocuments: Readonly<Record<string, DisplayDocument>>
   },
   source: string,
@@ -723,7 +731,7 @@ export function touchControlWireInert(
     ? state.displayDocuments[displayId]?.widgets.find((entry) => entry.id === port.widgetId)
     : undefined
   if (!widget) return null
-  return displayControlInertReason(widget, { target, targetHandle }, state.nodes) !== null
+  return displayControlInertReason(widget, { target, targetHandle }, state.nodes, state.edges) !== null
 }
 
 /**

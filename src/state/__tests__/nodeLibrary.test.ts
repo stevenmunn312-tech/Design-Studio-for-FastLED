@@ -49,7 +49,7 @@ describe('nodeLibrary', () => {
     const playerActions = playerControlActionPortsFor('player').map((port) => port.id)
     expect(player.inputs.map((input) => input.id)).toEqual([
       'audio', 'controls', 'patternset', 'transitions', 'particleFx',
-      'beat', 'volume', 'minTime', 'maxTime', 'transitionSec',
+      'beat', 'volume', 'minTime', 'maxTime', 'transitionSec', 'beatTransitions', 'energyPacing', 'dwellsAndBursts',
       ...playerActions,
     ])
     expect(player.actionInputs).toEqual(playerActions)
@@ -415,7 +415,7 @@ describe('nodeLibrary', () => {
       'bass', 'mids', 'treble', 'beat', 'paletteIn',
       'flowSpeed', 'flowStrength', 'flowScale',
       'xSpeed', 'xStrength', 'xScale', 'ySpeed', 'yStrength', 'yScale',
-      'displacement', 'endpointSpeed', 'colorSpeed', 'trailLength', 'audio',
+      'displacement', 'endpointSpeed', 'colorSpeed', 'trailLength', 'independentAxes', 'audio',
     ])
     expect(trails?.defaultProperties).toMatchObject({
       injectionMode: 'Moving Line', flowMode: 'Scrolling',
@@ -510,7 +510,7 @@ describe('nodeLibrary', () => {
     expect(visualizer?.inputs.map((p) => p.id)).toEqual([
       'audio', 'paletteIn',
       'gain', 'smoothing', 'tilt', 'peakHold', 'peakGravity', 'waterfallSpeed',
-      'bass', 'mids', 'treble', 'reactivity', 'speed',
+      'bass', 'mids', 'treble', 'reactivity', 'speed', 'mirror',
     ])
     // `bands` sizes the emitted band array, so it has no socket.
     expect(visualizer?.inputs.map((p) => p.id)).not.toContain('bands')
@@ -606,7 +606,7 @@ describe('nodeLibrary', () => {
   it('Saturation carries the old Color Boost as Keep Brightness', () => {
     expect(NODE_LIBRARY.some((n) => n.type === 'ColorBoost')).toBe(false)
     const sat = NODE_LIBRARY.find((n) => n.type === 'Saturation')
-    expect(sat?.inputs.map((p) => p.id)).toEqual(['frame', 'amount'])
+    expect(sat?.inputs.map((p) => p.id)).toEqual(['frame', 'amount', 'keepBrightness'])
     expect(sat?.defaultProperties).toEqual({ amount: 1, keepBrightness: false })
     expect(propertyMeta('Saturation', 'amount')).toMatchObject({ control: 'slider', min: 0, max: 2 })
   })

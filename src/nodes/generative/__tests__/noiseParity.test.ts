@@ -22,6 +22,7 @@ let run = 0
 function previewFields(props: Record<string, unknown>, times: number[]): number[][] {
   const key = `noise-parity-${run++}`
   const ctx = {
+    input: (_id: string, _port: string, fallback: unknown) => fallback,
     num: (_id: string, _port: string, p: Record<string, unknown>, k: string, fallback: number) => Number(p[k] ?? fallback),
     pal: () => [{ r: 0, g: 0, b: 0 }, { r: 255, g: 255, b: 255 }],
     W, H,
@@ -101,6 +102,7 @@ describe('Noise preview/firmware parity', () => {
 function previewPlasmaLevels(props: Record<string, unknown>, times: number[]): number[][] {
   const key = `plasma-parity-${run++}`
   const ctx = {
+    input: (_id: string, _port: string, fallback: unknown) => fallback,
     num: (_id: string, _port: string, p: Record<string, unknown>, k: string, fallback: number) => Number(p[k] ?? fallback),
     pal: () => [{ r: 0, g: 0, b: 0 }, { r: 255, g: 255, b: 255 }],
     W, H,

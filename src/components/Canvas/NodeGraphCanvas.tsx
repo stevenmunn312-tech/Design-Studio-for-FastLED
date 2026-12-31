@@ -38,7 +38,7 @@ import { findSignalRangeHints } from '../../utils/validateGraph'
 import { useUiStore, visibleLiveTouchScreen } from '../../state/uiStore'
 import { DEFAULT_PREVIEW_WIDTH, DEFAULT_SIDEBAR_WIDTH } from '../../state/layoutPresets'
 import { usePatternLibrary, withRegisteredGroups } from '../../state/patterns/patternLibrary'
-import { NODE_LIBRARY, CATEGORY_COLOR, nodeDisplayLabel, portsCompatible, spliceTargetPorts } from '../../state/nodeLibrary'
+import { NODE_LIBRARY, CATEGORY_COLOR, nodeDisplayLabel, spliceTargetPorts, wireDropRefusal } from '../../state/nodeLibrary'
 import { debugConnectionVerdict, type DebugPart } from '../../state/debug/debugProfiles'
 import { exposableInputsFor, exposedNodeInputs } from '../../state/propertyInputs'
 import { drawnOutputs } from '../../state/outputFolding'
@@ -635,7 +635,7 @@ function NodeGraphCanvasInner() {
       const dstPort = dstData.inputs?.find((p) => p.id === connection.targetHandle)
 
       if (!srcPort || !dstPort) return true
-      return portsCompatible(srcPort.dataType, dstPort.dataType)
+      return wireDropRefusal(srcPort.dataType, String(dstData.nodeType ?? ''), dstPort) === null
     },
     [getNode]
   )
@@ -796,8 +796,13 @@ function NodeGraphCanvasInner() {
             )
             return
           }
-          if (!portsCompatible(origin.dataType, property.dataType)) {
-            setStatus(`${origin.dataType} cannot drive a ${property.dataType} property`, 'error')
+          const refusal = wireDropRefusal(
+            origin.dataType,
+            String((getNode(property.nodeId)?.data as { nodeType?: string } | undefined)?.nodeType ?? ''),
+            { id: property.portId, dataType: property.dataType },
+          )
+          if (refusal) {
+            setStatus(refusal, 'error')
             return
           }
           setNodeInputExposed(property.nodeId, property.portId, true)
@@ -836,10 +841,15 @@ function NodeGraphCanvasInner() {
         return
       }
       if (state && !state.isValid) {
-        setStatus('Incompatible port types — connection blocked', 'error')
+        const target = state.toHandle?.type === 'target'
+          ? getNode(state.toHandle.nodeId)?.data as { nodeType?: string; inputs?: { id: string; dataType: string }[] } | undefined
+          : undefined
+        const port = target?.inputs?.find((entry) => entry.id === state.toHandle?.id)
+        const refusal = origin && port ? wireDropRefusal(origin.dataType, String(target?.nodeType ?? ''), port) : null
+        setStatus(refusal ?? 'Incompatible port types — connection blocked', 'error')
       }
     },
-    [setStatus, screenToFlowPosition, setNodeInputExposed, handleConnect, setConnectionDrag]
+    [setStatus, screenToFlowPosition, setNodeInputExposed, handleConnect, setConnectionDrag, getNode]
   )
 
   // After the picker adds + auto-wires a node from a dropped noodle, nudge the
@@ -1084,7 +1094,10 @@ function NodeGraphCanvasInner() {
       const inType = (tN.data as { inputs?: Array<{ id: string; dataType: string }> }).inputs
         ?.find((p) => p.id === edge.targetHandle)?.dataType
       if (!outType || !inType) continue
-      const ports = spliceTargetPorts(def, outType, inType)
+      const ports = spliceTargetPorts(def, outType, inType, {
+        nodeType: String((tN.data as { nodeType?: string }).nodeType ?? ''),
+        portId: edge.targetHandle ?? '',
+      })
       if (ports) {
         const category = (sN.data as { category?: string }).category ?? 'output'
         best = {

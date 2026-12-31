@@ -11,7 +11,7 @@ import { usesShims } from '../shared/fastledShims'
 import { fieldFormulaCpp, fieldFormulaReadsPrev } from '../shared/formulaLang'
 import type { NodeEmitters } from '../../codegen/emitContext'
 import { withOwnRandom } from '../../codegen/nodeRandomCpp'
-import { seedProp, floatLit } from '../../codegen/cppLiterals'
+import { seedProp, floatLit, pickCpp } from '../../codegen/cppLiterals'
 import { wrapXBlockLines } from '../../codegen/helpers/wrapXHelperCpp'
 import { fieldRangeCpp, frameToFieldConversion, pixelToFieldCpp } from '../../state/evaluator/frames'
 import { noiseContrastCpp, noiseContrastOf, noiseShape, noiseShapeCpp, worleyMode } from '../../state/evaluator/noiseShape'
@@ -74,7 +74,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
   },
   // The Noise node's own blocks (generative/noiseFieldCpp.ts), written to the
   // field buffer with no palette.
-  FieldNoise({ id, p, ln: emitLine, f, ownField, needsT, needsWrapX, needsWorley, needsSimplex }) {
+  FieldNoise({ id, p, ln: emitLine, f, sw, ownField, needsT, needsWrapX, needsWorley, needsSimplex }) {
     needsT.v = true
     const block: string[] = []
     const ln = (line: string) => { block.push(line) }
@@ -85,12 +85,9 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
       speed: rateCpp(f('speed', 'speed', 0.25), NOISE_SPEED_MAX[shared]),
       scale: rateCpp(f('scale', 'scale', 0.3), NOISE_SCALE_MAX[shared]),
     })
-    if (p.wrapX === true) {
-      needsWrapX.v = true
-      for (const line of wrapXBlockLines(block, of)) emitLine(line)
-    } else {
-      for (const line of block) emitLine(line)
-    }
+    const wrapX = sw('wrapX', false)
+    if (wrapX !== false) needsWrapX.v = true
+    for (const line of wrapXBlockLines(block, of, wrapX)) emitLine(line)
     // Contrast, then shape, as the preview applies them; neither is emitted at rest.
     const contrast = noiseContrastOf(p.contrast)
     const shape = noiseShape(p.noiseShape)
@@ -267,9 +264,9 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`    for(int _it=0;_it<_iters;_it++) _turingStep(${A}a,${A}p,WIDTH,HEIGHT,${A}r,${radii.length},_step);`)
     ln(`    for(int _i=0;_i<NUM_LEDS;_i++) ${of}[_i]=constrain((${A}a[_i]+1.0f)*0.5f,0.0f,1.0f); }`)
   },
-  WaveSim({ node, id, p, ln, f, ownField, boolExpr, edges, floatExpr, needsT }) {
+  WaveSim({ node, id, p, ln, f, sw, ownField, boolExpr, edges, floatExpr, needsT }) {
     needsT.v = true
-    const wrapEdges = p.wrapEdges !== false, halfDuplex = p.halfDuplex === true
+    const wrapEdges = sw('wrapEdges', true), halfDuplex = p.halfDuplex === true
     const of = ownField()
     const trig = boolExpr(node.id, 'trigger')
     const speed = `max(1,min(12,(int)floorf(${nanZeroCpp(f('speed', 'speed', 4))})))`
@@ -297,8 +294,8 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     const frames = passStepFramesCpp(ln, `${phaseTag(id)}_steps`, passFramesCpp(ln, phaseTag(id)))
     ln(`    int _wsIters=${speed}*${frames};`)
     ln(`    for(int _it=0;_it<_wsIters;_it++){`)
-    ln(`      for(int _y=0;_y<HEIGHT;_y++){ int _ym=${wrapEdges ? '((_y-1+HEIGHT)%HEIGHT)' : 'max(_y-1,0)'}*WIDTH,_yp=${wrapEdges ? '((_y+1)%HEIGHT)' : 'min(_y+1,HEIGHT-1)'}*WIDTH,_yr=_y*WIDTH;`)
-    ln(`        for(int _x=0;_x<WIDTH;_x++){ int _xm=${wrapEdges ? '(_x-1+WIDTH)%WIDTH' : 'max(_x-1,0)'},_xp=${wrapEdges ? '(_x+1)%WIDTH' : 'min(_x+1,WIDTH-1)'},_i=_yr+_x; float _avg=(${A}c[_ym+_x]+${A}c[_yp+_x]+${A}c[_yr+_xm]+${A}c[_yr+_xp])*0.5f; ${A}n[_i]=constrain((_avg-${A}p[_i])*${dampL},-1.0f,1.0f); } }`)
+    ln(`      for(int _y=0;_y<HEIGHT;_y++){ int _ym=${pickCpp(wrapEdges, '((_y-1+HEIGHT)%HEIGHT)', 'max(_y-1,0)')}*WIDTH,_yp=${pickCpp(wrapEdges, '((_y+1)%HEIGHT)', 'min(_y+1,HEIGHT-1)')}*WIDTH,_yr=_y*WIDTH;`)
+    ln(`        for(int _x=0;_x<WIDTH;_x++){ int _xm=${pickCpp(wrapEdges, '(_x-1+WIDTH)%WIDTH', 'max(_x-1,0)')},_xp=${pickCpp(wrapEdges, '(_x+1)%WIDTH', 'min(_x+1,WIDTH-1)')},_i=_yr+_x; float _avg=(${A}c[_ym+_x]+${A}c[_yp+_x]+${A}c[_yr+_xm]+${A}c[_yr+_xp])*0.5f; ${A}n[_i]=constrain((_avg-${A}p[_i])*${dampL},-1.0f,1.0f); } }`)
     ln(`      ::memcpy(${A}p,${A}c,sizeof(${A}p)); ::memcpy(${A}c,${A}n,sizeof(${A}c)); }`)
     ln(`    float _peak=0.0f; for(int _i=0;_i<NUM_LEDS;_i++) _peak=max(_peak,fabsf(${A}c[_i]));`)
     ln(`    if(_peak<0.002f){ _wsInject_${id}(${at(`${A}pulse`)},${impulseL}*0.6f);${next} }`)
@@ -340,11 +337,11 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`    for(int _i=0;_i<NUM_LEDS;_i++){ ${dye}[_i]=constrain(${A}d[_i],0.0f,1.0f);${vel(ovx, 'u')}${vel(ovy, 'v')} }`)
     ln(`  }`)
   },
-  FractalField({ p, ln, f, ownField }) {
+  FractalField({ p, ln, f, sw, ownField }) {
     const of = ownField()
     const type = fractalType(p.fractalType)
     const [ox, oy] = FRACTAL_ORIGIN[type]
-    const smooth = p.smooth !== false
+    const smooth = sw('smooth', true)
     ln(`  { // Fractal (${type})`)
     ln(`    int _it=constrain((int)floorf(${nanZeroCpp(f('iterations', 'iterations', 32))}),${FRACTAL_ITERATIONS_MIN},${FRACTAL_ITERATIONS_MAX});`)
     ln(`    float _zm=powf(2.0f,constrain(${nanZeroCpp(f('depth', 'depth', 0))},${floatLit(FRACTAL_DEPTH_MIN)},${floatLit(FRACTAL_DEPTH_MAX)})),_sc=${floatLit(FRACTAL_VIEW)}/_zm/(fminf((float)WIDTH,(float)HEIGHT)*0.5f);`)
@@ -371,7 +368,7 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
       if (type === 'burningShip') ln(`        _zr=fabsf(_zr); _zi=fabsf(_zi);`)
       ln(`        float _t=_zr*_zr-_zi*_zi+_kr; _zi=2.0f*_zr*_zi+_ki; _zr=_t;`)
       ln(`        float _m2=_zr*_zr+_zi*_zi;`)
-      ln(`        if(_m2>${floatLit(FRACTAL_BAILOUT2)}){ float _mu=${smooth ? `_n+1.0f-logf(logf(sqrtf(_m2))*${floatLit(Math.LOG2E, 6)})*${floatLit(Math.LOG2E, 6)}` : '(float)_n'}; _val=constrain(_mu/_it,0.0f,1.0f); break; } }`)
+      ln(`        if(_m2>${floatLit(FRACTAL_BAILOUT2)}){ float _mu=${pickCpp(smooth, `_n+1.0f-logf(logf(sqrtf(_m2))*${floatLit(Math.LOG2E, 6)})*${floatLit(Math.LOG2E, 6)}`, '(float)_n')}; _val=constrain(_mu/_it,0.0f,1.0f); break; } }`)
     }
     ln(`      ${of}[_y*WIDTH+_x]=_val; } }`)
   },
@@ -486,17 +483,17 @@ const FIELD_BASE_EMITTERS: NodeEmitters = {
     ln(`      float _a=${av}, _b=${bv};`)
     ln(`      ${of}[_i]=constrain(${expr},0.0f,1.0f);}}`)
   },
-  FieldLevels({ p, ln, f, ownField, srcField }) {
+  FieldLevels({ p, ln, f, sw, ownField, srcField }) {
     const of = ownField()
     const src = srcField('field')
     const steps = Math.max(1, Math.min(16, Math.round(Number(p.steps ?? 1))))
-    const invert = Boolean(p.invert)
+    const invert = sw('invert', false)
     ln(`  { /* FieldLevels */`)
     ln(`    float _low=${f('low', 'low', 0)},_high=${f('high', 'high', 1)};`)
     ln(`    for(int _i=0;_i<NUM_LEDS;_i++){ float _src=${src ? `${src}[_i]` : '0.0f'};`)
     ln(`      float _v=${fieldRangeCpp('_src', '_low', '_high')};`)
     if (steps >= 2) ln(`      _v=roundf(_v*${steps - 1}.0f)/${steps - 1}.0f;`)
-    ln(`      ${of}[_i]=${invert ? '1.0f-_v' : '_v'}; } }`)
+    ln(`      ${of}[_i]=${pickCpp(invert, '1.0f-_v', '_v')}; } }`)
   },
   GradientField({ node, id, p, ln, f, ownField, edges, needsT }) {
     const of = ownField()

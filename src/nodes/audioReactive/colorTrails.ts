@@ -29,13 +29,16 @@ export const COLOR_TRAILS_AXIS_KEYS = ['xSpeed', 'xStrength', 'xScale', 'ySpeed'
  */
 export const COLOR_TRAILS_TRAIL_LENGTH = { min: 0.1, max: 120, step: 0.1, scale: 'log' } as const
 
-/** Whether the axes run apart: the toggle is never wired, so the sketch decides it at generation. */
+/** Whether the axes run apart while nothing is wired into the switch. */
 export function colorTrailsIndependent(properties: Record<string, unknown>): boolean {
   return properties.independentAxes === true
 }
 
-/** The Flow rows while linked, the X and Y rows while independent. */
-export function colorTrailsPropertyEnabled(key: string, properties: Record<string, unknown>): boolean {
+/** The Flow rows while linked, the X and Y rows while independent, and both while a wire decides. */
+export function colorTrailsPropertyEnabled(
+  key: string, properties: Record<string, unknown>, wiredInputs?: ReadonlySet<string>,
+): boolean {
+  if (wiredInputs?.has('independentAxes')) return true
   if ((COLOR_TRAILS_FLOW_KEYS as readonly string[]).includes(key)) return !colorTrailsIndependent(properties)
   if ((COLOR_TRAILS_AXIS_KEYS as readonly string[]).includes(key)) return colorTrailsIndependent(properties)
   return true

@@ -27,7 +27,9 @@ export const SHOW_SELECTION_STEM = 'show'
 
 /** Slideshow timing sockets the controller reads live. */
 const SHOW_TIMING_PORTS = ['minTime', 'maxTime', 'transitionSec'] as const
-export type ShowTimingPort = (typeof SHOW_TIMING_PORTS)[number] | 'beat' | 'audioReactive'
+/** Its switches, read live too. */
+const SHOW_TIMING_SWITCHES = ['beat', 'audioReactive', 'beatTransitions', 'energyPacing', 'dwellsAndBursts'] as const
+export type ShowTimingPort = (typeof SHOW_TIMING_PORTS)[number] | (typeof SHOW_TIMING_SWITCHES)[number]
 
 /** The show's running pattern index, readable from anywhere in the sketch. */
 export const SHOW_PATTERN_INDEX = 'showPatternIndex'
@@ -103,8 +105,7 @@ export function showControlRouting(
       ...(targets.engineId
         ? [
           ...SHOW_TIMING_PORTS.map((port) => ({ nodeId: targets.engineId!, port, type: 'float' as const })),
-          { nodeId: targets.engineId, port: 'beat', type: 'bool' as const },
-          { nodeId: targets.engineId, port: 'audioReactive', type: 'bool' as const },
+          ...SHOW_TIMING_SWITCHES.map((port) => ({ nodeId: targets.engineId!, port, type: 'bool' as const })),
         ]
         : []),
       ...(postChain?.inputs ?? []),
@@ -152,7 +153,7 @@ export function showControlRouting(
     /** Live bounded-control routes feeding Master Speed, if wired. */
     masterSpeedInputExpr: speedNode ? routing.scalarInputs.get(`${speedNode.id}:speed`) ?? null : null,
     /** Wired slideshow timing, by port; absent ports use the property. */
-    timingInputs: Object.fromEntries([...SHOW_TIMING_PORTS, 'beat', 'audioReactive'].map((port) =>
+    timingInputs: Object.fromEntries([...SHOW_TIMING_PORTS, ...SHOW_TIMING_SWITCHES].map((port) =>
       [port, targets.engineId ? routing.scalarInputs.get(`${targets.engineId}:${port}`) : undefined])) as
       Partial<Record<ShowTimingPort, string>>,
     /** Which set a live Pattern Set Switch plays: true is B. Null with no live switch. */

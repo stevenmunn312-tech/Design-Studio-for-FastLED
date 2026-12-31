@@ -5,9 +5,9 @@ import {
   isPaletteBuilderNodeType,
   NODE_LIBRARY,
   PALETTE_BUILDER_NODE_TYPES,
-  portsCompatible,
   propertyMeta,
   spliceTargetPorts,
+  wireDropRefusal,
 } from '../nodeLibrary'
 
 /*
@@ -85,11 +85,11 @@ describe('splice targets', () => {
         for (const target of new Set(def.outputs.map((port) => port.dataType))) {
           const ports = spliceTargetPorts(def, source, target)
           if (!ports) continue
-          const first = def.inputs.find((port) => portsCompatible(source, port.dataType))!
+          const first = def.inputs.find((port) => wireDropRefusal(source, def.type, port) === null)!
           // The override only applies where the source can actually drive it,
           // so a Blend dropped on a float cable still falls back to order.
           const override = def.inputs.find((port) => port.id === def.spliceInput
-            && portsCompatible(source, port.dataType))
+            && wireDropRefusal(source, def.type, port) === null)
           expect(ports.inPort, `${def.type} <- ${source}`).toBe(override?.id ?? first.id)
         }
       }

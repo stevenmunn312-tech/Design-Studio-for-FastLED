@@ -79,8 +79,9 @@ export const SHAPES_DEFINITIONS: NodeDefinition[] = [
       { id: 'r', label: 'R', dataType: 'float' },
       { id: 'g', label: 'G', dataType: 'float' },
       { id: 'b', label: 'B', dataType: 'float' },
+      { id: 'wrap', label: 'Wrap', dataType: 'bool' },
     ],
-    propertyInputs: { x: 'x', y: 'y', scroll: 'scroll', r: 'r', g: 'g', b: 'b' },
+    propertyInputs: { x: 'x', y: 'y', scroll: 'scroll', r: 'r', g: 'g', b: 'b', wrap: 'wrap' },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
       text: 'HELLO', units: 'normalized', x: 0.5, y: 0.5, scroll: 0, wrap: false, r: 0, g: 255, b: 255,
@@ -173,11 +174,14 @@ export const SHAPES_DEFINITIONS: NodeDefinition[] = [
       { id: 'sides', label: 'Sides', dataType: 'float' },
       { id: 'rotation', label: 'Rotation', dataType: 'float' },
       { id: 'thickness', label: 'Thickness', dataType: 'float' },
+      { id: 'filled', label: 'Filled', dataType: 'bool' },
+      { id: 'wrap', label: 'Wrap', dataType: 'bool' },
     ],
     propertyInputs: {
       fill: 'fill', edge: 'edge',
       cx: 'cx', cy: 'cy', size: 'size', aspect: 'aspect',
       sides: 'sides', rotation: 'rotation', thickness: 'thickness',
+      filled: 'filled', wrap: 'wrap',
     },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
@@ -241,10 +245,13 @@ export const SHAPES_DEFINITIONS: NodeDefinition[] = [
       { id: 'r', label: 'R', dataType: 'float' },
       { id: 'g', label: 'G', dataType: 'float' },
       { id: 'b', label: 'B', dataType: 'float' },
+      { id: 'showCircles', label: 'Show Circles', dataType: 'bool' },
+      { id: 'showPen', label: 'Show Pen', dataType: 'bool' },
     ],
     propertyInputs: {
       harmonics: 'harmonics', speed: 'speed', scale: 'scale', thickness: 'thickness',
       persistence: 'persistence', r: 'r', g: 'g', b: 'b',
+      showCircles: 'showCircles', showPen: 'showPen',
     },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
@@ -275,11 +282,13 @@ export const SHAPES_DEFINITIONS: NodeDefinition[] = [
       { id: 'spinZ', label: 'Spin Z (°/s)', dataType: 'float' },
       { id: 'scale', label: 'Scale', dataType: 'float' },
       { id: 'perspectiveStrength', label: 'Perspective', dataType: 'float' },
+      { id: 'depthShade', label: 'Depth Shade', dataType: 'bool' },
     ],
     propertyInputs: {
       r: 'r', g: 'g', b: 'b',
       spinX: 'spinX', spinY: 'spinY', spinZ: 'spinZ',
       scale: 'scale', perspectiveStrength: 'perspectiveStrength',
+      depthShade: 'depthShade',
     },
     outputs: [{ id: 'frame', label: 'Frame', dataType: 'frame' }],
     defaultProperties: {
@@ -376,6 +385,9 @@ export const SHAPES_DEFINITIONS: NodeDefinition[] = [
       { id: 'hueShift', label: 'Hue Shift (°)', dataType: 'float' },
       { id: 'playbackRate', label: 'Playback Rate', dataType: 'float' },
       { id: 'gamma', label: 'Gamma', dataType: 'float' },
+      { id: 'flipX', label: 'Flip X', dataType: 'bool' },
+      { id: 'flipY', label: 'Flip Y', dataType: 'bool' },
+      { id: 'monochrome', label: 'Monochrome', dataType: 'bool' },
     ],
     propertyInputs: {
       positionX: 'positionX', positionY: 'positionY', rotation: 'rotation',
@@ -383,6 +395,7 @@ export const SHAPES_DEFINITIONS: NodeDefinition[] = [
       saturation: 'saturation', contrast: 'contrast', hueShift: 'hueShift',
       playbackRate: 'playbackRate',
       gamma: 'gamma',
+      flipX: 'flipX', flipY: 'flipY', monochrome: 'monochrome',
     },
     outputs: [
       { id: 'frame', label: 'Frame', dataType: 'frame' },

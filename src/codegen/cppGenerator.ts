@@ -885,6 +885,7 @@ export function generateCpp(
     const ln = (s: string) => loopLines.push(s)
     const v = (port: string) => `n_${id}_${port}`
     const f = (port: string, pk: string, def: number) => floatExpr(node.id, port, p, pk, def)
+    const sw = (key: string, def: boolean) => incoming.has(`${node.id}:${key}`) ? boolExpr(node.id, key) : Boolean(p[key] ?? def)
 
     /*
      * A colour whose channels can each carry a wire. The whole-colour input
@@ -1105,7 +1106,7 @@ export function generateCpp(
     }
     emitter({
       ...sketch,
-      node, id, p, type, ln, v, f, channelColor, gradientChannel, ownBuf, srcBuf, outputRuntimeEmit,
+      node, id, p, type, ln, v, f, sw, channelColor, gradientChannel, ownBuf, srcBuf, outputRuntimeEmit,
       ledStatusEmit, seedFrom, ownField, srcField,
     })
   }
