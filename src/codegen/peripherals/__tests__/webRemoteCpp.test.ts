@@ -17,6 +17,7 @@ import { buildShowPayload, buildShowPlayerForMeasurement } from '../../../utils/
 import { normalizeDisplayDocument, type DisplayDocument } from '../../../state/displays/displayDocument'
 import { createPhoneDocument, phoneDocumentControls } from '../../../state/displays/phoneDocument'
 import { webRemotePageRevision } from '../../../state/peripherals/phonePage/phonePageHtml'
+import type { PhoneLiveItem } from '../../../state/displays/phoneLive'
 import type { GroupRegistry } from '../../../state/evaluator/types'
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 
@@ -341,7 +342,7 @@ describe('a designed page', () => {
   const document = design()
   const controls = phoneDocumentControls(document)
   const options = { displayDocuments: { page: document }, phonePageArt: ART }
-  const page = webRemotePageHtml(HOSTILE, controls, { document, art: ART.page })
+  const page = webRemotePageHtml(HOSTILE, controls, { document, art: ART.page, live: [] })
   const remote = (properties: Record<string, unknown> = {}) => (
     node('r', 'WebRemoteInput', { title: HOSTILE, controls, displayId: 'page', ...properties }))
 
@@ -417,8 +418,19 @@ describe('a designed page', () => {
     expect(embeddedPage(cpp, 'web_remote')).toBe(page)
   })
 
+  it('draws the live items the remote lists, in its order', () => {
+    const chart = { id: 'c', type: 'Chart', label: 'C', properties: {}, bounds: { x: 0, y: 200, width: 200, height: 96 } } as const
+    const reading = { ...document, widgets: [...document.widgets, { ...chart, screenId: 'main' }] }
+    const item: PhoneLiveItem = { widgetId: 'c', type: 'Chart', dataType: 'float', field: null }
+    const graph = normal(remote({ phoneLive: [7, item] }))
+    const cpp = generateCpp(graph.nodes, graph.edges, groups, { ...options, displayDocuments: { page: reading } })
+    const expected = webRemotePageHtml(HOSTILE, controls, { document: reading, art: ART.page, live: [null, item] })
+    expect(expected).toContain('data-l="1"')
+    expect(embeddedPage(cpp, 'r')).toBe(expected)
+  })
+
   it('replies with the page revision and controls, from flash and never cached', () => {
-    const { globals, setup, loop } = webRemoteFirmware('r', { title: HOSTILE, controls }, 'x', { design: { document, art: ART.page } })
+    const { globals, setup, loop } = webRemoteFirmware('r', { title: HOSTILE, controls }, 'x', { design: { document, art: ART.page, live: [] } })
     const list = webRemoteFirmware('r', { title: HOSTILE, controls }, 'x')
     const between = (from: string) => globals.slice(globals.indexOf(from)).split('\n}')[0]
     expect(between('static void _wrSendState_r()')).toContain([
@@ -443,14 +455,14 @@ describe('a designed page', () => {
   it('makes room for 32 full Text Entries in one piece', () => {
     const full = Array.from({ length: 32 }, (_, index) => ({ id: `t${index}`, type: 'Text Entry' as const, label: `T${index}`, bounds: { x: 0, y: 0, width: 96, height: 48 }, properties: {} }))
     const wide = normalizeDisplayDocument({ ...createPhoneDocument('page', []), widgets: full })!
-    const { globals } = webRemoteFirmware('r', { controls: phoneDocumentControls(wide) }, 'x', { design: { document: wide, art: {} } })
+    const { globals } = webRemoteFirmware('r', { controls: phoneDocumentControls(wide) }, 'x', { design: { document: wide, art: {}, live: [] } })
     const reply = JSON.stringify({ r: '01234567', c: Array.from({ length: 32 }, () => 'x'.repeat(63)) })
     expect(Number(globals.match(/body\.reserve\((\d+)\)/)![1])).toBeGreaterThanOrEqual(reply.length)
   })
 
   it('makes a page once for a remote with several wires', () => {
     let asked = 0
-    const graph = createControlGraph([remote()], [], [], null, () => { asked++; return { document, art: ART.page } })
+    const graph = createControlGraph([remote()], [], [], null, () => { asked++; return { document, art: ART.page, live: [] } })
     graph.resolve('r', 'remote:level', 'float')
     graph.resolve('r', 'remote:go', 'bool')
     graph.resolve('r', 'remote:name', 'string')

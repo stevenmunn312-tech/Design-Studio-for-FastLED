@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error jsdom ships no type declarations; vitest already depends on it.
 import { JSDOM } from 'jsdom'
 import { normalizeDisplayDocument, type DisplayDocument, type DisplayTheme, type DisplayWidget } from '../../displays/displayDocument'
-import { displayWidgetCaptionLayout } from '../../displays/displayRegistry'
+import { DISPLAY_WIDGET_LIBRARY, displayGaugeGeometry, displayWidgetCaptionLayout } from '../../displays/displayRegistry'
 import { displayAsset } from '../../displays/displayAssets'
 import { displayWidgetTextTokens } from '../../displays/displayTheme'
 import { createPhoneDocument, phoneDocumentControls } from '../../displays/phoneDocument'
+import { phoneLiveItems, type PhoneLiveItem } from '../../displays/phoneLive'
 import { webRemotePageRevision, type PhonePageArt } from '../phonePage/phonePageHtml'
 import { webRemotePageHtml } from '../webRemotePage'
 
@@ -29,8 +30,11 @@ function design(widgets: Placed[], extra: { theme?: Partial<DisplayTheme>; scree
   })!
 }
 
-function render(document: DisplayDocument, art: PhonePageArt = {}, title: unknown = 'Remote') {
-  const html = webRemotePageHtml(title, phoneDocumentControls(document), { document, art })
+const liveOf = (document: DisplayDocument, ...wired: string[]) => (
+  phoneLiveItems(document, new Set(wired.map((id) => `widget:${id}:value`))))
+
+function render(document: DisplayDocument, art: PhonePageArt = {}, title: unknown = 'Remote', live: (PhoneLiveItem | null)[] = liveOf(document)) {
+  const html = webRemotePageHtml(title, phoneDocumentControls(document), { document, art, live })
   const page = new JSDOM(html).window.document as Document
   const control = (id: string) => (
     page.querySelector(`[data-i="${phoneDocumentControls(document).findIndex((entry) => entry.id === id)}"]`) as HTMLElement)
@@ -54,8 +58,11 @@ describe('a designed phone page', () => {
     const types = [
       'Button', 'Toggle', 'Slider', 'Dial', 'Step Control', 'Choice Strip', 'Colour Picker', 'Text Entry',
       'Container', 'Image/Icon', 'Text', 'Marquee',
+      'Numeric Readout', 'Timecode', 'Progress', 'Value Meter', 'Status Indicator', 'Colour Swatch', 'Pattern Browser',
+      'Arc Gauge', 'Chart', 'Spectrum',
     ] as const
-    const placed = types.map((type, index) => ({ id: `w${index}`, type, bounds: at(8 * index, 48 * index, 200 + index, 48 + index) }))
+    expect(types).toHaveLength(Object.keys(DISPLAY_WIDGET_LIBRARY).length)
+    const placed = types.map((type, index) => ({ id: `w${index}`, type, bounds: at(4 * index, 24 * index, 200 + index, 48 + index) }))
     const { page, control } = render(design([{ id: 'loose', type: 'Slider', label: 'Loose one' }, ...placed]))
     const drawn = [...page.querySelectorAll<HTMLElement>('.w')]
     expect(drawn.map(box)).toEqual(placed.map(({ bounds: { x, y, width, height } }) => [x, y, width, height]))
@@ -223,20 +230,56 @@ describe('a designed phone page', () => {
     expect(control('b').getAttribute('style')).toContain('clip-path:inset(0px 48px 0px 0px)')
   })
 
-  it('leaves live items and controls the remote does not list off the page', () => {
-    const document = design([
-      { id: 'n', type: 'Numeric Readout', label: 'Reading', bounds: at(0, 0, 96, 48), properties: { showLabel: true } },
-      { id: 'title', type: 'Text', bounds: at(0, 56, 200, 48), properties: { text: 'Own words', source: 'title' } },
-      { id: 'a', type: 'Button', bounds: at(0, 112, 96, 48) },
-      { id: 'b', type: 'Button', bounds: at(0, 168, 96, 48) },
-    ])
+  it('leaves a control the remote does not list off the page', () => {
+    const document = design([{ id: 'a', type: 'Button', bounds: at(0, 112, 96, 48) }, { id: 'b', type: 'Button', bounds: at(0, 168, 96, 48) }])
     const [, listed] = phoneDocumentControls(document)
-    const html = webRemotePageHtml('R', [listed], { document, art: {} })
-    const page = new JSDOM(html).window.document as Document
-    expect(page.querySelectorAll('.w')).toHaveLength(2)
-    expect(page.querySelector('.x')!.textContent).toBe('Own words')
+    const page = new JSDOM(webRemotePageHtml('R', [listed], { document, art: {}, live: [] })).window.document as Document
+    expect(page.querySelectorAll('.w')).toHaveLength(1)
     expect(page.querySelector<HTMLElement>('[data-i]')!.dataset.i).toBe('0')
     expect(page.querySelector('[data-i]')!.getAttribute('aria-label')).toBe('b')
+  })
+
+  it('numbers live items by their place in the remote\'s list', () => {
+    const document = design([
+      { id: 'loose', type: 'Chart' },
+      { id: 'title', type: 'Text', bounds: at(0, 0, 200, 48), properties: { text: 'Own words' } },
+      { id: 'song', type: 'Text', bounds: at(0, 56, 200, 48), properties: { source: 'title' } },
+      { id: 'n', type: 'Numeric Readout', bounds: at(0, 112, 96, 48) },
+    ])
+    const numbers = (live: (PhoneLiveItem | null)[]) => (
+      [...render(document, {}, 'R', live).page.querySelectorAll<HTMLElement>('.w')].map((widget) => widget.dataset.l))
+    expect(numbers(liveOf(document))).toEqual([undefined, '1', '2'])
+    expect(numbers(liveOf(document, 'title'))).toEqual(['1', '2', '3'])
+    // A damaged entry keeps its place, and a reading past the limit is drawn empty.
+    expect(numbers([null, ...liveOf(document).slice(1)])).toEqual([undefined, '1', '2'])
+    expect(numbers([])).toEqual([undefined, undefined, undefined])
+    expect(render(document, {}, 'R', []).page.body.textContent).toContain('---')
+    expect(render(document).page.querySelector('.x')!.textContent).toBe('Own words')
+  })
+
+  it('escapes the words around a reading', () => {
+    const evil = '</script><b>"\'&'
+    const affix = { prefix: '<b>"', suffix: "'&</b>" }
+    const { html, page } = render(design([
+      { id: 'n', type: 'Numeric Readout', label: evil, bounds: at(0, 0, 200, 48), properties: affix },
+      { id: 'g', type: 'Arc Gauge', label: evil, bounds: at(0, 56, 96, 96), properties: affix },
+      { id: 's', type: 'Status Indicator', label: evil, bounds: at(0, 160, 200, 48), properties: { onLabel: evil, offLabel: evil } },
+      { id: 'c', type: 'Chart', label: evil, bounds: at(0, 216, 200, 96) },
+      { id: 'w', type: 'Colour Swatch', label: evil, bounds: at(0, 320, 200, 96) },
+    ]))
+    expect(html).not.toContain('<b>')
+    expect(html.match(/<\/script>/g)).toHaveLength(1)
+    expect(page.querySelector('.x')!.textContent).toBe('<b>"---\'&</b>')
+    const names = [...page.querySelectorAll('.w')].map((widget) => widget.getAttribute('aria-label'))
+    expect(names).toEqual([evil, evil, evil, `${evil}, recent readings`, evil])
+  })
+
+  it('draws a gauge\'s ring where the touch screen does', () => {
+    const { page } = render(design([{ id: 'g', type: 'Arc Gauge', bounds: at(0, 0, 160, 120) }]))
+    const { size, stroke } = displayGaugeGeometry(160, 120, createPhoneDocument('page', []).theme.borderWidth)
+    const ring = page.querySelector<HTMLElement>('.d')!
+    expect([ring.style.width, ring.style.height]).toEqual([`${size}px`, `${size}px`])
+    expect(ring.getAttribute('style')).toContain(`stroke-width:${stroke}`)
   })
 
   it('carries only what the design uses', () => {
@@ -255,6 +298,22 @@ describe('a designed phone page', () => {
       expect(style).not.toContain('mask')
       expect(style).not.toContain('.i{')
     }
+    const live = {
+      'Numeric Readout': 'function nt(', Timecode: 'function tc(', 'Status Indicator': '.sl{', 'Colour Swatch': '.sq', 'Pattern Browser': '.pb',
+      Progress: '.tr{', 'Arc Gauge': '.gv', Chart: 'function tick(', Spectrum: 'fs()',
+    } as const
+    const readings = Object.keys(live) as (keyof typeof live)[]
+    for (const type of readings) {
+      const { script, style } = render(design([{ id: 'w', type, bounds: at(0, 0, 200, 64) }]))
+      const text = `${style}\n${script}`
+      expect(readings.filter((other) => text.includes(live[other]))).toEqual(type === 'Arc Gauge' ? ['Numeric Readout', type] : [type])
+      expect(types.filter((other) => other !== 'Text' && text.includes(marks[other]))).toEqual([])
+      expect(script).toContain('function paint(')
+    }
+    for (const type of types) {
+      const { html } = render(design([{ id: 'w', type, bounds: at(0, 0, 200, 64) }]))
+      for (const mark of ['paint(', 'data-l', 'data-u', 'prefers-reduced-motion:no']) expect(html).not.toContain(mark)
+    }
     const log = { min: 1, max: 100, step: 1, scale: 'log' }
     const linear = design([{ id: 'w', type: 'Dial', bounds: at(0, 0, 96, 96) }, { id: 'loose', type: 'Dial', properties: log }])
     expect(render(linear).script).not.toContain('function lv(')
@@ -269,5 +328,16 @@ describe('a designed phone page', () => {
     expect(webRemotePageRevision(html)).toBe(revision)
     expect(page('One')).toBe(html)
     expect(webRemotePageRevision(page('Two'))).not.toBe(revision)
+  })
+
+  it('has another identity whenever its live items or their order change', () => {
+    const chart = { type: 'Chart' as const }
+    const placed = { ...chart, bounds: at(0, 0, 200, 96) }
+    const revision = (document: DisplayDocument, live: (PhoneLiveItem | null)[] = liveOf(document)) => webRemotePageRevision(render(document, {}, 'R', live).html)
+    const both = design([{ id: 'a', ...placed }, { id: 'b', ...chart }, { id: 'c', ...chart }])
+    const [a, b, c] = liveOf(both)
+    const lists: (PhoneLiveItem | null)[][] = [[a, b, c], [b, a, c], [a, c, b], [a, b], [a, null, c], [a, b, { ...c, field: 'title' }]]
+    expect(new Set(lists.map((live) => revision(both, live))).size).toBe(lists.length)
+    expect(revision(both, [{ ...a }, b, c])).toBe(revision(both))
   })
 })

@@ -306,7 +306,7 @@ describe('control characters in a damaged or hand-edited design', () => {
 
   it('never reach the page the board serves', () => {
     const document = read(saved(dirty, 'phone'))
-    const html = webRemotePageHtml(dirty('Title'), phoneDocumentControls(document), { document, art: {} })
+    const html = webRemotePageHtml(dirty('Title'), phoneDocumentControls(document), { document, art: {}, live: [] })
     expect([...html].filter((ch) => ch < ' ' && !'\t\r\n'.includes(ch))).toEqual([])
     expect(html).toContain('two\tparts')
   })

@@ -300,8 +300,9 @@ design**, in Edit mode, brings the list page back and keeps the controls and the
 inside a group has no page design, and each project keeps at most 8 screen designs.
 
 A page has one or more screens, a theme, an optional pack background, and Text, Marquee, Image/Icon
-and Container widgets beside the controls. A Button's **Go to screen** moves only the phone it was
-pressed on. **Longer page** raises every screen to at most 1024 px; a guide at 568 px marks where a
+and Container widgets beside the controls. Live items (readouts, meters, a gauge, charts, a Spectrum,
+and a wired or bound Text or Marquee) show the readings described under the messages below. A Button's
+**Go to screen** moves only the phone it was pressed on. **Longer page** raises every screen to at most 1024 px; a guide at 568 px marks where a
 small phone starts to scroll. The canvas is scaled to the phone's width, to at most 1.5, and to at
 most 1 when the viewport is wider than it is high.
 
@@ -319,8 +320,19 @@ controls may otherwise drive a different control.
 | `POST /set`, form fields `i` (control number) and `v` | answers as `/s` | answers as `/s` |
 
 The values are in control list order: a number for each control, or a string for a Text Entry.
-`r` is eight hex digits identifying the page. Phone preview exchanges the same values with Studio
-through `postMessage`.
+`r` is eight hex digits identifying the page.
+
+A page with live items also gets `"l":[...]`, one reading for each item in the node's `phoneLive`
+order, placed or not, and null for no reading (`encodePhoneLiveValue`). `GET /s?f=1` asks for the
+Spectrum's bars too, answered as `"f":[...]`, 0 to 255 each, or `"f":null` with no audio; no other
+answer has `f`. Phone preview answers this today; the board does not send `l` and `f` yet.
+
+The page waits between an answer and the next poll: 100 ms with a Spectrum on screen, 250 ms with any
+other live item on screen or a Chart on any, else 1000 ms, and always at least three times as long as
+the last answer took. After a failure it waits 1000 ms. A Chart's history is kept on the phone, one
+reading for each of its intervals, with a gap for the time the board or the phone was away.
+
+Phone preview exchanges the same values with Studio through `postMessage`.
 
 A wired control's start value can differ between preview and board until the first reply. The page is
 drawn from the design, while a build starts a control wired to a property at that property's value.

@@ -17,6 +17,7 @@ import { asTftRotation, tftRotatedSize, type TftController, type TftRotation } f
 import { shownDesignId } from './transportDisplay'
 import { WEB_REMOTE_NODE_TYPE } from '../peripherals/webRemote'
 import type { PhonePageArt, PhonePageDesign } from '../peripherals/phonePage/phonePageHtml'
+import { heldPhoneLive } from './phoneLive'
 import { normalizeDisplayDocuments, type DisplayDocument, type DisplayDocumentRegistry } from './displayDocument'
 
 export interface MountedPanelGeometry {
@@ -207,8 +208,9 @@ export function phoneRemoteFor(documentId: string, nodes: readonly StudioNode[])
 
 /**
  * The page design a sketch embeds for a remote, by its node id: the one a
- * remote in the main graph names, with the art loaded for it. A remote in a
- * group or shared pattern has none and serves its list page.
+ * remote in the main graph names, with the art loaded for it and the live items
+ * the node lists. A remote in a group or shared pattern has none and serves its
+ * list page.
  */
 export function phonePageDesigns(
   rootNodes: readonly StudioNode[],
@@ -218,7 +220,7 @@ export function phonePageDesigns(
   return (remoteId) => {
     const remote = rootNodes.find((node) => node.id === remoteId && node.data.nodeType === WEB_REMOTE_NODE_TYPE)
     const document = namedDesign(remote, documents)
-    return document && { document, art: art[document.displayId] ?? {} }
+    return remote && document && { document, art: art[document.displayId] ?? {}, live: heldPhoneLive(remote.data.properties.phoneLive) }
   }
 }
 

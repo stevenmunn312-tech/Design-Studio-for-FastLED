@@ -22,6 +22,7 @@ import { phonePageArtComplete } from '../state/peripherals/phonePage/phonePageAs
 import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 import { webRemotePageHtml } from '../state/peripherals/webRemotePage'
 import { displayLayoutIssues, displayLiveTextWidgets } from '../state/displays/displayEditor'
+import { heldPhoneLive } from '../state/displays/phoneLive'
 import { mountedCustomDisplays, namedDesign } from '../state/displays/mountedDisplays'
 import { musicPlayerSource, resolveBuildMode } from '../state/upload/buildMode'
 import { fqbnHasFiveVoltLogic, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
@@ -264,8 +265,8 @@ function phonePageIssues(
   const issues: GraphDiagnostic[] = []
   const limit = webRemotePageLimit(selectedFqbn)
   if (Number.isFinite(limit) && phonePageArtComplete(document, art)) {
-    const { title, controls } = node.data.properties as Record<string, unknown>
-    const html = webRemotePageHtml(title, normalizeWebRemoteControls(controls), { document, art: art ?? {} })
+    const { title, controls, phoneLive } = node.data.properties as Record<string, unknown>
+    const html = webRemotePageHtml(title, normalizeWebRemoteControls(controls), { document, art: art ?? {}, live: heldPhoneLive(phoneLive) })
     const bytes = new TextEncoder().encode(html).length
     if (bytes > limit) {
       issues.push({

@@ -2,16 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 // @ts-expect-error jsdom ships no type declarations; vitest already depends on it.
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { normalizeDisplayDocument, type DisplayWidget } from '../../displays/displayDocument'
+import { displayChartPoints } from '../../displays/displayRegistry'
 import { createPhoneDocument, phoneDocumentControls } from '../../displays/phoneDocument'
+import { phoneLiveItems, type PhoneLiveValue } from '../../displays/phoneLive'
 import { logTravelValue, RANGE_TRAVEL_STEPS } from '../../rangeScale'
 import { dialValueFromDrag } from '../../../components/DisplayEditor/displayRunPreview'
 import type { PhoneState } from '../phonePage/phonePageHtml'
 import { webRemoteStartState } from '../webRemote'
 import { webRemotePageHtml } from '../webRemotePage'
+import { PHONE_LIVE_VECTORS } from './phoneLiveVectors'
 
 /*
  * A designed page at work, in a browser with a board it can lose. The board
- * takes a change when it arrives and answers at once, unless `holdReplies`.
+ * takes a change when it arrives and answers at once, unless `holdReplies` or
+ * a `replyMs`.
  */
 
 type Placed = Partial<DisplayWidget> & Pick<DisplayWidget, 'id' | 'type'>
@@ -20,6 +24,8 @@ interface Request {
   url: string
   body: string | null
   keepalive: boolean
+  at: number
+  answered?: number
   answer: (ok?: boolean) => Promise<void>
 }
 
@@ -40,7 +46,7 @@ const DESIGN: Placed[] = [
 
 let page: ReturnType<typeof open>
 
-function open(widgets: Placed[] = DESIGN, width = 360, height = 640, url = 'http://board.local/', hidden = false) {
+function open(widgets: Placed[] = DESIGN, width = 360, height = 640, url = 'http://board.local/', hidden = false, readings: PhoneLiveValue[] = []) {
   const base = createPhoneDocument('page', [])
   const document = normalizeDisplayDocument({
     ...base,
@@ -50,11 +56,15 @@ function open(widgets: Placed[] = DESIGN, width = 360, height = 640, url = 'http
     })),
   })!
   const controls = phoneDocumentControls(document)
-  const html = webRemotePageHtml('R', controls, { document, art: {} })
+  const live = phoneLiveItems(document, new Set())
+  const html = webRemotePageHtml('R', controls, { document, art: {}, live })
   const own = /data-r="(\w+)"/.exec(html)![1]
   const board = {
     r: own,
     c: controls.map((control) => Number(webRemoteStartState(control)) || webRemoteStartState(control)) as PhoneState['c'],
+    l: live.map((_, index) => readings[index] ?? null),
+    f: null as number[] | null,
+    replyMs: 0,
     gone: false,
     held: false,
     requests: [] as Request[],
@@ -78,12 +88,16 @@ function open(widgets: Placed[] = DESIGN, width = 360, height = 640, url = 'http
             const index = Number(set.get('i'))
             board.c[index] = typeof board.c[index] === 'string' ? set.get('v')! : Number(set.get('v'))
           }
-          const reply = JSON.stringify({ r: board.r, c: board.c })
+          const reply = JSON.stringify({
+            r: board.r, c: board.c, ...(live.length > 0 ? { l: board.l } : {}), ...(target === '/s?f=1' ? { f: board.f } : {}),
+          })
           const request: Request = {
             url: target,
             body: init.body ?? null,
             keepalive: init.keepalive === true,
+            at: Date.now(),
             answer: async (ok = took) => {
+              request.answered = Date.now()
               board.waiting = board.waiting.filter((entry) => entry !== request)
               if (ok) resolve({ ok: true, json: async () => JSON.parse(reply) })
               else reject(new Error('gone'))
@@ -93,6 +107,7 @@ function open(widgets: Placed[] = DESIGN, width = 360, height = 640, url = 'http
           init.signal.addEventListener('abort', () => reject(new Error('aborted')))
           board.requests.push(request)
           if (board.held) board.waiting.push(request)
+          else if (board.replyMs > 0) setTimeout(() => void request.answer(), board.replyMs)
           else void request.answer()
         }),
       })
@@ -107,7 +122,8 @@ const index = (id: string) => page.controls.findIndex((control) => control.id ==
 const control = (id: string) => page.document.querySelector<HTMLElement>(`[data-i="${index(id)}"]`)!
 const input = (id: string) => control(id).querySelector('input')!
 const sent = () => page.board.requests.filter((request) => request.url === '/set').map((request) => request.body)
-const polls = () => page.board.requests.filter((request) => request.url === '/s').length
+const pollRequests = () => page.board.requests.filter((request) => request.url !== '/set')
+const polls = () => pollRequests().length
 /** The values sent for one control, or for every one. */
 const values = (id?: string) => sent().map((body) => new URLSearchParams(body!))
   .filter((body) => id === undefined || Number(body.get('i')) === index(id)).map((body) => Number(body.get('v')))
@@ -450,15 +466,15 @@ describe('following the board', () => {
     expect(polls()).toBe(before + 1)
   })
 
-  it('waits 3 seconds at most for a slow board', async () => {
+  it('gives a very slow board three reply times too', async () => {
     holdReplies()
     await vi.advanceTimersByTimeAsync(1000)
     const before = polls()
     await vi.advanceTimersByTimeAsync(4000)
     await reply()
-    await vi.advanceTimersByTimeAsync(2900)
+    await vi.advanceTimersByTimeAsync(11_990)
     expect(polls()).toBe(before)
-    await vi.advanceTimersByTimeAsync(200)
+    await vi.advanceTimersByTimeAsync(20)
     expect(polls()).toBe(before + 1)
   })
 
@@ -635,6 +651,363 @@ describe('in Phone preview', () => {
     answer({ r: 'ffffffff', c: [] })
     expect(reloads()).toBe(0)
     expect(strip().hidden).toBe(false)
+  })
+})
+
+/* Live items: readings the board sends and the page draws. */
+
+const second = { screenId: 'second' }
+const SPECTRUM: Placed = { id: 'music', type: 'Spectrum', label: 'Music', properties: { bars: 4 } }
+const GAUGE: Placed = { id: 'heat', type: 'Arc Gauge', label: 'Heat', bounds: { x: 0, y: 200, width: 120, height: 120 }, properties: { min: 0, max: 200, decimals: 1, suffix: ' C' } }
+const CHART: Placed = { id: 'trend', type: 'Chart', label: 'Trend', bounds: { x: 0, y: 330, width: 200, height: 80 }, properties: { min: 0, max: 10, points: 8, interval: 0.5 } }
+const TITLE: Placed = { id: 'title', type: 'Text', properties: { text: 'Nothing yet', source: 'title' } }
+const [NEXT, LEVEL] = DESIGN
+const BACK = DESIGN.at(-1)!
+const LIVE: Placed[] = [NEXT, LEVEL, GAUGE, TITLE, CHART, SPECTRUM, { ...GAUGE, id: 'far', ...second }, BACK]
+
+/** The widget drawn for a design's widget, live or not. */
+const drawn = (id: string) => {
+  const widget = page.root.widgets.find((entry) => entry.id === id)!
+  const screen = page.document.querySelectorAll('section')[page.root.screens.findIndex((entry) => entry.id === (widget.screenId ?? 'main'))]
+  const { x, y } = widget.bounds!
+  return [...screen.querySelectorAll<HTMLElement>('.w')].find((entry) => entry.style.left === `${x}px` && entry.style.top === `${y}px`)!
+}
+const words = (element: HTMLElement) => {
+  const lines = [...element.querySelectorAll('.pb > *')].map((line) => line.textContent)
+  return lines.length > 0 ? lines.join('\n') : element.textContent
+}
+const plot = (id: string) => drawn(id).querySelector('path')!.getAttribute('d') ?? ''
+const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+/** Opens a design whose board starts with these readings, and lets the first poll in. */
+const openLive = async (widgets: Placed[], l: PhoneLiveValue[] = [], f: number[] | null = null) => {
+  page = open(widgets, 360, 640, undefined, false, l)
+  page.board.f = f
+  await advance(1000)
+}
+/** The rest between a poll's answer and the next poll. */
+async function gapBetweenPolls(widgets: Placed[], { replyMs = 0 } = {}) {
+  page = open(widgets)
+  page.board.replyMs = replyMs
+  await advance(8000)
+  const [before, after] = pollRequests().slice(1)
+  return after.at - before.answered!
+}
+const maxInFlight = () => Math.max(...pollRequests().map((request) => (
+  pollRequests().filter((other) => other.at <= request.at && (other.answered ?? Infinity) > request.at).length)))
+
+describe('live readings', () => {
+  it.each(PHONE_LIVE_VECTORS)('shows every row of the value table as the touch screen does: $name', async (row) => {
+    const source: Placed['properties'] = row.item.type === 'Text' || row.item.type === 'Marquee' ? { source: 'title' } : {}
+    const widget: Placed = { id: 'item', type: row.item.type, bounds: { x: 0, y: 0, width: 200, height: 120 }, properties: { ...row.properties, ...source } }
+    await openLive([widget], [row.encoded], row.bars ?? null)
+    expect(page.board.l).toHaveLength(1)
+    expect(words(drawn('item'))).toBe(row.shown)
+    // The reading after it is not mixed up with this one, and none is shown as none.
+    const missing = PHONE_LIVE_VECTORS.find((entry) => entry.item.type === row.item.type && entry.name.endsWith('missing')
+      && JSON.stringify(entry.properties) === JSON.stringify(row.properties))
+    if (!missing) return
+    page.board.l = [null]
+    await advance(1000)
+    expect(words(drawn('item'))).toBe(missing.shown)
+    expect(page.errors).toEqual([])
+  })
+
+  it('writes live text as text', async () => {
+    const evil = '<img src=x onerror=alert(1)></script>'
+    await openLive([
+      TITLE, { id: 'line', type: 'Marquee', properties: { source: 'title' } }, { id: 'pick', type: 'Pattern Browser', properties: {} },
+    ], [evil, evil, [evil, 1, 2]])
+    expect([words(drawn('title')), words(drawn('line')), words(drawn('pick'))]).toEqual([evil, evil, `${evil}\n1 of 2`])
+    expect(page.document.images).toHaveLength(0)
+  })
+
+  it('fills a bar and an arc to the reading, held to the range', async () => {
+    const range = { min: -10, max: 10 }
+    await openLive([
+      { id: 'bar', type: 'Progress', properties: range },
+      { id: 'up', type: 'Value Meter', properties: { ...range, orientation: 'vertical', warningLow: -5, warningHigh: 5 } },
+      { id: 'arc', type: 'Arc Gauge', bounds: { x: 0, y: 200, width: 120, height: 120 }, properties: range },
+    ], [5, 5, 5])
+    const fill = (id: string) => drawn(id).style.getPropertyValue('--p')
+    const arc = () => Number.parseFloat(drawn('arc').querySelector('.dv')!.getAttribute('stroke-dasharray')!)
+    const warns = () => drawn('up').classList.contains('al')
+    expect([fill('bar'), fill('up'), arc(), warns()]).toEqual(['0.75', '0.75', 202.5, false])
+    for (const [reading, place, warning] of [[5.1, 0.755, true], [-6, 0.2, true], [-5, 0.25, false], [900, 1, true], [null, 0, false]] as const) {
+      page.board.l = [reading, reading, reading]
+      await advance(250)
+      expect(Number(fill('bar'))).toBeCloseTo(place, 6)
+      expect(Number(fill('up'))).toBeCloseTo(place, 6)
+      expect(arc()).toBeCloseTo(270 * place, 4)
+      expect(warns()).toBe(warning)
+    }
+  })
+
+  it('lights a Status Indicator and paints a swatch in the touch screen\'s ink', async () => {
+    await openLive([{ id: 'lit', type: 'Status Indicator', properties: {} }, { id: 'paint', type: 'Colour Swatch', properties: {} }], [1, 0xffee00])
+    const paint = () => drawn('paint').querySelector<HTMLElement>('.sq')!.style
+    expect(drawn('lit').classList.contains('on')).toBe(true)
+    expect([paint().background, paint().color]).toEqual(['rgb(255, 238, 0)', 'rgb(0, 0, 0)'])
+    page.board.l = [0, 0x000010]
+    await advance(250)
+    expect(drawn('lit').classList.contains('on')).toBe(false)
+    expect([paint().background, paint().color]).toEqual(['rgb(0, 0, 16)', 'rgb(255, 255, 255)'])
+    page.board.l = [null, null]
+    await advance(250)
+    expect(paint().background).toBe('')
+  })
+
+  it('tells a screen reader the reading, without announcing each one', async () => {
+    await openLive([
+      GAUGE, { id: 'bar', type: 'Value Meter', label: 'Load', properties: { min: 0, max: 10, warningHigh: 8 } },
+      { id: 'paint', type: 'Colour Swatch', label: 'Mood', properties: { showHex: false } },
+      { id: 'hours', type: 'Numeric Readout', label: 'Hours', properties: {} }, CHART, SPECTRUM,
+    ], [null, null, null, null])
+    const meter = (id: string) => ['role', 'aria-label', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']
+      .map((name) => drawn(id).getAttribute(name))
+    expect(meter('heat')).toEqual(['meter', 'Heat', '0', '200', '0', 'No reading'])
+    Object.assign(page.board, { l: [230.5, 9, 0xff8800, 4] })
+    await advance(250)
+    expect(meter('heat')).toEqual(['meter', 'Heat', '0', '200', '200', '230.5 C'])
+    expect(meter('bar')).toEqual(['meter', 'Load', '0', '10', '9', '9, warning'])
+    expect(drawn('paint').getAttribute('aria-label')).toBe('Mood #FF8800')
+    expect([drawn('hours').getAttribute('role'), drawn('hours').getAttribute('aria-label')]).toEqual(['group', 'Hours'])
+    for (const id of ['trend', 'music']) {
+      expect(drawn(id).getAttribute('role')).toBe('img')
+      expect(drawn(id).querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+    }
+    expect(page.document.querySelectorAll('[aria-live],[role=status]')).toHaveLength(1)
+  })
+
+  it('touches only what changed, and nothing on another screen', async () => {
+    await openLive(LIVE, [50, 'Ocean', 5, null, 50], [9, 9, 9, 9])
+    const changes: Element[] = []
+    const observer = new page.dom.window.MutationObserver((records: MutationRecord[]) => {
+      changes.push(...records.map((record) => (record.target as Element).closest('.w')!))
+    })
+    observer.observe(page.document.getElementById('p')!, { subtree: true, childList: true, attributes: true, characterData: true })
+    // The chart is read at its own interval, so its line is still filling.
+    page.board.l = [50, 'Fire', 5, null, 90]
+    await advance(120)
+    expect(new Set(changes)).toEqual(new Set([drawn('title')]))
+    expect(words(drawn('far'))).toBe('--- C')
+    await tap('next')
+    expect(words(drawn('far'))).toBe('90.0 C')
+  })
+
+  it('puts a Slider back that the browser moved after the page ended its drag', async () => {
+    await openLive([LEVEL, GAUGE], [10])
+    drag([40])
+    hidePage()
+    showPage()
+    await settle()
+    change('level', 'input', 95)
+    await advance(250)
+    expect([input('level').value, values('level').at(-1)]).toEqual(['40', 40])
+  })
+
+  it('takes the newer of two answers that arrive in the wrong order', async () => {
+    await openLive([LEVEL, GAUGE], [10])
+    holdReplies()
+    await advance(250)
+    const early = page.board.waiting[0]
+    page.board.l = [60]
+    drag([50])
+    await page.board.waiting[1].answer()
+    expect(words(drawn('heat'))).toBe('60.0 C')
+    await early.answer()
+    expect(words(drawn('heat'))).toBe('60.0 C')
+  })
+
+  it('eases a gauge between readings, unless the phone asks for less motion', async () => {
+    await openLive([GAUGE, { id: 'bar', type: 'Progress', properties: {} }], [50, 0.5])
+    const style = page.document.querySelector('style')!.textContent!
+    const eased = /@media\(prefers-reduced-motion:no-preference\)\{(.*?)\}\}/.exec(style)![1]
+    expect(eased).toContain('transition:')
+    expect(style.replace(eased, '')).not.toContain('transition')
+    const [selectors] = eased.split('{')
+    expect(drawn('heat').querySelector('.dv')!.matches(selectors)).toBe(true)
+    expect(drawn('bar').querySelector('i')!.matches(selectors)).toBe(true)
+  })
+
+  it('moves new text on from where the old had come to', async () => {
+    const line: Placed = { id: 'line', type: 'Marquee', properties: { source: 'title', speed: 50 } }
+    page = open([line, { ...TITLE, properties: { ...TITLE.properties, scroll: true } }])
+    const { window } = page.dom
+    const runs: { target: Element; from: string; to: string; duration: number; currentTime: number; cancelled: boolean }[] = []
+    Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', { get: () => 200 })
+    Object.defineProperty(window.HTMLElement.prototype, 'offsetWidth', { get(this: HTMLElement) { return 10 * this.textContent!.length } })
+    Object.assign(window, { matchMedia: () => ({ matches: false }) })
+    Object.assign(window.Element.prototype, { animate(this: Element, [from, to]: { transform: string }[], { duration }: { duration: number }) {
+      const run = { target: this, from: from.transform, to: to.transform, duration, currentTime: 0, cancelled: false }
+      runs.push(run)
+      return Object.assign(run, { cancel: () => { run.cancelled = true } })
+    } })
+    page.board.l = ['A'.repeat(10), 'short']
+    await advance(1000)
+    const marquee = drawn('line').querySelector('.q > span')!
+    const first = runs.filter((run) => run.target === marquee).at(-1)!
+    // Standing at the left edge, 200 px in at 50 px a second.
+    expect(first).toMatchObject({ from: 'translateX(200px)', to: 'translateX(-100px)', duration: 6000, currentTime: 4000 })
+    first.currentTime = 5000
+    page.board.l = ['B'.repeat(20), 'C'.repeat(30)]
+    await advance(250)
+    expect(first.cancelled).toBe(true)
+    expect(runs.filter((run) => run.target === marquee).at(-1)).toMatchObject({ to: 'translateX(-200px)', currentTime: 5000, cancelled: false })
+    // Only the text that no longer fits goes round, with one hidden copy of it.
+    const text = drawn('title').querySelector('.q > span')!
+    expect(runs.filter((run) => run.target === text)).toHaveLength(1)
+    expect(text.querySelectorAll('[aria-hidden=true]')).toHaveLength(1)
+    page.board.l = ['B'.repeat(20), 'fits']
+    await advance(250)
+    expect(text.textContent).toBe('fits')
+    const count = runs.length
+    await advance(2000)
+    expect(runs).toHaveLength(count)
+  })
+})
+
+describe('polling for live readings', () => {
+  const designs: Record<string, Placed[]> = {
+    'Spectrum on this screen': [NEXT, SPECTRUM, BACK],
+    'Spectrum on another screen': [NEXT, { ...SPECTRUM, ...second }, BACK],
+    'gauge on this screen': [NEXT, GAUGE, BACK],
+    'chart on another screen': [NEXT, { ...CHART, ...second }, BACK],
+    'gauge on another screen': [NEXT, { ...GAUGE, ...second }, BACK],
+    'controls only': DESIGN,
+  }
+
+  it.each([
+    ['Spectrum on this screen', 100], ['Spectrum on another screen', 1000], ['gauge on this screen', 250],
+    ['chart on another screen', 250], ['gauge on another screen', 1000], ['controls only', 1000],
+  ])('polls at the pace of what it shows: %s, %i ms', async (design, wait) => {
+    expect(await gapBetweenPolls(designs[design])).toBe(wait)
+  })
+
+  it('gives a slow board three reply times of rest and never overlaps', async () => {
+    expect(await gapBetweenPolls(designs['gauge on this screen'], { replyMs: 400 })).toBe(1200)
+    expect(maxInFlight()).toBe(1)
+  })
+
+  it('stops while hidden, resumes at once and waits 1000 ms after a failure', async () => {
+    await openLive([SPECTRUM], [null], [1, 2, 3, 4])
+    hidePage()
+    let before = polls()
+    await advance(5000)
+    expect(polls()).toBe(before)
+    holdReplies()
+    showPage()
+    expect(polls()).toBe(++before)
+    await reply(false)
+    await advance(999)
+    expect(polls()).toBe(before)
+    await advance(1)
+    expect(polls()).toBe(before + 1)
+  })
+
+  it('asks for the Spectrum only while one is on screen', async () => {
+    await openLive([NEXT, { ...SPECTRUM, ...second }, BACK], [null], [0, 64, 128, 255])
+    expect(pollRequests().every((request) => request.url === '/s')).toBe(true)
+    expect(plot('music')).toBe('')
+    await tap('next')
+    const from = polls()
+    await advance(100)
+    expect(pollRequests().slice(from).map((request) => request.url)).toEqual(['/s?f=1'])
+    expect(plot('music')).toBe('M0.1 255v-0h.8V255zM1.1 255v-64h.8V255zM2.1 255v-128h.8V255zM3.1 255v-255h.8V255z')
+    page.board.f = null
+    await advance(100)
+    expect(plot('music')).toBe('')
+    await tap('back')
+    const after = polls()
+    await advance(1000)
+    expect(pollRequests().slice(after).map((request) => request.url)).toEqual(['/s'])
+  })
+
+  it('starves neither a drag nor the Spectrum of the other', async () => {
+    page = open([LEVEL, SPECTRUM])
+    Object.assign(page.board, { f: [1, 2, 3, 4], replyMs: 20 })
+    await advance(1000)
+    const before = { polls: polls(), sets: sent().length }
+    fire(input('level'), 'pointerdown')
+    for (let step = 1; step <= 100; step++) {
+      change('level', 'input', step)
+      await advance(20)
+    }
+    drop(110)
+    await advance(200)
+    // Two seconds: a poll every 120 ms, a change with every answer.
+    expect(polls() - before.polls).toBeGreaterThanOrEqual(15)
+    expect(sent().length - before.sets).toBeGreaterThanOrEqual(80)
+    expect(values('level').at(-1)).toBe(110)
+    expect(maxInFlight()).toBe(1)
+  })
+
+  it('asks in Phone preview at the same pace', async () => {
+    page = open([NEXT, SPECTRUM, BACK], 360, 640, 'about:srcdoc')
+    const { window } = page.dom
+    const asked: unknown[] = []
+    window.addEventListener('message', (event: MessageEvent) => { if (event.data.op === 'get') asked.push(event.data) })
+    await advance(305)
+    expect(asked).toHaveLength(4)
+    expect(asked.at(-1)).toEqual({ fls: 'wr', op: 'get', f: 1 })
+    const answer = (v: PhoneState) => window.dispatchEvent(new window.MessageEvent('message', { data: { fls: 'wr', v }, source: window.parent }))
+    answer({ r: page.own, c: [], l: [null], f: [255, 0, 0, 0] })
+    expect(plot('music')).toContain('v-255h')
+    // An answer to a change says nothing about the Spectrum.
+    answer({ r: page.own, c: [], l: [null] })
+    expect(plot('music')).toContain('v-255h')
+  })
+})
+
+describe('a chart on the page', () => {
+  const lines = () => plot('trend').split('M').slice(1)
+  const points = () => plot('trend').split(/[ML]/).slice(1)
+
+  it('reads at its own interval, at most the points it shows, the newest on the right', async () => {
+    page = open([CHART], 360, 640, undefined, false, [5])
+    await advance(1100)
+    expect(points()).toEqual(['5 0.5000', '6 0.5000', '7 0.5000'])
+    page.board.l = [10]
+    await advance(10_000)
+    const shown = displayChartPoints(page.root.widgets[0])
+    expect(points()).toEqual(Array.from({ length: shown }, (_, at) => `${at} 0.0000`))
+  })
+
+  it('keeps chart history through a screen change and leaves a gap while offline', async () => {
+    page = open([NEXT, CHART, BACK], 360, 640, undefined, false, [5])
+    await advance(700)
+    await tap('next')
+    await advance(1000)
+    await tap('back')
+    expect(points()).toHaveLength(4)
+    page.board.gone = true
+    await advance(1000)
+    page.board.gone = false
+    await advance(1200)
+    expect(lines()).toHaveLength(2)
+    expect(points().length).toBeLessThan(displayChartPoints(page.root.widgets.find((widget) => widget.id === 'trend')!))
+  })
+
+  it('leaves a gap for the time the phone was locked', async () => {
+    await openLive([CHART], [5])
+    hidePage()
+    await advance(1500)
+    showPage()
+    await advance(600)
+    expect(lines()).toHaveLength(2)
+    hidePage()
+    await advance(3_600_000)
+    showPage()
+    await advance(600)
+    expect(points()).toHaveLength(1)
+  })
+
+  it('draws no reading as a gap, and bars when asked for them', async () => {
+    await openLive([{ ...CHART, properties: { ...CHART.properties, style: 'bar' } }], [2.5])
+    page.board.l = [null]
+    await advance(1000)
+    page.board.l = [10]
+    await advance(700)
+    expect(plot('trend')).toMatch(/^(M\d\.1 1v-0\.2500h\.8V1z)+M\d\.1 1v-1\.0000h\.8V1z(M7\.1 1v-1\.0000h\.8V1z)?$/)
   })
 })
 

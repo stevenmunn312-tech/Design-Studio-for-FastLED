@@ -357,6 +357,14 @@ Design context: [networking](../../design/networking.md#web-remote).
   those only. `phonePageScript.ts` heads with its rules for sending, late
   replies, hiding and reloading; a new control type must go through its `send`
   and mark `busy` while held.
+- **The page draws a live item with no reading, and the script fills it in**
+  (`phonePageLiveScript.ts`). What the HTML first says is what no reading shows,
+  so the words come from the shared formatters. `PhonePageDesign.live` must be
+  the node's own `heldPhoneLive` list: `data-l` is an index into it, the answers
+  use the same order, and `data-u` puts the whole list into the page's revision.
+  Every row of `phoneLiveVectors.ts` runs through the real script. `paint`
+  touches the page only for a changed reading on the open screen, and the answer
+  to a change must not put off a Spectrum's next poll.
 - **Phone preview is one dialog** (`PhonePreview.tsx`), opened from the node and
   the designer, for the designed page and the list page. `usePhonePage` makes the
   page and the list of controls its numbers stand for from one design, so the

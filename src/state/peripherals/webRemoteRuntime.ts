@@ -18,7 +18,7 @@
  * polls them, as a phone does.
  */
 
-import type { PhoneLiveValues } from '../displays/phoneLive'
+import type { PhoneLiveItem, PhoneLiveValues } from '../displays/phoneLive'
 import type { PhoneState } from './phonePage/phonePageHtml'
 import { webRemoteStartState, type WebRemoteControl, type WebRemoteState } from './webRemote'
 
@@ -76,15 +76,25 @@ export function readWebRemoteControl(nodeId: string, controlId: string, fallback
 
 /**
  * What the board answers a designed page: every control's value in list order,
- * placed or not. The list page is answered with `c` alone.
+ * placed or not, and the last reading of each live item. The list page is
+ * answered with `c` alone. `spectrum` is whether the page asked for its bars.
  */
-export function phoneState(nodeId: string, controls: readonly WebRemoteControl[], revision: string): PhoneState {
+export function phoneState(
+  nodeId: string,
+  controls: readonly WebRemoteControl[],
+  revision: string,
+  live: readonly (PhoneLiveItem | null)[] = [],
+  spectrum = false,
+): PhoneState {
+  const values = readPhoneLive(nodeId)
   return {
     r: revision,
     c: controls.map((control) => {
       const value = readWebRemoteControl(nodeId, control.id, webRemoteStartState(control))
       return typeof value === 'boolean' ? (value ? 1 : 0) : value
     }),
+    ...(live.length > 0 ? { l: live.map((_, index) => values?.l[index] ?? null) } : {}),
+    ...(spectrum ? { f: values?.f ?? null } : {}),
   }
 }
 

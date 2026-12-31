@@ -68,7 +68,7 @@ describe('the page size', () => {
   const nodes = [remote, node('board', 'Board')]
   const edges = [wire('go')]
   const bytes = (art: PhonePageArt) => new TextEncoder()
-    .encode(webRemotePageHtml('Shelf', phoneDocumentControls(document), { document, art })).length
+    .encode(webRemotePageHtml('Shelf', phoneDocumentControls(document), { document, art, live: [] })).length
   /** Art that makes the page exactly this many bytes. */
   const artFor = (size: number): Record<string, PhonePageArt> => {
     const page = { [ICON]: '<svg/>' }
@@ -93,7 +93,7 @@ describe('the page size', () => {
       { id: 'art', type: 'Image/Icon', bounds, properties: { assetId: ICON } },
       { id: 'go', type: 'Button', label: 'é'.repeat(40), bounds: { ...bounds, y: 56 } },
     ])
-    const page = (svg: string) => webRemotePageHtml('Shelf', phoneDocumentControls(words), { document: words, art: { [ICON]: svg } })
+    const page = (svg: string) => webRemotePageHtml('Shelf', phoneDocumentControls(words), { document: words, art: { [ICON]: svg }, live: [] })
     const svg = `<svg/>${'a'.repeat(32769 - new TextEncoder().encode(page('<svg/>')).length)}`
     expect(page(svg).length).toBeLessThanOrEqual(32768)
     expect(findDeployBlockingErrors([remoteFor(words), nodes[1]], edges, ESP8266, { page: words }, {}, { page: { [ICON]: svg } })

@@ -6,7 +6,8 @@ import { drawPhonePage, type PhonePageArt } from './phonePageHtml'
 export function phonePageAssetIds(document: DisplayDocument): string[] {
   const ids = new Set<string>()
   // The page's own drawing is asked, so the list cannot disagree with it.
-  drawPhonePage(document, phoneDocumentControls(document), (assetId) => {
+  // A live item draws no image, so it needs no list of them.
+  drawPhonePage(document, phoneDocumentControls(document), [], (assetId) => {
     if (typeof assetId !== 'string' || !assetId) return null
     ids.add(assetId)
     return 'none'

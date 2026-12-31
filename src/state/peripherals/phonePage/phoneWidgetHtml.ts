@@ -5,6 +5,11 @@
  * same shared geometry (caption strip, text tokens, ring, step keys), with a
  * native control where the browser has one. Each builder names the parts it
  * used, and the page carries style and script for those parts only.
+ *
+ * A live item is drawn as it stands with no reading. `data-l` is its place in
+ * the remote's list, `data-k` how the script draws it, and `y` marks the words
+ * a reading replaces. What stood there at first is what no reading shows, so
+ * the script needs no words of its own for it.
  */
 
 import {
@@ -17,18 +22,27 @@ import {
 import { displayWidgetClip } from '../../displays/displayContainerClip'
 import {
   DISPLAY_DIAL_KNOB_PAD_PX,
+  DISPLAY_PATTERN_BROWSER_EMPTY,
+  displayChartIntervalMs,
+  displayChartPoints,
   displayChoiceOptions,
   displayGaugeGeometry,
   displayMarqueeSpeed,
+  displayMeterZones,
+  displayPatternOrdinal,
+  displaySpectrumBars,
   displayStepDecimals,
   displayStepKeyWidth,
+  displaySwatchCaptionFlags,
   displayToggleLabels,
   displayWidgetBodyFallback,
   displayWidgetCaptionLayout,
   displayWidgetContentBounds,
 } from '../../displays/displayRegistry'
 import { displayAsset } from '../../displays/displayAssets'
+import { DISPLAY_TEXT_NO_READING, normalizeNumberFormat } from '../../displays/displayText'
 import { DISPLAY_WIDGET_TEXT_INSET_PX, displayWidgetTextTokens } from '../../displays/displayTheme'
+import type { PhoneLiveItem } from '../../displays/phoneLive'
 import { logTravelPosition, rangePosition, RANGE_TRAVEL_STEPS } from '../../rangeScale'
 import {
   isWebRemoteControlType,
@@ -46,10 +60,14 @@ export type PhonePagePart =
   | 'caption' | 'text' | 'wrap' | 'scroll' | 'marquee' | 'icon' | 'mask'
   | 'button' | 'goTo' | 'toggle' | 'slider' | 'vertical' | 'dial' | 'step' | 'choice' | 'colour' | 'entry'
   | 'logSlider' | 'logDial'
+  | 'live' | 'words' | 'movingWords' | 'number' | 'timecode' | 'bar' | 'upright' | 'zones' | 'status' | 'swatch' | 'browser'
+  | 'gauge' | 'chart' | 'columns' | 'spectrum'
 
 export interface PhonePageDrawing {
   document: DisplayDocument
   controls: readonly WebRemoteControl[]
+  /** The remote's live items, each at the index its reading is sent under. */
+  live: readonly (PhoneLiveItem | null)[]
   parts: Set<PhonePagePart>
   /** The CSS value drawing a pack image, or null when its art is not there. */
   image: (assetId: unknown) => string | null
@@ -87,6 +105,14 @@ function shell(widget: PlacedDisplayWidget, page: PhonePageDrawing, inner: strin
     + `${inner}</${tag}>`
 }
 
+/** The attributes that tie a widget to its reading, or none for one the remote does not list. */
+function readingOf(widget: PlacedDisplayWidget, page: PhonePageDrawing, kind: string): string {
+  const index = page.live.findIndex((item) => item?.widgetId === widget.id && item.type === widget.type)
+  if (index < 0) return ''
+  page.parts.add('live')
+  return ` data-l="${index}" data-k="${kind}"`
+}
+
 const words = (text: string, classes = 'e') => `<bdi class="${classes}">${escapeHtml(text)}</bdi>`
 
 /** A Button's or Toggle's icon, drawn as it comes, and whether its words show. */
@@ -109,6 +135,9 @@ function textHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): string {
   if (tokens.wrap) page.parts.add('wrap')
   if (marquee) page.parts.add('marquee')
   if (scroll) page.parts.add('scroll')
+  const reading = readingOf(widget, page, 's')
+  const target = reading ? 'y' : ''
+  if (reading) page.parts.add(marquee || scroll ? 'movingWords' : 'words')
   const color = typeof properties.color === 'string' && HEX.test(properties.color) ? `;color:${properties.color}` : ''
   const style = `font-size:${tokens.fontSize}px;line-height:${tokens.lineHeight}px;text-align:${tokens.align}`
     + (tokens.wrap ? `;-webkit-line-clamp:${tokens.maxLines}` : '') + color
@@ -117,8 +146,9 @@ function textHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): string {
   return shell(
     widget,
     page,
-    `<span class="x${tokens.wrap ? ' wr' : ''}${moves ? ' q' : ''}"${attributes} style="${style}">${moves ? `<span>${text}</span>` : text}</span>`,
-    marquee ? { classes: 'f' } : {},
+    `<span class="x${tokens.wrap ? ' wr' : ''}${moves ? ' q' : target && ' y'}"${attributes} style="${style}">`
+      + `${moves ? `<span${target && ' class="y"'}>${text}</span>` : text}</span>`,
+    { classes: marquee ? 'f' : '', attributes: reading },
   )
 }
 
@@ -286,10 +316,113 @@ function controlHtml(
   }
 }
 
-/**
- * The widget, or nothing for one the page cannot show: a live item, which is
- * not offered yet, and a control the remote does not list.
- */
+/** A live item other than a Text or Marquee, showing no reading. */
+function readingHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): string {
+  const { document, parts } = page
+  const { properties } = widget
+  const tokens = displayWidgetTextTokens(widget, document.theme)
+  const label = escapeHtml(widget.label)
+  const font = `font-size:${tokens.fontSize}px`
+  const row = `${font};line-height:${tokens.lineHeight}px`
+  // A caption on the page already says what the reading is.
+  const group = displayWidgetCaptionLayout(widget, tokens.fontSize, widget.bounds.height) ? '' : ` role="group" aria-label="${label}"`
+  const min = num(properties.min ?? 0)
+  const max = num(properties.max ?? 1)
+  const range = ` data-min="${min}" data-max="${max}"`
+  const meter = `${range} role="meter" aria-label="${label}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${min}" aria-valuetext="No reading"`
+  const number = () => {
+    parts.add('number')
+    const { decimals, prefix, suffix } = normalizeNumberFormat(properties)
+    return {
+      decimals: ` data-d="${decimals}"`,
+      text: `${escapeHtml(prefix)}<span class="y">${DISPLAY_TEXT_NO_READING}</span>${escapeHtml(suffix)}`,
+    }
+  }
+
+  switch (widget.type) {
+    case 'Numeric Readout': {
+      parts.add('text')
+      const { decimals, text } = number()
+      return shell(widget, page, `<span class="x" style="${row};text-align:${tokens.align}">${text}</span>`, {
+        attributes: `${readingOf(widget, page, 'n')}${decimals}${group}`,
+      })
+    }
+    case 'Timecode':
+      parts.add('text').add('timecode')
+      return shell(widget, page, `<span class="x y" style="${row};text-align:${tokens.align}">${DISPLAY_TEXT_NO_READING}</span>`, {
+        attributes: `${readingOf(widget, page, 't')}${properties.showHours === true ? ' data-w="1"' : ''}${group}`,
+      })
+    case 'Progress':
+    case 'Value Meter': {
+      parts.add('bar')
+      const zones = widget.type === 'Value Meter' ? displayMeterZones(widget) : { low: null, high: null }
+      if (zones.low !== null || zones.high !== null) parts.add('zones')
+      const upright = widget.type === 'Value Meter' && properties.orientation === 'vertical'
+      if (upright) parts.add('upright')
+      return shell(widget, page, `<span class="tr${upright ? ' vt' : ''}"><i></i></span>`, {
+        classes: widget.type === 'Progress' ? 'pg' : '',
+        attributes: `${readingOf(widget, page, 'b')}${meter}`
+          + `${zones.low === null ? '' : ` data-lo="${num(zones.low)}"`}${zones.high === null ? '' : ` data-hi="${num(zones.high)}"`}`,
+        style: ';--p:0',
+      })
+    }
+    case 'Status Indicator': {
+      parts.add('status')
+      const { on, off } = displayToggleLabels(widget)
+      return shell(widget, page, `<span class="sl" style="${font}"><i></i><span class="e y">${escapeHtml(off)}</span></span>`, {
+        classes: 'st', attributes: `${readingOf(widget, page, 'o')} data-on="${escapeHtml(on)}"${group}`,
+      })
+    }
+    case 'Colour Swatch':
+      parts.add('swatch')
+      return shell(widget, page, `<span class="sq y" style="${row}"></span>`, {
+        attributes: `${readingOf(widget, page, 'c')} data-f="${displaySwatchCaptionFlags(widget)}" role="img" aria-label="${label}"`,
+      })
+    case 'Pattern Browser':
+      parts.add('browser')
+      return shell(widget, page, `<span class="pb" style="${row}"><span class="e y">${DISPLAY_PATTERN_BROWSER_EMPTY}</span>`
+        + `${properties.showOrdinal === false ? '' : `<span class="e">${displayPatternOrdinal(0, 0)}</span>`}</span>`, {
+        attributes: `${readingOf(widget, page, 'p')}${group}`,
+      })
+    case 'Arc Gauge': {
+      parts.add('gauge')
+      const content = displayWidgetContentBounds(widget, tokens.fontSize)
+      const { inset, size, stroke } = displayGaugeGeometry(content.width, content.height, document.theme.borderWidth)
+      const ring = webRemoteDialSvg(0, { size, radius: Math.max(0.5, (size - stroke) / 2), inside: '' })
+      const { decimals, text } = number()
+      // The number may be wider than the ring, as wide as the box.
+      const beside = (size - (content.width - 2 * inset)) / 2
+      const value = properties.showValue === false ? ''
+        : `<span class="gv" style="inset:0 ${num(beside)}px;${font}"><span class="e">${text}</span></span>`
+      return shell(widget, page, `<span class="d" style="width:${size}px;height:${size}px;stroke-width:${stroke}">${ring}${value}</span>`, {
+        classes: 'ga', attributes: `${readingOf(widget, page, 'g')}${meter}${decimals}`,
+      })
+    }
+    case 'Chart':
+    case 'Spectrum': {
+      const chart = widget.type === 'Chart'
+      const columns = chart && properties.style === 'bar'
+      const points = displayChartPoints(widget)
+      parts.add(chart ? 'chart' : 'spectrum')
+      if (columns) parts.add('columns')
+      const box = chart ? `${points - (columns ? 0 : 1)} 1` : `${displaySpectrumBars(widget)} 255`
+      return shell(
+        widget,
+        page,
+        `<svg class="ch${chart && !columns ? ' ln' : ''}" viewBox="0 0 ${box}" preserveAspectRatio="none" aria-hidden="true"><path></path></svg>`,
+        {
+          attributes: `${readingOf(widget, page, chart ? 'h' : 'f')}`
+            + `${chart ? `${range} data-n="${points}" data-t="${displayChartIntervalMs(widget)}"${columns ? ' data-b="1"' : ''}` : ''}`
+            + ` role="img" aria-label="${label}, ${chart ? 'recent readings' : 'audio spectrum'}"`,
+        },
+      )
+    }
+    // The widgets `phoneWidgetHtml` draws itself.
+    default: return ''
+  }
+}
+
+/** The widget, or nothing for a control the remote does not list. */
 export function phoneWidgetHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): string {
   if (isWebRemoteControlType(widget.type)) {
     const index = page.controls.findIndex((control) => control.id === widget.id && control.type === widget.type)
@@ -309,6 +442,6 @@ export function phoneWidgetHtml(widget: PlacedDisplayWidget, page: PhonePageDraw
     case 'Image/Icon': return imageHtml(widget, page)
     case 'Text':
     case 'Marquee': return textHtml(widget, page)
-    default: return ''
+    default: return readingHtml(widget, page)
   }
 }

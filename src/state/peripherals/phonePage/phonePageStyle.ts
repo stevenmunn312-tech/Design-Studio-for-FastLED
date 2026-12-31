@@ -18,6 +18,7 @@ import {
 } from '../../displays/displayTheme'
 import { hexToRgb } from '../../palettes/customPalette'
 import { PHONE_CANVAS } from '../../displays/phoneWidgets'
+import { LIVE_POLL_MS } from './phonePageLiveScript'
 import { PHONE_SLIDER_KNOB_PX, PHONE_THUMB_HIT_PX, type PhonePagePart } from './phoneWidgetHtml'
 
 /** The state colours as the custom properties every widget draws from. */
@@ -57,6 +58,9 @@ export function phonePageStyle(
   const pad = DISPLAY_WIDGET_TEXT_INSET_PX
   const focus = `outline:3px solid ${theme.textColor}`
   const fill = `calc(${PHONE_SLIDER_KNOB_PX / 2}px + ${travel(PHONE_SLIDER_KNOB_PX)})`
+  /** The selectors of the parts in use, for a rule they share. */
+  const selectors = (...each: [when: boolean, selector: string][]) => (
+    each.filter(([when]) => when).map(([, selector]) => selector).join(','))
   const ink = displaySwatchInk(hexToRgb(theme.warningColor))
   return [
     `:root{${stateVariables(states.default)}${images.map((uri, index) => `;--a${index}:url("${uri}")`).join('')}}`,
@@ -91,9 +95,11 @@ export function phonePageStyle(
     has('button')
       ? '.b{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;align-content:center;width:100%;height:100%;border:1px solid var(--bd);border-radius:inherit;background:var(--sf);font-weight:700}'
         + `[data-k=press]{touch-action:none}.p{${stateVariables(states.pressed)}}.p .b{transform:translateY(${states.pressed.pressedOffset}px)}` : '',
+    has('toggle', 'status')
+      ? `${selectors([has('toggle'), '.tg'], [has('status'), '.st'])}{${stateVariables(states.inactive)};opacity:${states.inactive.opacity}}`
+        + `${selectors([has('toggle'), '.tg[aria-pressed=true]'], [has('status'), '.on'])}{${stateVariables(states.active)};opacity:1}` : '',
     has('toggle')
-      ? `.tg{${stateVariables(states.inactive)};opacity:${states.inactive.opacity}}.tg[aria-pressed=true]{${stateVariables(states.active)};opacity:1}`
-        + '.tb{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;align-content:center;gap:6px;width:100%;height:100%}'
+      ? '.tb{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;align-content:center;gap:6px;width:100%;height:100%}'
         + '.sw{width:26px;height:14px;padding:2px;border-radius:3px;background:var(--in)}'
         + '.sw::after{content:"";display:block;width:10px;height:10px;border-radius:50%;background:#fff}'
         + '[aria-pressed=true] .sw::after{transform:translateX(12px)}' : '',
@@ -119,9 +125,10 @@ export function phonePageStyle(
       ? `.h input{left:-${hang(DISPLAY_PICKER_MARKER_PX)}px;width:calc(100% + ${2 * hang(DISPLAY_PICKER_MARKER_PX)}px)}`
         + `.h .r{height:100%;border-radius:inherit}.h input:focus-visible+.r{outline-offset:-3px}`
         + `.h .r::before{top:0;bottom:0;left:${along(DISPLAY_PICKER_MARKER_PX)};width:${DISPLAY_PICKER_MARKER_PX}px;border:2px solid var(--th);border-radius:3px}` : '',
+    has('dial', 'gauge')
+      ? '.d{position:relative}.d svg{display:block;width:100%;height:100%;overflow:visible;fill:none}.dk{stroke:var(--tk)}.dv{stroke:var(--in)}' : '',
     has('dial')
-      ? '.d{position:relative}.d svg{display:block;width:100%;height:100%;overflow:visible;fill:none}.dk{stroke:var(--tk)}.dv{stroke:var(--in)}'
-        + '.d .kn{fill:var(--th);transform:rotate(calc(135deg + var(--p)*270deg));transform-origin:50% 50%}'
+      ? '.d .kn{fill:var(--th);transform:rotate(calc(135deg + var(--p)*270deg));transform-origin:50% 50%}'
         + '.d .v{position:absolute;inset:0;display:grid;place-items:center}'
         + '.dl{position:absolute;inset:0;border-radius:inherit;cursor:ns-resize;touch-action:none}' : '',
     has('dial', 'step') ? '.v{font-variant-numeric:tabular-nums}' : '',
@@ -134,5 +141,24 @@ export function phonePageStyle(
     has('entry')
       ? `form{display:contents}input[type=text]{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:inherit;padding:${pad}px ${pad + 6}px;`
         + `background:none;color:inherit;font:inherit;text-overflow:ellipsis;user-select:text;-webkit-user-select:text}::placeholder{color:${theme.inactiveColor};opacity:.8}` : '',
+    // A reading changes several times a second: laid out on its own, never the page.
+    has('live') ? '[data-l]{contain:size layout}' : '',
+    has('bar')
+      ? `.tr{width:100%;height:${DISPLAY_CONTROL_TRACK_PX}px;overflow:hidden;border-radius:3px;background:var(--tk)}`
+        + '.tr i{display:block;height:100%;border-radius:inherit;background:var(--in);transform:translateX(calc(var(--p)*100% - 100%))}'
+        // The designer's Progress is a row as low as its track.
+        + '.pg{padding-block:3px}' : '',
+    has('upright') ? `.vt{width:${DISPLAY_CONTROL_TRACK_PX}px;height:100%}.vt i{transform:translateY(calc(100% - var(--p)*100%))}` : '',
+    has('zones') ? `.al i{background:${theme.warningColor}}` : '',
+    has('status')
+      ? '.sl{display:flex;align-items:center;gap:6px;max-width:100%}.sl i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--in)}' : '',
+    has('swatch') ? '.sq{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;text-align:center;white-space:pre-line}' : '',
+    has('browser') ? '.pb{width:100%}' : '',
+    has('gauge')
+      ? '.gv{position:absolute;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;text-align:center;font-variant-numeric:tabular-nums}' : '',
+    has('chart', 'spectrum') ? '.ch{width:100%;height:100%;padding:4px;overflow:visible;fill:var(--in)}' : '',
+    has('chart') ? '.ln{fill:none;stroke:var(--in);stroke-width:2px}.ln path{vector-effect:non-scaling-stroke}' : '',
+    has('bar', 'gauge')
+      ? `@media(prefers-reduced-motion:no-preference){${selectors([has('bar'), '.tr i'], [has('gauge'), '.ga .dv'])}{transition:${LIVE_POLL_MS}ms linear}}` : '',
   ].join('')
 }

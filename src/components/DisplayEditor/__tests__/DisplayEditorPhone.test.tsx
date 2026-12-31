@@ -403,7 +403,7 @@ describe('DisplayEditor on a phone page', () => {
   })
 
   const kb = (document: DisplayDocument, art = {}) => Math.ceil(
-    new TextEncoder().encode(webRemotePageHtml('LED Remote', phoneDocumentControls(document), { document, art })).length / 1024)
+    new TextEncoder().encode(webRemotePageHtml('LED Remote', phoneDocumentControls(document), { document, art, live: [] })).length / 1024)
   const size = (view: RenderResult) => view.queryByRole('meter', { name: 'Page size' })?.getAttribute('aria-valuetext') ?? null
 
   it('opens the same preview from the designer, which also shows the page size', () => {
@@ -414,7 +414,7 @@ describe('DisplayEditor on a phone page', () => {
     const before = page()
     click(view, 'Phone preview')
     const frame = view.getByTitle('Web Remote phone page')
-    expect(frame.getAttribute('srcdoc')).toBe(webRemotePageHtml('LED Remote', phoneDocumentControls(page()), { document: page(), art: {} }))
+    expect(frame.getAttribute('srcdoc')).toBe(webRemotePageHtml('LED Remote', phoneDocumentControls(page()), { document: page(), art: {}, live: [] }))
     // A key pressed in the dialog is not an edit of the page behind it.
     const dialog = view.getByRole('dialog', { name: 'Phone preview' })
     fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Close' }), { key: 'Delete' })

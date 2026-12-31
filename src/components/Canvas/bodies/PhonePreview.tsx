@@ -24,7 +24,9 @@ const PHONE_SIZES = [
  *
  * The page notices it is in a `srcdoc` frame and talks to this window instead
  * of the board: each set it posts lands in the same runtime the node's own
- * controls write, and every change is posted back.
+ * controls write, and every change is posted back. The graph's readings go with
+ * each answer: they change on most frames, so the page asks for them, at its own
+ * pace, as it asks the board.
  *
  * Mounted once per page text (its caller keys it by revision), so a changed
  * page is a new frame with a window of its own. What the old one still had to
@@ -40,16 +42,16 @@ function PhoneFrame({ nodeId, page, width, height }: {
   const frame = useRef<HTMLIFrameElement>(null)
   /** The Buttons this page holds down. */
   const pressed = useRef(new Set<string>())
-  const { controls, revision, designed } = page
+  const { controls, live, revision, designed } = page
 
   useEffect(() => {
-    const post = () => {
-      const state = phoneState(nodeId, controls, revision)
+    const post = (spectrum = false) => {
+      const state = phoneState(nodeId, controls, revision, live, spectrum)
       frame.current?.contentWindow?.postMessage({ fls: 'wr', v: designed ? state : state.c }, '*')
     }
     const onMessage = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow) return
-      const data = event.data as { fls?: unknown; op?: unknown; i?: unknown; v?: unknown } | null
+      const data = event.data as { fls?: unknown; op?: unknown; i?: unknown; v?: unknown; f?: unknown } | null
       if (!data || data.fls !== 'wr') return
       if (data.op === 'set') {
         const control = Number.isInteger(data.i) ? controls[data.i as number] : undefined
@@ -62,15 +64,15 @@ function PhoneFrame({ nodeId, page, width, height }: {
           writeWebRemoteControl(nodeId, control.id, value)
         }
       }
-      post()
+      post(data.op === 'get' && data.f === 1)
     }
     window.addEventListener('message', onMessage)
-    const unsubscribe = subscribeWebRemote(nodeId, post)
+    const unsubscribe = subscribeWebRemote(nodeId, () => post())
     return () => {
       window.removeEventListener('message', onMessage)
       unsubscribe()
     }
-  }, [controls, designed, nodeId, revision])
+  }, [controls, designed, live, nodeId, revision])
 
   // A press held when the page goes is let go, as a phone locking would.
   useEffect(() => {

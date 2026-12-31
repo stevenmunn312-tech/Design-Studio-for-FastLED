@@ -5,13 +5,14 @@ import { ROOT_GRAPH_ID, updateWebRemoteControl, useGraphStore, type StudioNode }
 import { NODE_LIBRARY } from '../../../../state/nodeLibrary'
 import type { DisplayDocument, DisplayWidget } from '../../../../state/displays/displayDocument'
 import { createPhoneDocument, phoneDocumentControls } from '../../../../state/displays/phoneDocument'
+import { phoneLiveItems } from '../../../../state/displays/phoneLive'
 import { clearPatternContentTrustForTests } from '../../../../state/patterns/patternTrust'
 import type { PhonePageArt } from '../../../../state/peripherals/phonePage/phonePageHtml'
 import { webRemotePageRevision } from '../../../../state/peripherals/phonePage/phonePageHtml'
 import type { WebRemoteControl } from '../../../../state/peripherals/webRemote'
 import { webRemotePageHtml } from '../../../../state/peripherals/webRemotePage'
 import {
-  phoneState, readWebRemoteControl, resetWebRemoteRuntime, sampleWebRemoteControl, snapshotWebRemotes, writeWebRemoteControl,
+  phoneState, publishPhoneLive, readWebRemoteControl, resetWebRemoteRuntime, sampleWebRemoteControl, snapshotWebRemotes, writeWebRemoteControl,
 } from '../../../../state/peripherals/webRemoteRuntime'
 import { clearPhonePageArtForTests } from '../../../../utils/phonePageArt'
 
@@ -46,15 +47,17 @@ function design(extra: DisplayWidget[] = [], controls = CONTROLS): DisplayDocume
   ] }
 }
 
+const liveOf = (document: DisplayDocument) => phoneLiveItems(document, new Set())
+
 function load(document?: DisplayDocument, controls = CONTROLS) {
   useGraphStore.setState({
-    nodes: [remote(controls, document ? { displayId: 'r' } : {})], edges: [], activeGraphId: ROOT_GRAPH_ID,
+    nodes: [remote(controls, document ? { displayId: 'r', phoneLive: liveOf(document) } : {})], edges: [], activeGraphId: ROOT_GRAPH_ID,
     graphData: {}, trusted: true, displayDocuments: document ? { r: document } : {},
   } as never)
 }
 
 const page = (document: DisplayDocument, art: PhonePageArt = {}) => (
-  webRemotePageHtml('Lounge', phoneDocumentControls(document), { document, art }))
+  webRemotePageHtml('Lounge', phoneDocumentControls(document), { document, art, live: liveOf(document) }))
 const frame = () => screen.getByTitle('Web Remote phone page') as HTMLIFrameElement
 const setDesign = (document: DisplayDocument) => act(() => useGraphStore.setState({ displayDocuments: { r: document } }))
 
@@ -123,6 +126,20 @@ describe('Phone preview', () => {
     // Every control in list order, placed or not.
     expect(phoneState('r', CONTROLS, revision)).toEqual({ r: revision, c: [0.5, 1, 1, 'hi'] })
     expect(page(document)).toContain(`data-r="${revision}"`)
+  })
+
+  it('answers with the graph\'s live readings, the Spectrum only when asked', () => {
+    const reading = (id: string, type: DisplayWidget['type'], y: number): DisplayWidget => (
+      { id, type, label: id, screenId: 'main', bounds: { x: 0, y, width: 200, height: 56 }, properties: {} })
+    load(design([reading('n', 'Numeric Readout', 0), reading('s', 'Spectrum', 64)]))
+    render(<PhonePreview nodeId="r" onClose={() => {}} />)
+    const answer = (data: object) => (say({ fls: 'wr', ...data })[0].v as { l?: unknown; f?: unknown })
+    expect(answer({ op: 'get' })).toMatchObject({ c: [0, 0, 1, 'hi'], l: [null, null] })
+    expect(answer({ op: 'get', f: 1 }).f).toBeNull()
+    publishPhoneLive('r', { l: [42.5, null], f: [0, 255] })
+    expect(answer({ op: 'get' })).toEqual({ r: expect.any(String), c: [0, 0, 1, 'hi'], l: [42.5, null] })
+    expect(answer({ op: 'get', f: 1 })).toMatchObject({ l: [42.5, null], f: [0, 255] })
+    expect(answer({ op: 'set', i: 0, v: 1 })).toEqual({ r: expect.any(String), c: [1, 0, 1, 'hi'], l: [42.5, null] })
   })
 
   it('answers the list page with an array', () => {

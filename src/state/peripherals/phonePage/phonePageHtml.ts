@@ -14,6 +14,7 @@ import {
   screenWidgets,
   type DisplayDocument,
 } from '../../displays/displayDocument'
+import type { PhoneLiveItem, PhoneLiveValue } from '../../displays/phoneLive'
 import { phoneCanvasHeight } from '../../displays/phoneWidgets'
 import { webRemoteTitle, type WebRemoteControl } from '../webRemote'
 import { escapeHtml } from '../webRemotePageText'
@@ -27,12 +28,21 @@ export type PhonePageArt = Readonly<Record<string, string>>
 export interface PhonePageDesign {
   document: DisplayDocument
   art: PhonePageArt
+  /** The remote's live items (`heldPhoneLive`): a reading's index is its place here. */
+  live: readonly (PhoneLiveItem | null)[]
 }
 
-/** What a designed page's `/s` and `/set` answer: its revision, and a value for each control in list order. */
+/**
+ * What a designed page's `/s` and `/set` answer: its revision, a value for
+ * each control in list order, and a reading for each live item when there are
+ * any. `f` is a Spectrum's bars, 0-255, only in the answer to a request that
+ * asked for them (`/s?f=1`), and null there with no audio to show.
+ */
 export interface PhoneState {
   r: string
   c: (number | string)[]
+  l?: PhoneLiveValue[]
+  f?: number[] | null
 }
 
 /**
@@ -46,21 +56,25 @@ function svgDataUri(svg: string): string {
   ))}`
 }
 
-const OPENING = '<html lang="en" data-r="'
-
-/**
- * The page's identity: 8 hex digits (FNV-1a) of its text without this same
- * number. The page carries it, the board answers with it, and a page that
- * hears another one loads itself again.
- */
-export function webRemotePageRevision(html: string): string {
-  const at = html.indexOf(OPENING)
-  const text = at < 0 ? html : html.slice(0, at + OPENING.length) + html.slice(html.indexOf('"', at + OPENING.length))
+/** FNV-1a of the text, as 8 hex digits. */
+function digest(text: string): string {
   let hash = 0x811c9dc5
   for (let index = 0; index < text.length; index++) {
     hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193)
   }
   return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
+const OPENING = '<html lang="en" data-r="'
+
+/**
+ * The page's identity: the digest of its text without this same
+ * number. The page carries it, the board answers with it, and a page that
+ * hears another one loads itself again.
+ */
+export function webRemotePageRevision(html: string): string {
+  const at = html.indexOf(OPENING)
+  return digest(at < 0 ? html : html.slice(0, at + OPENING.length) + html.slice(html.indexOf('"', at + OPENING.length)))
 }
 
 /**
@@ -70,13 +84,14 @@ export function webRemotePageRevision(html: string): string {
 export function drawPhonePage(
   design: DisplayDocument,
   controls: readonly WebRemoteControl[],
+  live: PhonePageDrawing['live'],
   image: PhonePageDrawing['image'],
 ) {
   // Theme colours are written into the style, so they are made colours again
   // here however the document arrived.
   const document = { ...design, theme: normalizeDisplayTheme(design.theme) }
   const parts = new Set<PhonePagePart>()
-  const page: PhonePageDrawing = { document, controls, parts, image }
+  const page: PhonePageDrawing = { document, controls, live, parts, image }
   const { background } = document.theme
   const backdrop = background.kind === 'image' ? image(background.assetId) : null
   const screens = displayScreens(document).map((screen, index) => (
@@ -90,7 +105,7 @@ export function drawPhonePage(
 export function phonePageHtml(
   title: unknown,
   controls: readonly WebRemoteControl[],
-  { document: design, art }: PhonePageDesign,
+  { document: design, art, live }: PhonePageDesign,
 ): string {
   const images: string[] = []
   const names = new Map<string, string>()
@@ -103,8 +118,11 @@ export function phonePageHtml(
     images.push(svgDataUri(art[assetId]))
     return name
   }
-  const { document, parts, backdrop, screens } = drawPhonePage(design, controls, image)
+  const { document, parts, backdrop, screens } = drawPhonePage(design, controls, live, image)
   const height = phoneCanvasHeight(document.designSize.height)
+  // The list is part of the page's identity even where nothing drawn shows it,
+  // or an open page could read the wrong places of a new list.
+  const list = live.length > 0 ? ` data-u="${digest(JSON.stringify(live))}"` : ''
   const html = [
     '<!doctype html>',
     `${OPENING}"><head><meta charset="utf-8">`,
@@ -113,7 +131,7 @@ export function phonePageHtml(
     `<style>${phonePageStyle(document.theme, height, parts, backdrop, images)}</style>`,
     '</head><body>',
     '<div id="o" role="status" hidden>The board is not answering. Trying again.</div>',
-    `<div id="f" data-h="${height}"><main id="p">`,
+    `<div id="f" data-h="${height}"><main id="p"${list}>`,
     ...screens,
     '</main></div>',
     `<script>${phonePageScript(parts)}</script>`,

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { StudioEdge, StudioNode } from '../../graphStore'
-import { webRemotePageHtml } from '../../peripherals/webRemotePage'
 import { normalizeDisplayDocument, type DisplayDocument, type DisplayWidget, type DisplayWidgetType } from '../displayDocument'
 import { duplicateDisplayWidgets, pasteDisplayWidgets, removeDisplayWidget } from '../displayEditor'
-import { DISPLAY_WIDGET_LIBRARY, displayWidgetPortId } from '../displayRegistry'
+import { displayWidgetPortId } from '../displayRegistry'
 import { documentDisplaySourceKind, documentDisplaySourceLabel } from '../mountedDisplays'
-import { createPhoneDocument, phoneDocumentControls, phoneEditRefusal } from '../phoneDocument'
+import { createPhoneDocument, phoneEditRefusal } from '../phoneDocument'
 import {
   heldPhoneLive, PHONE_LIVE_LIMITS, phoneLiveInputs, phoneLiveItems, phoneLiveRefusal, phoneLiveSources, phoneWireRefusal, type PhoneLiveItem,
 } from '../phoneLive'
@@ -120,11 +119,5 @@ describe('live items on a phone page', () => {
     expect(documentDisplaySourceKind('r', nodes, edges)).toBe('clock')
     expect(documentDisplaySourceLabel('r', nodes, edges)).not.toBe('')
     expect(documentDisplaySourceKind('r', nodes, [])).toBeNull()
-  })
-
-  it('serves a page that holds live items, which are not drawn yet', () => {
-    const doc = page(...Object.values(DISPLAY_WIDGET_LIBRARY).map(({ type }) => (
-      { ...widget(type), bounds: { x: 0, y: 0, width: 160, height: 160 }, screenId: 'main' })))
-    expect(webRemotePageHtml('LED Remote', phoneDocumentControls(doc), { document: doc, art: {} })).toContain('</html>')
   })
 })

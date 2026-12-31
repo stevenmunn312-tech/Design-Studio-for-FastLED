@@ -68,7 +68,7 @@ describe('the artwork a phone page uses', () => {
     const document = everything()
     const ids = phonePageAssetIds(document)
     const art = Object.fromEntries(Object.keys(DISPLAY_ASSETS).map((id) => [id, `<svg id="${id}"/>`]))
-    const html = webRemotePageHtml('R', phoneDocumentControls(document), { document, art })
+    const html = webRemotePageHtml('R', phoneDocumentControls(document), { document, art, live: [] })
     const drawn = [...html.matchAll(/url\("data:image\/svg\+xml,([^"]*)"\)/g)]
       .map((match) => /id="([^"]*)"/.exec(decodeURIComponent(match[1]))![1])
     expect(drawn).toEqual(ids)
