@@ -11,9 +11,8 @@ import { bakeCustomDisplayAssets } from '../utils/bakeCustomDisplayAssets'
 import { resolveBuildMode } from '../state/upload/buildMode'
 import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
-import {
-  DISPLAY_IMAGES_AWAIT_TRUST, loadPhonePageArt, phonePageAssetIds, useDisplayAssetRetry,
-} from '../utils/phonePageArt'
+import { phonePageAssetIds } from '../state/peripherals/phonePage/phonePageAssets'
+import { DISPLAY_IMAGES_AWAIT_TRUST, loadPhonePageArt, useDisplayAssetRetry } from '../utils/phonePageArt'
 
 type AssetMap = Record<string, readonly BakedCustomDisplayAsset[]>
 type ArtMap = Record<string, PhonePageArt>

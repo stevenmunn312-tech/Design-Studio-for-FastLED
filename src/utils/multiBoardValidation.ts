@@ -304,9 +304,10 @@ export function findDeployBlockingErrorsForBoard(
   fqbn = '',
   displayDocuments?: DisplayDocumentRegistry,
   groups: GroupRegistry = {},
+  phonePageArt?: GraphDiagnosticOptions['phonePageArt'],
 ): string[] {
   const partition = boardPartition(nodes, edges, boardId)
-  const errors = findDeployBlockingErrors(partition.nodes, partition.edges, fqbn, displayDocuments, groups)
+  const errors = findDeployBlockingErrors(partition.nodes, partition.edges, fqbn, displayDocuments, groups, phonePageArt)
   const boards = boardNodesIn(nodes)
   if (boards.length < 2) return errors
   const id = partition.board?.id ?? boardId

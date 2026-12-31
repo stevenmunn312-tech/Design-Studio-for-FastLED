@@ -16,6 +16,7 @@ import { generateCpp } from '../../../codegen/cppGenerator'
 import { generateWiringDiagnosticSketch } from '../../../codegen/sketches/wiringDiagnosticGenerator'
 import { buildGraphDiagnostics, findDeployBlockingErrors, findFirmwareRamBudgetIssue, findHub75TopologyDiagnosticErrors } from '../../../utils/validateGraph'
 import { createDisplayDocument } from '../../../state/displays/displayEditor'
+import { createPhoneDocument } from '../../../state/displays/phoneDocument'
 import { bakeCustomDisplayAssets, type BakedCustomDisplayAssets } from '../../../utils/bakeCustomDisplayAssets'
 import { customDisplayAssetRequests } from '../../../state/displays/customDisplayResources'
 
@@ -238,6 +239,7 @@ describe('MatrixOutputDeployPopup', () => {
     document.widgets = [{ id: 'art', type: 'Image/Icon', label: 'Art',
       bounds: { x: 0, y: 0, width: 24, height: 24 },
       properties: { assetId: 'icon:power', tint: true } }]
+    const page = createPhoneDocument('page', [])
     const request = customDisplayAssetRequests(document)[0]
     const baked = [{ ...request, data: new Uint8Array(24 * 24).fill(255) }]
     let resolve!: (value: BakedCustomDisplayAssets) => void
@@ -249,11 +251,16 @@ describe('MatrixOutputDeployPopup', () => {
         data: { nodeType: 'TransportDisplay', label: 'Touch panel', category: 'output',
           properties: { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'document' },
           inputs: [], outputs: [] },
+      }, {
+        // Its page design draws no art, which is still told apart from art that is missing.
+        id: 'remote', type: 'studioNode', position: { x: 0, y: 0 },
+        data: { nodeType: 'WebRemoteInput', label: 'Web Remote', category: 'input',
+          properties: { controls: [], displayId: 'page' }, inputs: [], outputs: [] },
       }] as never[],
       edges: [
         { id: 'frame', source: 'pattern', target: 'matrix', sourceHandle: 'frame', targetHandle: 'frame' },
       ],
-      displayDocuments: { document },
+      displayDocuments: { document, page },
     })
     useUploadStore.setState({
       helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
@@ -293,12 +300,12 @@ describe('MatrixOutputDeployPopup', () => {
     fireEvent.click(getByRole('button', { name: /Export .ino/ }))
     await waitFor(() => expect(useUploadStore.getState().exportIno).toHaveBeenCalledWith('// sketch'))
     expect(generateCpp).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(),
-      expect.objectContaining({ displayDocuments: { document }, customDisplayAssets: { document: baked } }))
+      expect.objectContaining({ displayDocuments: { document, page }, customDisplayAssets: { document: baked }, phonePageArt: { page: {} } }))
     vi.mocked(generateCpp).mockClear()
     fireEvent.click(getByRole('button', { name: '↑ Upload' }))
     await waitFor(() => expect(useUploadStore.getState().runUpload).toHaveBeenCalledWith('// sketch', undefined))
     expect(generateCpp).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(),
-      expect.objectContaining({ displayDocuments: { document }, customDisplayAssets: { document: baked } }))
+      expect.objectContaining({ displayDocuments: { document, page }, customDisplayAssets: { document: baked }, phonePageArt: { page: {} } }))
   })
 
   it('generates the sketch for View Code only once the open code view has painted', async () => {
@@ -1037,6 +1044,7 @@ describe('MatrixOutputDeployPopup SD-show upload', () => {
     const document = createDisplayDocument('panel', 240, 320)
     document.widgets = [{ id: 'art', type: 'Image/Icon', label: 'Art',
       bounds: { x: 0, y: 0, width: 2, height: 1 }, properties: { assetId: 'icon:power', tint: true } }]
+    const page = createPhoneDocument('page', [])
     const baked = [{ ...customDisplayAssetRequests(document)[0], data: new Uint8Array([1, 2]) }]
     let resolve!: (value: BakedCustomDisplayAssets) => void
     vi.mocked(bakeCustomDisplayAssets).mockReturnValue(new Promise((done) => { resolve = done }))
@@ -1048,9 +1056,14 @@ describe('MatrixOutputDeployPopup SD-show upload', () => {
         data: { label: 'Screen', nodeType: 'TransportDisplay', category: 'output',
           properties: { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'panel' },
           inputs: [], outputs: [] },
+      }, {
+        // Its page design draws no art, which is still told apart from art that is missing.
+        id: 'remote', type: 'studioNode', position: { x: 0, y: 0 },
+        data: { nodeType: 'WebRemoteInput', label: 'Web Remote', category: 'input',
+          properties: { controls: [], displayId: 'page' }, inputs: [], outputs: [] },
       }] as never[],
       edges: [...useGraphStore.getState().edges] as never[],
-      displayDocuments: { panel: document },
+      displayDocuments: { panel: document, page },
     })
     const { getByRole } = render(<MatrixOutputDeployPopup />)
     expect((getByRole('button', { name: /Upload show/ }) as HTMLButtonElement).disabled).toBe(true)
@@ -1060,7 +1073,7 @@ describe('MatrixOutputDeployPopup SD-show upload', () => {
     fireEvent.click(getByRole('button', { name: /Upload show/ }))
     await waitFor(() => expect(showUpload.buildShowPayload).toHaveBeenCalledWith(
       expect.anything(), expect.anything(), expect.anything(), expect.anything(),
-      expect.objectContaining({ displayDocuments: { panel: document }, customDisplayAssets: { panel: baked } }),
+      expect.objectContaining({ displayDocuments: { panel: document, page }, customDisplayAssets: { panel: baked }, phonePageArt: { page: {} } }),
     ))
   })
 

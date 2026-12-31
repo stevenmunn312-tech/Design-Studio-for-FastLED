@@ -16,6 +16,7 @@ import { nodeDisplayLabel, tftControllerForProps } from '../nodeLibrary'
 import { asTftRotation, tftRotatedSize, type TftController, type TftRotation } from './tftSurface'
 import { shownDesignId } from './transportDisplay'
 import { WEB_REMOTE_NODE_TYPE } from '../peripherals/webRemote'
+import type { PhonePageArt, PhonePageDesign } from '../peripherals/phonePage/phonePageHtml'
 import { normalizeDisplayDocuments, type DisplayDocument, type DisplayDocumentRegistry } from './displayDocument'
 
 export interface MountedPanelGeometry {
@@ -197,6 +198,22 @@ export function namedDesignCount(rootNodes: readonly StudioNode[], documents: Di
 export function phoneRemoteFor(documentId: string, nodes: readonly StudioNode[]): StudioNode | null {
   if (!documentId) return null
   return nodes.find((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE && namedDesignId(node) === documentId) ?? null
+}
+
+/**
+ * The page design a sketch embeds for a remote naming `displayId`: one a
+ * remote in the main graph names, with the art loaded for it. A remote in a
+ * group or shared pattern has none and serves its list page.
+ */
+export function phonePageDesigns(
+  rootNodes: readonly StudioNode[],
+  documents: DisplayDocumentRegistry = {},
+  art: Readonly<Record<string, PhonePageArt>> = {},
+): (displayId: string) => PhonePageDesign | undefined {
+  return (displayId) => {
+    const document = namedDesign(phoneRemoteFor(displayId, rootNodes) ?? undefined, documents)
+    return document && { document, art: art[displayId] ?? {} }
+  }
 }
 
 /**

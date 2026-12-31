@@ -13,6 +13,7 @@ import { PLAYER_CONTROL_BUTTONS, designControlBundleEmit, type PlayerControlButt
 import { BOARD_LINK_IN_NODE_TYPE } from '../../build/boardLinks'
 import { boardLinkPlan } from '../peripherals/espNowLinkCpp'
 import { boardLinkControlsEmit } from '../peripherals/boardLinkControlsCpp'
+import type { PhonePageDesign } from '../../state/peripherals/phonePage/phonePageHtml'
 import { homeAssistantFollowCpp, type HomeAssistantFollowCpp } from '../peripherals/homeAssistantCpp'
 import { HOME_ASSISTANT_NODE_TYPE, homeAssistantFollowing, type HomeAssistantShow } from '../../state/peripherals/homeAssistant'
 import { designControlBundle, toggleWidgetSource } from '../../state/displays/designControlBundle'
@@ -91,6 +92,8 @@ export interface TemplateControlContext {
    * names it offers none.
    */
   show?: HomeAssistantShow | null
+  /** The page design a Web Remote serves, by the `displayId` it names. */
+  phoneDesign?: (displayId: string) => PhonePageDesign | undefined
 }
 
 export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[], documents: DisplayDocumentRegistry | undefined, context: TemplateControlContext, groups: GroupRegistry = {}) {
@@ -101,7 +104,7 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   const incoming = new Map(edges.map((e) => [`${e.target}:${e.targetHandle}`, e]))
   const touchIds = new Set<string>()
   const custom = customDisplayControlPlan(nodes, documents, context.widgetLabel, edges)
-  const graph = createControlGraph(nodes, edges, [...custom.sources, ...(context.sampledSources ?? [])], context.show ?? null)
+  const graph = createControlGraph(nodes, edges, [...custom.sources, ...(context.sampledSources ?? [])], context.show ?? null, context.phoneDesign)
   bindCustomDisplayControls(custom, graph, edges, context.widgetLabel)
   const powerSources = new Map<string, DisplaySourceExpressions>()
   for (const edge of edges) {

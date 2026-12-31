@@ -2,14 +2,15 @@
 import { readFileSync } from 'node:fs'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useGraphStore } from '../../state/graphStore'
+import { useGraphStore, type StudioNode } from '../../state/graphStore'
 import { clearPatternContentTrustForTests } from '../../state/patterns/patternTrust'
 import { DISPLAY_ASSETS, displayAsset } from '../../state/displays/displayAssets'
 import { normalizeDisplayDocument, type DisplayDocument, type DisplayWidget } from '../../state/displays/displayDocument'
 import { createPhoneDocument, phoneDocumentControls } from '../../state/displays/phoneDocument'
 import { webRemotePageHtml } from '../../state/peripherals/webRemotePage'
+import { phonePageAssetIds } from '../../state/peripherals/phonePage/phonePageAssets'
 import {
-  clearPhonePageArtForTests, loadPhonePageArt, phonePageAssetIds, useDisplayAssetRetry, usePhonePageArt,
+  clearPhonePageArtForTests, loadPhonePageArt, useDisplayAssetRetry, usePhonePageArt, usePhonePageArtRegistry,
 } from '../phonePageArt'
 
 const BACKGROUND = 'background:02-cyber-cyan:240x320'
@@ -229,5 +230,25 @@ describe('usePhonePageArt', () => {
     expect(renderHook(() => usePhonePageArt(bare, true)).result.current).toEqual({ art: {}, ready: true, issues: [] })
     expect(renderHook(() => usePhonePageArt(undefined, true)).result.current).toEqual({ art: {}, ready: true, issues: [] })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('the art the checks measure pages with', () => {
+  const remote = (displayId?: string) => ({ id: `r-${displayId}`, type: 'studioNode', position: { x: 0, y: 0 },
+    data: { label: 'Web Remote', nodeType: 'WebRemoteInput', category: 'input', properties: { displayId }, inputs: [], outputs: [] } }) as StudioNode
+
+  it('leaves a design out until all of its art is in', async () => {
+    const fetchMock = vi.fn(async (url: string) => ({ ok: !url.includes('add'), text: async () => SVG }))
+    vi.stubGlobal('fetch', fetchMock)
+    const documents = { page: oneIcon(), bare: design([]), broken: design([image('i', 'icon:add')]) }
+    const nodes = [remote('page'), remote('bare'), remote('broken'), remote('gone'), remote()]
+    const { result, rerender } = renderHook(() => usePhonePageArtRegistry(nodes, documents))
+    expect(result.current).toEqual({ bare: {} })
+    await waitFor(() => expect(result.current).toEqual({ page: { 'icon:power': SVG }, bare: {} }))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const settled = result.current
+    rerender()
+    expect(result.current).toBe(settled)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

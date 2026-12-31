@@ -11,6 +11,7 @@ import { useUiStore, type WorkspaceMode } from '../../state/uiStore'
 import { summarizeCapacity } from '../../utils/capacityFormat'
 import { useUploadPort } from '../../state/upload/useUploadPort'
 import { findDeployBlockingErrors } from '../../utils/validateGraph'
+import { usePhonePageArtRegistry } from '../../utils/phonePageArt'
 import { buildBoardDiagnostics, findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidation'
 import { boardFqbn, boardFqbnTargets } from '../../build/boardUploadTargets'
 import { boardNodesIn } from '../../build/boardPartition'
@@ -72,6 +73,7 @@ function GuideStrip() {
   const edges = useRootEdges()
   const groups = useGroupRegistry()
   const displayDocuments = useGraphStore((s) => s.displayDocuments)
+  const phonePageArt = usePhonePageArtRegistry(nodes, displayDocuments)
   const { listOpen, skipped, baseline, uploaded, hide, setListOpen, skip, unskip, restart, setStripHeight } = useFirstProjectGuide(useShallow((s) => ({
     listOpen: s.listOpen, skipped: s.skipped, baseline: s.baseline, uploaded: s.uploaded,
     hide: s.hide, setListOpen: s.setListOpen, skip: s.skip, unskip: s.unskip, restart: s.restart, setStripHeight: s.setStripHeight,
@@ -131,16 +133,16 @@ function GuideStrip() {
       const wires = [...edges]
       const targets = boardFqbnTargets(list, uploadTargets, activeBoardId, selectedFqbn)
       const errors = buildBoardDiagnostics(list, wires, {
-        targets, defaultFqbn: selectedFqbn, target: 'matrix', capabilityNodes: list, displayDocuments, groups,
+        targets, defaultFqbn: selectedFqbn, target: 'matrix', capabilityNodes: list, displayDocuments, groups, phonePageArt,
       }).filter((issue) => issue.severity === 'error').length
       if (errors) return errors
       const boards = boardNodesIn(list)
-      if (boards.length < 2) return findDeployBlockingErrors(list, wires, selectedFqbn, displayDocuments, groups).length
+      if (boards.length < 2) return findDeployBlockingErrors(list, wires, selectedFqbn, displayDocuments, groups, phonePageArt).length
       return boards.reduce((count, board) => count + findDeployBlockingErrorsForBoard(
-        list, wires, board.id, boardFqbn(list, targets, board.id, selectedFqbn), displayDocuments, groups).length, 0)
+        list, wires, board.id, boardFqbn(list, targets, board.id, selectedFqbn), displayDocuments, groups, phonePageArt).length, 0)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
-    [nodes, edges, selectedFqbn, displayDocuments, groups, networkCredentials, catalogueVersion, uploadTargets, activeBoardId],
+    [nodes, edges, selectedFqbn, displayDocuments, groups, phonePageArt, networkCredentials, catalogueVersion, uploadTargets, activeBoardId],
   )
   const capacityVerdict = summarizeCapacity(
     boardByFqbn(selectedFqbn), capacityStatus, capacityResult, capacitySubject, capacityTarget?.preparationError,

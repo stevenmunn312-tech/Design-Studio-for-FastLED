@@ -6,6 +6,7 @@ import { useUploadStore } from '../../../state/upload/uploadStore'
 import { useCapacityStore } from '../../../state/upload/capacityStore'
 import { NODE_LIBRARY } from '../../../state/nodeLibrary'
 import { createDisplayDocument } from '../../../state/displays/displayEditor'
+import { createPhoneDocument } from '../../../state/displays/phoneDocument'
 import { bakeCustomDisplayAssets } from '../../../utils/bakeCustomDisplayAssets'
 import { generateCpp } from '../../../codegen/cppGenerator'
 import { clearPatternContentTrustForTests } from '../../../state/patterns/patternTrust'
@@ -137,6 +138,29 @@ describe('CapacityWatcher', () => {
     await waitFor(async () => expect((await useCapacityStore.getState().target?.generate?.()) ?? null).toContain('.w = 32'))
     expect((await useCapacityStore.getState().target?.generate?.()) ?? null).not.toBe(originalCode)
     expect(bakeCustomDisplayAssets).toHaveBeenCalledWith(edited)
+  })
+
+  it('measures the designed phone page with its art, and an edit makes the reading stale', async () => {
+    setGraph(true)
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => svg })))
+    const page = createPhoneDocument('page', [])
+    page.widgets = [{ id: 'art', type: 'Image/Icon', label: 'Art',
+      bounds: { x: 0, y: 0, width: 96, height: 48 }, properties: { assetId: 'icon:power' } }]
+    const wire = { id: 'w', source: 'r', sourceHandle: 'remote:level', target: 'matrix', targetHandle: 'brightness' }
+    const remote = { ...pattern, id: 'r', data: { ...pattern.data, label: 'Web Remote', nodeType: 'WebRemoteInput',
+      category: 'input', properties: {
+        controls: [{ id: 'level', type: 'Slider', label: 'Level', properties: {} }], displayId: 'page' } } }
+    useGraphStore.setState({ nodes: [...useGraphStore.getState().nodes, remote] as never[],
+      edges: [...useGraphStore.getState().edges, wire] as never[], displayDocuments: { page } })
+    render(<CapacityWatcher />)
+    const sketch = async () => (await useCapacityStore.getState().target?.generate?.()) ?? null
+    await waitFor(async () => expect(await sketch()).toContain('%3Csvg xmlns=%22'))
+    const key = useCapacityStore.getState().target?.inputKey
+    act(() => useGraphStore.setState({ displayDocuments: { page: { ...page, theme: { ...page.theme } } } }))
+    await waitFor(() => expect(useCapacityStore.getState().target?.generate).toBeTruthy())
+    expect(useCapacityStore.getState().target?.inputKey).not.toBe(key)
+    vi.unstubAllGlobals()
   })
 
   it('says there is nothing to measure, rather than staying quiet', async () => {

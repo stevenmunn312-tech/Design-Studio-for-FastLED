@@ -15,9 +15,14 @@ import { hasAudioOutputStage, i2sAudioStage, isClassicEsp32Fqbn, powerAmplifierF
 import { allocateUarts, UART_DEVICE_LABELS } from '../build/pins/uartAssignment'
 import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
 import { formatIpv4 } from './ipv4'
-import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
+import {
+  displayWidgetGoTo, placedWidgets, type DisplayDocument, type DisplayDocumentRegistry, type DisplayWidget,
+} from '../state/displays/displayDocument'
+import { phonePageArtComplete } from '../state/peripherals/phonePage/phonePageAssets'
+import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
+import { webRemotePageHtml } from '../state/peripherals/webRemotePage'
 import { displayLayoutIssues, displayLiveTextWidgets } from '../state/displays/displayEditor'
-import { mountedCustomDisplays } from '../state/displays/mountedDisplays'
+import { mountedCustomDisplays, namedDesign } from '../state/displays/mountedDisplays'
 import { musicPlayerSource, resolveBuildMode } from '../state/upload/buildMode'
 import { fqbnHasFiveVoltLogic, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { pinCanDim } from '../build/boards/boardPwmPins'
@@ -53,10 +58,12 @@ import {
   invalidRadioStations, normalizeRadioStations, radioAccessCodeProblem,
   RADIO_ACCESS_CODE_MAX, RADIO_ACCESS_CODE_MIN, RADIO_CARD_PLAYLIST,
 } from '../state/player/radioStations'
-import { WEB_REMOTE_NODE_TYPE, normalizeWebRemoteControls } from '../state/peripherals/webRemote'
+import {
+  WEB_REMOTE_NODE_TYPE, isWebRemoteControlType, normalizeWebRemoteControls, parseWebRemotePortId,
+} from '../state/peripherals/webRemote'
 import { espNowInputsIn } from '../state/peripherals/espNowInput'
 import { homeAssistantNodesIn } from '../state/peripherals/homeAssistant'
-import { fqbnHasWifi, fqbnServesWebRemote } from '../state/peripherals/networkCapability'
+import { fqbnHasWifi, fqbnServesWebRemote, webRemotePageLimit } from '../state/peripherals/networkCapability'
 import { boardNetworkCredentialsKey, networkBoardIn } from '../state/peripherals/boardNetwork'
 import { boardTakesWirelessUpdates, wirelessAddressProblem, wirelessPasswordProblem } from '../state/peripherals/wirelessUpdates'
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE } from '../state/peripherals/midiSource'
@@ -235,6 +242,72 @@ export function networkUsers(nodes: StudioNode[]): StudioNode[] {
   return nodes.filter(usesNetwork)
 }
 
+export interface WebRemoteValidationOptions {
+  edges?: readonly StudioEdge[]
+  displayDocuments?: DisplayDocumentRegistry
+  phonePageArt?: Readonly<Record<string, PhonePageArt>>
+}
+
+const pageKilobytes = (bytes: number) => Math.ceil(bytes / 1024)
+
+/** What is wrong with the page a remote's design makes. */
+function phonePageIssues(
+  node: StudioNode,
+  document: DisplayDocument,
+  edges: readonly StudioEdge[],
+  selectedFqbn: string,
+  art: PhonePageArt | undefined,
+): GraphDiagnostic[] {
+  const label = nodeLabel(node)
+  const about = { category: 'connection' as const, nodeIds: [node.id], nodeLabel: label, screenDesignId: document.displayId }
+  const placed = new Set(placedWidgets(document).map((widget) => widget.id))
+  const issues: GraphDiagnostic[] = []
+  const limit = webRemotePageLimit(selectedFqbn)
+  if (Number.isFinite(limit) && phonePageArtComplete(document, art)) {
+    const { title, controls } = node.data.properties as Record<string, unknown>
+    const html = webRemotePageHtml(title, normalizeWebRemoteControls(controls), { document, art: art ?? {} })
+    const bytes = new TextEncoder().encode(html).length
+    if (bytes > limit) {
+      issues.push({
+        ...about, id: `${node.id}-web-remote-page-size`, severity: 'error', category: 'board',
+        title: `${label}’s page is too big for the board`,
+        message: `The page is ${pageKilobytes(bytes)} KB with its images, and this board serves at most ${pageKilobytes(limit)} KB.`,
+        fix: 'Open the page design and use fewer or simpler images, or place fewer widgets.',
+      })
+    }
+  }
+  if (placed.size === 0) {
+    return [...issues, {
+      ...about, id: `${node.id}-web-remote-nothing-placed`, severity: 'warning',
+      title: `${label}’s page is empty`,
+      message: 'The page design has nothing placed on it, so the phone page opens blank.',
+      fix: 'Open the page design and place its controls, or remove the design to serve the list page.',
+    }]
+  }
+  const wired = new Set(edges.filter((edge) => edge.source === node.id).map((edge) => parseWebRemotePortId(edge.sourceHandle)))
+  const controls = document.widgets.filter((widget) => isWebRemoteControlType(widget.type))
+  const names = (widgets: readonly DisplayWidget[]) => widgets.map((widget) => widget.label || widget.id).join(', ')
+  const unplaced = controls.filter((widget) => wired.has(widget.id) && !placed.has(widget.id))
+  if (unplaced.length > 0) {
+    issues.push({
+      ...about, id: `${node.id}-web-remote-unplaced`, severity: 'warning',
+      title: `${label} has wired controls that are not on its page`,
+      message: `Nobody can reach these from the phone: ${names(unplaced)}.`,
+      fix: 'Open the page design and place them, or disconnect their wires.',
+    })
+  }
+  const unused = controls.filter((widget) => placed.has(widget.id) && !wired.has(widget.id) && !displayWidgetGoTo(document, widget))
+  if (unused.length > 0) {
+    issues.push({
+      ...about, id: `${node.id}-web-remote-unused`, severity: 'warning',
+      title: `${label}’s page has controls that do nothing`,
+      message: `These are on the page and drive nothing: ${names(unused)}.`,
+      fix: 'Connect them, or remove them from the page design.',
+    })
+  }
+  return issues
+}
+
 /**
  * The Web Remote, judged once for the deploy gate and Graph Health.
  *
@@ -242,8 +315,16 @@ export function networkUsers(nodes: StudioNode[]): StudioNode[] {
  * exists), so a board with no radio is named rather than left to fail at
  * compile time, and two remotes are refused because the sketch has one web
  * server on port 80. An empty remote builds correctly and is only a warning.
+ *
+ * A remote with a page design is judged on that page instead: its size against
+ * what the board serves, and controls wired or placed without the other. The
+ * size waits until every image the page draws is in `phonePageArt`.
  */
-export function webRemoteValidationIssues(nodes: StudioNode[], selectedFqbn: string): GraphDiagnostic[] {
+export function webRemoteValidationIssues(
+  nodes: StudioNode[],
+  selectedFqbn: string,
+  { edges = [], displayDocuments = {}, phonePageArt = {} }: WebRemoteValidationOptions = {},
+): GraphDiagnostic[] {
   const remotes = nodes.filter((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE)
   if (remotes.length === 0) return []
   const issues: GraphDiagnostic[] = []
@@ -273,6 +354,11 @@ export function webRemoteValidationIssues(nodes: StudioNode[], selectedFqbn: str
     }
   }
   for (const node of remotes) {
+    const document = namedDesign(node, displayDocuments)
+    if (document) {
+      issues.push(...phonePageIssues(node, document, edges, selectedFqbn, phonePageArt[document.displayId]))
+      continue
+    }
     if (normalizeWebRemoteControls((node.data.properties as Record<string, unknown>).controls).length > 0) continue
     issues.push({
       id: `${node.id}-web-remote-empty`, severity: 'warning', category: 'connection',
@@ -335,8 +421,8 @@ export function findWirelessUpdateErrors(nodes: StudioNode[], selectedFqbn = '')
   return wirelessUpdateValidationIssues(nodes, selectedFqbn).map(validationIssueMessage)
 }
 
-export function findWebRemoteErrors(nodes: StudioNode[], selectedFqbn = ''): string[] {
-  return webRemoteValidationIssues(nodes, selectedFqbn)
+export function findWebRemoteErrors(nodes: StudioNode[], selectedFqbn = '', options?: WebRemoteValidationOptions): string[] {
+  return webRemoteValidationIssues(nodes, selectedFqbn, options)
     .filter((issue) => issue.severity === 'error')
     .map(validationIssueMessage)
 }

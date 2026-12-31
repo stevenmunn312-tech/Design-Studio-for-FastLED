@@ -10,10 +10,14 @@
  *
  * Three routes: `/` sends the page `webRemotePageHtml` built (the same text
  * the studio's phone preview loads), `/s` the state as a JSON array, and a
- * POST to `/set` one control's new value. Both inputs of `/set` are bounded
- * before anything reads them: the index must be one or two digits naming a
- * control, the value a short finite number, and each control clamps and
- * snaps it to its own range exactly as the preview does (`webRemoteQuantize`).
+ * POST to `/set` one control's new value and answers as `/s` does. With a page
+ * design the array comes with the page's revision (`PhoneState`), so a page
+ * left open across an upload loads itself again instead of driving controls
+ * whose numbers moved. That page is never cached, or it would reload for ever.
+ * Both inputs of `/set` are bounded before anything reads them: the index must
+ * be one or two digits naming a control, the value a short finite number, and
+ * each control clamps and snaps it to its own range exactly as the preview
+ * does (`webRemoteQuantize`).
  *
  * A Button is true while held. The page repeats its press every 400 ms, and
  * one not repeated for 1.5 s reads as released, so a dropped release (a phone
@@ -37,6 +41,7 @@ import {
   type WebRemoteControl,
 } from '../../state/peripherals/webRemote'
 import { webRemotePageHtml } from '../../state/peripherals/webRemotePage'
+import { webRemotePageRevision, type PhonePageDesign } from '../../state/peripherals/phonePage/phonePageHtml'
 import { DISPLAY_TEXT_ENTRY_MAX_BYTES, displayPickerTone } from '../../state/displays/displayRegistry'
 import type { StudioNode } from '../../state/graphStore'
 import type { ControlInputEmission } from '../controlInputCpp'
@@ -45,6 +50,10 @@ import { boardNetworkIdentity, networkBoardIn } from '../../state/peripherals/bo
 
 /** How long a held Button may go unrepeated before it reads as released. */
 export const WEB_REMOTE_HOLD_TIMEOUT_MS = 1500
+
+export interface WebRemoteFirmwareOptions {
+  design?: PhonePageDesign
+}
 
 export interface WebRemoteFirmware {
   /** One block: the platform's server and mDNS headers. */
@@ -87,16 +96,20 @@ const TEXT_BYTES = DISPLAY_TEXT_ENTRY_MAX_BYTES + 1
 
 /**
  * The firmware for one Web Remote node. `id` is the node's C++-safe id,
- * `hostname` the shared connection's hostname (announced over mDNS).
+ * `hostname` the shared connection's hostname (announced over mDNS), `design`
+ * the page to serve in place of the list.
  */
 export function webRemoteFirmware(
   id: string,
   properties: Record<string, unknown>,
   hostname: unknown,
+  { design }: WebRemoteFirmwareOptions = {},
 ): WebRemoteFirmware {
   const controls = normalizeWebRemoteControls(properties.controls)
   const count = Math.max(1, controls.length)
-  const page = webRemotePageHtml(properties.title, controls)
+  const page = webRemotePageHtml(properties.title, controls, design)
+  // F(): a plain literal would sit in an ESP8266's RAM.
+  const replyOpening = design ? JSON.stringify({ r: webRemotePageRevision(page), c: [] }).slice(0, -2) : ''
   const v = (port: string) => `n_${id}_${safeId(port)}`
   const val = `_wrVal_${id}`
   const server = `_wrServer_${id}`
@@ -225,8 +238,8 @@ export function webRemoteFirmware(
     `}`,
     `static void _wrSendState_${id}() {`,
     `  String body;`,
-    `  body.reserve(${count * 10 + texts.length * TEXT_BYTES + 2});`,
-    `  body += '[';`,
+    `  body.reserve(${count * 10 + texts.length * TEXT_BYTES + 2 + replyOpening.length});`,
+    design ? `  body += F(${cppStringLiteral(replyOpening)});` : `  body += '[';`,
     ...(texts.length === 0 ? [
       `  for (int i = 0; i < ${controls.length}; i++) {`,
       `    if (i) body += ',';`,
@@ -238,11 +251,12 @@ export function webRemoteFirmware(
         ? `  _wrJsonText_${id}(body, ${textBuffer(index)});`
         : `  body += String(${val}[${index}], 4);`,
     ])),
-    `  body += ']';`,
+    design ? `  body += F("]}");` : `  body += ']';`,
     `  ${server}.sendHeader("Cache-Control", "no-store");`,
     `  ${server}.send(200, "application/json", body);`,
     `}`,
     `static void _wrSendPage_${id}() {`,
+    ...(design ? [`  ${server}.sendHeader("Cache-Control", "no-store");`] : []),
     `  ${server}.send_P(200, "text/html", _wrPage_${id});`,
     `}`,
     `static void _wrNotFound_${id}() {`,
@@ -337,11 +351,12 @@ export function webRemoteControlEmission(
   id: string,
   properties: Record<string, unknown>,
   nodes: readonly StudioNode[],
+  options: WebRemoteFirmwareOptions = {},
 ): ControlInputEmission {
   // The remote is itself a network user; the connection is the Board's, and
   // so is the name the page answers to.
   const network = networkSketchCpp(nodes)
-  const firmware = webRemoteFirmware(id, properties, boardNetworkIdentity(networkBoardIn(nodes)).hostname)
+  const firmware = webRemoteFirmware(id, properties, boardNetworkIdentity(networkBoardIn(nodes)).hostname, options)
   return {
     setup: [...network.setup, ...firmware.setup],
     loop: firmware.loop,

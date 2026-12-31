@@ -359,7 +359,11 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   comes up as is asked of the whole partition. Validation asks `networkUsedIn` instead: a Home
   Assistant node with no broker starts nothing, but its board must still be able to. The Web Remote's
   server (`webRemoteCpp.ts`) has the same shape
-  (`webRemoteControlEmission`; [networking](../../design/networking.md#web-remote)).
+  (`webRemoteControlEmission`; [networking](../../design/networking.md#web-remote)). A generator learns
+  its page design from `phonePageDesigns(root nodes, displayDocuments, phonePageArt)`, asked of the
+  graph before groups are inlined, so a grouped remote serves its list page. Every caller that builds
+  a sketch passes `phonePageArt` with `customDisplayAssets`: a page missing its art still compiles,
+  without its images. A validator caller without it only leaves the page size unjudged.
 - **The wireless update listener is one block for all three generators** (`wirelessUpdateCpp.ts`;
   [design](../../design/wireless-updates.md)). `_otaService()` is called once at the top of `loop()`,
   after only a card transfer. A new kind of output or a new audio task must be stopped in the

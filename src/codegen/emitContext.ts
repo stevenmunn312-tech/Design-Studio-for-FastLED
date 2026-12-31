@@ -8,6 +8,7 @@ import type { StudioNode, StudioEdge } from '../state/graphStore'
 import type { CaptureSwitch } from './audio/audioEngineCpp'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import type { BakedCustomDisplayAsset } from '../state/displays/customDisplayResources'
+import type { PhonePageArt, PhonePageDesign } from '../state/peripherals/phonePage/phonePageHtml'
 import type { OutputRoute } from '../state/output/outputRouting'
 import type { SwitchCpp } from './cppLiterals'
 import type { ShapeMap } from './output/shapeMapCpp'
@@ -44,7 +45,8 @@ import type { CustomDisplayPanelEmit } from './displays/customDisplayPanelCpp'
  * same way thumbnails are. `customDisplayAssets`: the finished per-widget PROGMEM
  * bytes, keyed by node id. Upload/export and capacity checks prepare these
  * through useCustomDisplayAssets before generating. Low-level callers may omit
- * them to preview an incomplete document.
+ * them to preview an incomplete document. `phonePageArt`: the SVG text of the
+ * pack images each Web Remote page design draws, by design id, from the same hook.
  */
 export interface GenerateCppOptions {
   /** Internal pattern extraction retains complete helper blocks until host assembly. */
@@ -57,6 +59,7 @@ export interface GenerateCppOptions {
   bootLabel?: string
   displayDocuments?: DisplayDocumentRegistry
   customDisplayAssets?: Record<string, readonly BakedCustomDisplayAsset[]>
+  phonePageArt?: Readonly<Record<string, PhonePageArt>>
 }
 
 /** One leading LED output run, with everything its setup and blit need. */
@@ -184,6 +187,8 @@ export interface SketchEmitContext {
   customDisplayOwners: Set<string>
   /** The board link this partition takes part in, or null (see espNowLinkCpp.ts). */
   boardLink: BoardLinkPlan | null
+  /** The page design a main-graph Web Remote naming this design serves. */
+  phoneDesign: (displayId: string) => PhonePageDesign | undefined
 }
 
 /** The node being emitted and the helpers bound to it. */

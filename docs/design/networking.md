@@ -329,6 +329,10 @@ from it.
 - **Routes.** `/` sends the page from PROGMEM, `/s` the state as a JSON array with one number per
   control, a POST to `/set` one control's value. The page polls `/s` every second so two phones
   converge.
+- **A page design.** With one, `/` sends the designed page, its images inside it, and both replies
+  become `{"r":"<page revision>","c":[...]}`. The page reloads itself when `r` is not its own, so a
+  page left open across an upload cannot drive the wrong control. It is sent `no-store`, or the
+  reload could fetch the old page again. The board streams it from flash; nothing copies it to RAM.
 - **Network.** A `usesNetwork` user: one connection, joined as the Board. The server and mDNS
   (`<hostname>.local`, sanitised by `webRemoteMdnsName`) start the first time `_netConnected()` is
   true; a wired link on an ESP32 serves the page too.
@@ -361,6 +365,10 @@ channel back to every phone, and the poll already shows the board's state.
 - A board without Wi-Fi is an error naming the board, unless a wired link is on the bench.
 - Two Web Remotes are an error (one server on port 80).
 - A remote with no controls is a warning.
+- A designed page over 64 KB on an ESP32 or 32 KB on an ESP8266, images included, is an error. The
+  size is judged only once all of the page's art is loaded; Upload waits for that art.
+- With a page design, a wired control that is not placed, a placed control that drives nothing (a
+  Button with **Go to screen** does something) and a page with nothing placed are warnings.
 - The page has no password: anyone on the network can open it and move the controls, as anyone can
   send Art-Net. It reads and writes only the controls' values.
 - Not shown in Studio: the board's IP address. mDNS covers phones that resolve `.local`.

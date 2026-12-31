@@ -1023,7 +1023,9 @@ function formulaValidator(nodeType: string): ((formula: string) => boolean) | nu
  *
  * `displayDocuments` is optional only because most callers have no registry to
  * pass; omitting it when one exists reports a custom screen's bindings as
- * unresolved, so the deploy UI passes its prepared documents.
+ * unresolved, so the deploy UI passes its prepared documents. `phonePageArt`
+ * is the same: without a page design's art its size is not judged, so the
+ * deploy UI, which builds nothing until that art is in, passes it.
  */
 export function findDeployBlockingErrors(
   nodes: StudioNode[],
@@ -1031,11 +1033,12 @@ export function findDeployBlockingErrors(
   selectedFqbn = '',
   displayDocuments?: DisplayDocumentRegistry,
   groups: GroupRegistry = {},
+  phonePageArt?: GraphDiagnosticOptions['phonePageArt'],
 ): string[] {
   // A Debug node and its wire are a workshop instrument, not project content.
   const live = withoutTransientNodes(nodes, edges)
   if (live.nodes !== nodes) {
-    return findDeployBlockingErrors([...live.nodes], [...live.edges], selectedFqbn, displayDocuments, groups)
+    return findDeployBlockingErrors([...live.nodes], [...live.edges], selectedFqbn, displayDocuments, groups, phonePageArt)
   }
   // A node this version cannot build is reported once, here, and left out of
   // every other rule: its spec would be a stand-in, so a pin or address error
@@ -1046,7 +1049,7 @@ export function findDeployBlockingErrors(
   // Every build reads a GPIO expander, an external ADC and an I2C multiplexer.
   const resolved = unresolved.length > 0 ? withoutUnresolved(nodes, edges, { expanderPins: true }) : null
   if (resolved && resolved.held.length > 0) {
-    return [...unresolved, ...findDeployBlockingErrors(resolved.nodes, resolved.edges, selectedFqbn, displayDocuments, groups)]
+    return [...unresolved, ...findDeployBlockingErrors(resolved.nodes, resolved.edges, selectedFqbn, displayDocuments, groups, phonePageArt)]
   }
   // Both walks can name the same problem; the display half is the more specific
   // sentence, so it wins and the runtime half is deduped against it (the same
@@ -1083,7 +1086,7 @@ export function findDeployBlockingErrors(
     ...findRadioPlayerErrors(nodes, edges, selectedFqbn),
     ...findBuzzerErrors(nodes, selectedFqbn),
     ...findEthernetErrors(nodes, selectedFqbn),
-    ...findWebRemoteErrors(nodes, selectedFqbn),
+    ...findWebRemoteErrors(nodes, selectedFqbn, { edges, displayDocuments, phonePageArt }),
     ...findWirelessUpdateErrors(nodes, selectedFqbn),
     ...espNowInputValidationIssues(nodes, selectedFqbn).map(validationIssueMessage),
     ...homeAssistantValidationIssues(nodes, edges, selectedFqbn)
@@ -1408,7 +1411,10 @@ export function buildGraphDiagnostics(
   diagnostics.push(...dmxFixtureValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...collectedPatternValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...codeGlobalValidationIssues(nodes, edges, options.groups))
-  diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
+  // A remote inside a group serves its list page, whatever design it names.
+  diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? '', target === 'group' ? {} : {
+    edges, displayDocuments: options.displayDocuments, phonePageArt: options.phonePageArt,
+  }))
   diagnostics.push(...wirelessUpdateValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...espNowInputValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...homeAssistantValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
@@ -2452,7 +2458,7 @@ function audioCapabilityProviderIds(nodes: StudioNode[]): Set<string> {
   return ids
 }
 
-export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selectedFqbn = '', displayDocuments?: DisplayDocumentRegistry, groups: GroupRegistry = {}): ValidationResult {
+export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selectedFqbn = '', displayDocuments?: DisplayDocumentRegistry, groups: GroupRegistry = {}, phonePageArt?: GraphDiagnosticOptions['phonePageArt']): ValidationResult {
   const errors: string[] = [], warnings: string[] = []
   if (nodes.length === 0) { errors.push('No nodes in graph'); return { errors, warnings } }
 
@@ -2490,7 +2496,7 @@ export function validateGraph(nodes: StudioNode[], edges: StudioEdge[], selected
   // list the deploy UI gates on, so a rule cannot be an error here and a no-op
   // at the Upload button. Only the warning halves are collected separately
   // below.
-  errors.push(...findDeployBlockingErrors(nodes, edges, selectedFqbn, displayDocuments, groups))
+  errors.push(...findDeployBlockingErrors(nodes, edges, selectedFqbn, displayDocuments, groups, phonePageArt))
   // The gate above names a node this version cannot build; every warning below
   // reads the graph without it, as the gate's own rules do. A firmware walk
   // handed a held TFT panel throws.
@@ -2532,7 +2538,7 @@ function validateWarnings(
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
   warnings.push(...dmxFixtureValidationIssues(nodes, selectedFqbn)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
-  warnings.push(...webRemoteValidationIssues(nodes, selectedFqbn)
+  warnings.push(...webRemoteValidationIssues(nodes, selectedFqbn, { edges, displayDocuments })
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
   warnings.push(...homeAssistantValidationIssues(nodes, edges, selectedFqbn)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))

@@ -41,6 +41,7 @@ import {
   type GraphDiagnosticSeverity,
 } from '../../utils/validateGraph'
 import { nodeLabel } from '../../utils/graphDiagnostics'
+import { usePhonePageArtRegistry } from '../../utils/phonePageArt'
 import { boardFqbnTargets, buildBoardDiagnostics } from '../../utils/multiBoardValidation'
 import { LED_OUTPUT_NODE_TYPE } from '../Hardware/hardwarePartCatalog'
 import { addPowerSupplyToBoard, addProviderPartToBoard, addRtcModuleToBoard, PROVIDER_PART_NAMES } from '../Hardware/hardwarePartActions'
@@ -133,6 +134,7 @@ function ChecksDrawer() {
   const edges = useGraphStore((state) => state.edges)
   const groups = useGroupRegistry()
   const displayDocuments = useGraphStore((state) => state.displayDocuments)
+  const phonePageArt = usePhonePageArtRegistry(capabilityNodes, displayDocuments)
   const supplyPromptDismissed = useGraphStore((state) => state.buildProfile?.supplyPromptDismissed === true)
   const activeGraphId = useGraphStore((state) => state.activeGraphId)
   const graphs = useGraphStore((state) => state.graphs)
@@ -163,7 +165,7 @@ function ChecksDrawer() {
         defaultFqbn: selectedFqbn,
         target: 'matrix',
         capabilityNodes,
-        displayDocuments, groups,
+        displayDocuments, groups, phonePageArt,
         supplyPromptDismissed,
       })
     : buildGraphDiagnostics(nodes, edges, {
@@ -172,7 +174,7 @@ function ChecksDrawer() {
         capabilityNodes,
         displayDocuments, groups,
       // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
-      })), [activeGraphId, activeBoardId, uploadTargets, capabilityNodes, edges, nodes, selectedFqbn, displayDocuments, groups, networkCredentials, supplyPromptDismissed, catalogueVersion])
+      })), [activeGraphId, activeBoardId, uploadTargets, capabilityNodes, edges, nodes, selectedFqbn, displayDocuments, groups, phonePageArt, networkCredentials, supplyPromptDismissed, catalogueVersion])
   const errors = diagnostics.filter((issue) => issue.severity === 'error').length
   const warnings = diagnostics.length - errors
 

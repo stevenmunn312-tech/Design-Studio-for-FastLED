@@ -196,7 +196,8 @@ export default function MatrixOutputDeployPopup({
         || group.edges !== preparedGroups[id]?.edges)) return ''
     if (codegenBuild.mode === 'player') return buildShowPlayerForMeasurement(codegenGraph.nodes, codegenGraph.edges, groups,
       selectedFqbn, psramSupported, projectName,
-      { displayDocuments: customAssets.documents, customDisplayAssets: customAssets.assets, shows: analysedShows(entries) }) ?? ''
+      { displayDocuments: customAssets.documents, customDisplayAssets: customAssets.assets,
+        phonePageArt: customAssets.phoneArt, shows: analysedShows(entries) }) ?? ''
     // Baked here rather than inside the generator: baking evaluates patterns,
     // and only this side knows whether the workspace has been trusted.
     const opts = {
@@ -214,6 +215,7 @@ export default function MatrixOutputDeployPopup({
       ),
       displayDocuments: customAssets.documents,
       customDisplayAssets: customAssets.assets,
+      phonePageArt: customAssets.phoneArt,
     }
     return codegenBuild.mode === 'show'
       ? generateShowSketch(codegenGraph.nodes, codegenGraph.edges, groups, opts)
@@ -252,7 +254,7 @@ export default function MatrixOutputDeployPopup({
     // generateCurrentCode reads exactly these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [codeViewOpen, codegenGraph, codegenBuild, psramSupported, projectName, selectedFqbn,
-    customAssets.pending, customAssets.errors, customAssets.documents, customAssets.assets, customAssets.trusted, customAssets.groups,
+    customAssets.pending, customAssets.errors, customAssets.documents, customAssets.assets, customAssets.phoneArt, customAssets.trusted, customAssets.groups,
     entries])
 
   const { port, overNetwork } = useUploadPort()
@@ -280,9 +282,9 @@ export default function MatrixOutputDeployPopup({
   // Parts register after load too; the gate must see them.
   const catalogueVersion = usePartCatalogueVersion()
   const graphBlockers = useMemo(
-    () => findDeployBlockingErrorsForBoard(rootNodes, rootEdges, activeBoardId, selectedFqbn, customAssets.documents, customAssets.groups),
+    () => findDeployBlockingErrorsForBoard(rootNodes, rootEdges, activeBoardId, selectedFqbn, customAssets.documents, customAssets.groups, customAssets.phoneArt),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
-    [rootNodes, rootEdges, activeBoardId, selectedFqbn, customAssets.documents, customAssets.groups, networkCredentials, catalogueVersion],
+    [rootNodes, rootEdges, activeBoardId, selectedFqbn, customAssets.documents, customAssets.groups, customAssets.phoneArt, networkCredentials, catalogueVersion],
   )
   // Parts this version cannot build are named first and by their own words
   // (utils/uploadBlockReason.ts); they are also in `graphBlockers` above.
@@ -534,11 +536,11 @@ export default function MatrixOutputDeployPopup({
     () => buildDiagnosticsForBoard(rootNodes, rootEdges, activeBoardId, {
       targets: boardFqbnTargets(rootNodes, uploadTargets, activeBoardId, selectedFqbn),
       defaultFqbn: selectedFqbn, target: 'matrix', capabilityNodes: rootNodes,
-      displayDocuments: customAssets.documents, groups: customAssets.groups,
+      displayDocuments: customAssets.documents, groups: customAssets.groups, phonePageArt: customAssets.phoneArt,
       supplyPromptDismissed,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
-    [rootNodes, rootEdges, activeBoardId, uploadTargets, selectedFqbn, customAssets.documents, customAssets.groups, networkCredentials, supplyPromptDismissed, catalogueVersion],
+    [rootNodes, rootEdges, activeBoardId, uploadTargets, selectedFqbn, customAssets.documents, customAssets.groups, customAssets.phoneArt, networkCredentials, supplyPromptDismissed, catalogueVersion],
   )
   const graphErrors = graphDiagnostics.filter((issue) => issue.severity === 'error').length || graphBlockers.length
   const graphWarnings = graphDiagnostics.filter((issue) => issue.severity === 'warning').length
@@ -654,6 +656,7 @@ export default function MatrixOutputDeployPopup({
         projectName,
         displayDocuments: customAssets.documents,
         customDisplayAssets: customAssets.assets,
+        phonePageArt: customAssets.phoneArt,
       })
       if (payload) await offerValidationAfter('sd-show', runShowUpload(payload))
     })()

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useBoardPartition, useGraphStore, useRootEdges, useRootNodes } from '../../state/graphStore'
 import { useGroupRegistry } from '../../hooks/useGroupRegistry'
 import { findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidation'
+import { usePhonePageArtRegistry } from '../../utils/phonePageArt'
 import { useNetworkCredentialsStore } from '../../state/peripherals/networkCredentials'
 import { usePartCatalogueVersion } from '../../build/parts/usePartCatalogueVersion'
 import { boardByFqbn, engineReady } from '../../state/upload/uploadStore'
@@ -114,14 +115,15 @@ export default function MatrixOutputSetupWizard() {
   // tab holds its own behind: runUpload applies none.
   const rootNodes = useRootNodes()
   const displayDocuments = useGraphStore((state) => state.displayDocuments)
+  const phonePageArt = usePhonePageArtRegistry(rootNodes, displayDocuments)
   const groups = useGroupRegistry()
   // The network and part checks read these from outside the graph.
   const networkCredentials = useNetworkCredentialsStore((state) => state.byNodeId)
   const catalogueVersion = usePartCatalogueVersion()
   const graphBlockers = useMemo(
-    () => findDeployBlockingErrorsForBoard(rootNodes, edges, activeBoardId, selectedFqbn, displayDocuments, groups),
+    () => findDeployBlockingErrorsForBoard(rootNodes, edges, activeBoardId, selectedFqbn, displayDocuments, groups, phonePageArt),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the validators read credentials from their store
-    [rootNodes, edges, activeBoardId, selectedFqbn, displayDocuments, groups, networkCredentials, catalogueVersion],
+    [rootNodes, edges, activeBoardId, selectedFqbn, displayDocuments, groups, phonePageArt, networkCredentials, catalogueVersion],
   )
   const hasFrameInput = !!nodeId && edges.some((e) => e.target === nodeId && e.targetHandle === 'frame')
 

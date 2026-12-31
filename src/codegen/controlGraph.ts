@@ -24,6 +24,7 @@ import { RTC_CONTROL_OUTPUTS, rtcControlEmission, rtcDateTimeSymbol, rtcTimeSour
 import { RTC_CPP_FORWARD } from './peripherals/rtcCpp'
 import { boardTakesWirePins, WIRE_BEGIN_DEFAULT_CPP } from './peripherals/wireBeginCpp'
 import { webRemoteControlEmission } from './peripherals/webRemoteCpp'
+import type { PhonePageDesign } from '../state/peripherals/phonePage/phonePageHtml'
 import { espNowInputEmission } from './peripherals/espNowInputCpp'
 import { ESP_NOW_INPUT_NODE_TYPE } from '../state/peripherals/espNowInput'
 import { homeAssistantControlEmission } from './peripherals/homeAssistantCpp'
@@ -73,6 +74,8 @@ export function createControlGraph(
   nodes: StudioNode[], edges: StudioEdge[], sampledSources: readonly ControlReference[] = [],
   /** The show this sketch is built around, for a Home Assistant light whose effects are its patterns. */
   show: HomeAssistantShow | null = null,
+  /** The page design a Web Remote serves, by the `displayId` it names. */
+  phoneDesign?: (displayId: string) => PhonePageDesign | undefined,
 ) {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const incoming = new Map(edges.map((edge) => [`${edge.target}:${edge.targetHandle}`, edge]))
@@ -90,6 +93,19 @@ export function createControlGraph(
   ])
   const fail = (message: string): null => { errors.add(message); return null }
   const samples = new Map(sampledSources.map((source) => [JSON.stringify([source.nodeId, source.port]), source]))
+  // A remote's emission holds its whole page, so it is made once, not per wire.
+  const remotes = new Map<string, ControlInputEmission>()
+  const remoteEmission = (node: StudioNode): ControlInputEmission => {
+    let emission = remotes.get(node.id)
+    if (!emission) {
+      const { properties } = node.data
+      emission = webRemoteControlEmission(safeId(node.id), properties, nodes, {
+        design: phoneDesign?.(String(properties.displayId ?? '')),
+      })
+      remotes.set(node.id, emission)
+    }
+    return emission
+  }
   // One serial reader serves every DS3231. The first chip to be emitted owns it.
   let rtcSerialArmed = false
   // Planned on the first link-in reached; most graphs have none.
@@ -126,8 +142,7 @@ export function createControlGraph(
     const clock = node.data.nodeType === 'TimeNode'
     // A Web Remote reads the whole graph for the shared network, so it is
     // built here rather than by `controlInputCpp`, which sees one node.
-    const remote = node.data.nodeType === 'WebRemoteInput'
-      ? webRemoteControlEmission(safeId(node.id), node.data.properties, nodes) : null
+    const remote = node.data.nodeType === 'WebRemoteInput' ? remoteEmission(node) : null
     // Its radio depends on the board's network, so it too reads the whole graph.
     const espNow = node.data.nodeType === ESP_NOW_INPUT_NODE_TYPE
       ? espNowInputEmission(safeId(node.id), node.data.properties, nodes, portsReadFrom(node.id)) : null

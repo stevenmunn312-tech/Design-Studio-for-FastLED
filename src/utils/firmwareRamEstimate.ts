@@ -41,6 +41,8 @@ import { partOptionsFor } from '../build/parts/partOptions'
 import { partById } from '../build/parts/partCatalogue'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { ESP_NOW_INPUT_NODE_TYPE } from '../state/peripherals/espNowInput'
+import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
+import { webRemoteRamBytes } from '../state/peripherals/webRemoteRam'
 import { usesNetwork } from '../codegen/peripherals/networkCpp'
 import { musicPlayerSource, resolveBuildMode } from '../state/upload/buildMode'
 import { isBoardLinkNodeType } from '../build/boardLinks'
@@ -77,6 +79,8 @@ export interface FirmwareRamEstimate {
    *  joins no network of its own (`BOARD_LINK_WIFI_DRIVER_RAM_BYTES`); zero
    *  on a board that is on Wi-Fi already or has no link. Always internal. */
   radioBytes: number
+  /** The state a Web Remote keeps of its controls. Always internal; its page is in flash. */
+  webRemoteBytes: number
   /** Whether the Board's `usePsram` is on (frame/field buffers move to PSRAM). */
   usesPsram: boolean
   /** RAM that must fit in the MCU's internal SRAM regardless of PSRAM. */
@@ -757,15 +761,17 @@ export function estimateFirmwareRam(
   const displayBytes = displayRamBytes(nodes, displayDocuments)
 
   const radioBytes = boardLinkRadioBytes(nodes)
+  const webRemoteBytes = nodes.reduce((sum, node) => (
+    node.data.nodeType === WEB_REMOTE_NODE_TYPE ? sum + webRemoteRamBytes(node.data.properties) : sum), 0)
 
   const ledsArrayBytes = ledCount * 3
   const usesPsram = controllerSettings(nodes).usePsram
   if (!usesPsram) statefulBytes += feedbackBytes
   const psramBytes = usesPsram ? frameBufferBytes + fieldBufferBytes + feedbackBytes : 0
-  const internalBytes = ledsArrayBytes + statefulBytes + paletteBytes + displayBytes + radioBytes
+  const internalBytes = ledsArrayBytes + statefulBytes + paletteBytes + displayBytes + radioBytes + webRemoteBytes
     + (usesPsram ? 0 : frameBufferBytes + fieldBufferBytes)
 
-  return { ledCount, ledsArrayBytes, frameBufferBytes, fieldBufferBytes, statefulBytes, paletteBytes, displayBytes, radioBytes, usesPsram, internalBytes, psramBytes }
+  return { ledCount, ledsArrayBytes, frameBufferBytes, fieldBufferBytes, statefulBytes, paletteBytes, displayBytes, radioBytes, webRemoteBytes, usesPsram, internalBytes, psramBytes }
 }
 
 /**
@@ -828,6 +834,7 @@ export function firmwareRamContributors(estimate: FirmwareRamEstimate): Firmware
     { label: 'simulation state', bytes: estimate.statefulBytes },
     { label: 'palette tables', bytes: estimate.paletteBytes },
     { label: 'board link radio', bytes: estimate.radioBytes },
+    { label: 'web remote', bytes: estimate.webRemoteBytes },
   ]
   if (!estimate.usesPsram) {
     contributors.push(

@@ -9,11 +9,13 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
-import { useGraphStore } from '../state/graphStore'
+import { useGraphStore, type StudioNode } from '../state/graphStore'
 import { displayAsset, displayAssetUrl } from '../state/displays/displayAssets'
-import type { DisplayDocument } from '../state/displays/displayDocument'
-import { phoneDocumentControls } from '../state/displays/phoneDocument'
-import { drawPhonePage, type PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
+import type { DisplayDocument, DisplayDocumentRegistry } from '../state/displays/displayDocument'
+import { namedDesign, namedDesignId } from '../state/displays/mountedDisplays'
+import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
+import { phonePageAssetIds } from '../state/peripherals/phonePage/phonePageAssets'
+import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 
 export const DISPLAY_IMAGES_AWAIT_TRUST = 'Display images are waiting until you trust this project.'
 
@@ -28,18 +30,6 @@ export interface LoadedPhonePageArt { art: PhonePageArt; issues: string[] }
 const NO_ART: PhonePageArt = {}
 const NO_ISSUES: string[] = []
 const AWAITING_TRUST = [DISPLAY_IMAGES_AWAIT_TRUST]
-
-/** The pack assets the generated page draws, each once, in the order it first draws them. */
-export function phonePageAssetIds(document: DisplayDocument): string[] {
-  const ids = new Set<string>()
-  // The page's own drawing is asked, so the list cannot disagree with it.
-  drawPhonePage(document, phoneDocumentControls(document), (assetId) => {
-    if (typeof assetId !== 'string' || !assetId) return null
-    ids.add(assetId)
-    return 'none'
-  })
-  return [...ids]
-}
 
 async function fetchSvgText(url: string): Promise<string> {
   const response = await fetch(url)
@@ -149,4 +139,38 @@ export function usePhonePageArt(
       ? { art: finished.art, ready: false, issues: finished.issues }
       : { art: finished.art, ready: true, issues: NO_ISSUES }
   }, [enabled, needsArt, kept, trusted, document, revision, finished])
+}
+
+/**
+ * The art of every page design these main-graph nodes name, by design id, for
+ * the checks that measure a page. A design is left out until all of its art is
+ * in, and nothing here reports a failure: the Upload tab does.
+ */
+export function usePhonePageArtRegistry(
+  nodes: readonly StudioNode[],
+  documents: DisplayDocumentRegistry,
+): Readonly<Record<string, PhonePageArt>> {
+  const trusted = useGraphStore((state) => state.trusted)
+  const revision = useDisplayAssetRetry((state) => state.revision)
+  const [loads, setLoads] = useState(0)
+  const designs = useMemo(() => nodes.flatMap((node) => {
+    const document = node.data.nodeType === WEB_REMOTE_NODE_TYPE ? namedDesign(node, documents) : undefined
+    return document ? [{ id: namedDesignId(node), document, assetIds: phonePageAssetIds(document) }] : []
+  }), [nodes, documents])
+
+  useEffect(() => {
+    const missing = designs.filter(({ assetIds }) => !keptArt(assetIds))
+    if (!trusted || missing.length === 0) return
+    let cancelled = false
+    void Promise.all(missing.map(({ document }) => loadPhonePageArt(document))).then(() => {
+      if (!cancelled) setLoads((count) => count + 1)
+    })
+    return () => { cancelled = true }
+  }, [designs, trusted, revision])
+
+  return useMemo(() => Object.fromEntries(designs.flatMap(({ id, assetIds }) => {
+    const art = keptArt(assetIds)
+    return art ? [[id, art]] : []
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a finished load is what adds to the kept art
+  })), [designs, loads])
 }

@@ -69,8 +69,9 @@ export const INPUT_EMITTERS: NodeEmitters = {
   },
   // The phone page, its state and the server. The shared network itself is
   // emitted once by generateCpp, since this node is one of its users.
-  WebRemoteInput({ id, p, ln, nodes, setupLines, globalLines }) {
-    const firmware = webRemoteFirmware(id, p, boardNetworkIdentity(networkBoardIn(nodes)).hostname)
+  WebRemoteInput({ id, p, ln, nodes, setupLines, globalLines, phoneDesign }) {
+    const firmware = webRemoteFirmware(id, p, boardNetworkIdentity(networkBoardIn(nodes)).hostname,
+      { design: phoneDesign(String(p.displayId ?? '')) })
     globalLines.push(firmware.include, firmware.globals)
     setupLines.push(...firmware.setup)
     firmware.loop.forEach(ln)

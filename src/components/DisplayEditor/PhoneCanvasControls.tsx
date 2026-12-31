@@ -4,7 +4,7 @@ import { usePhonePage } from '../../hooks/usePhonePage'
 import type { DisplayDocument } from '../../state/displays/displayDocument'
 import { PHONE_CANVAS, phoneControlCount } from '../../state/displays/phoneDocument'
 import { rootGraphNodes, useGraphStore } from '../../state/graphStore'
-import { WEB_REMOTE_PAGE_LIMIT } from '../../state/peripherals/networkCapability'
+import { WEB_REMOTE_PAGE_LIMIT, webRemotePageLimit } from '../../state/peripherals/networkCapability'
 import { MAX_WEB_REMOTE_CONTROLS } from '../../state/peripherals/webRemote'
 import { useNodeBoardId } from '../Hardware/boardSelection'
 import styles from './PhoneCanvasControls.module.css'
@@ -83,7 +83,7 @@ function usePageLimit(remoteId: string): number {
   return useGraphStore((state) => {
     const board = rootGraphNodes(state).find((node) => node.id === boardId)
     const fqbn = resolveBoardSelection(board?.data.properties ?? {}).profile?.compatibleFqbns[0]
-    return fqbn?.startsWith('esp8266:') ? WEB_REMOTE_PAGE_LIMIT.esp8266 : WEB_REMOTE_PAGE_LIMIT.esp32
+    return Math.min(webRemotePageLimit(fqbn ?? ''), WEB_REMOTE_PAGE_LIMIT.esp32)
   })
 }
 

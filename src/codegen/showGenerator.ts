@@ -131,6 +131,7 @@ import {
 } from './peripherals/boardSyncCpp'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import { customDisplayShowCpp, type CustomDisplayAssets } from './displays/customDisplayShowCpp'
+import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 import { PLAYER_CONTROLS_CPP, playerControlsServiceCpp, ledOutputLatchGlobalCpp, ledOutputLatchCpp } from './player/playerControlsCpp'
 import {
   ledOutputRuntimeCpp, hub75OutputRuntimeCpp, ledOutputManualExprs, ledOutputRuntimeExpressions, ledOutputGammaExpr, ledOutputGammaPixelCpp, withOutputGammaTables,
@@ -1170,6 +1171,7 @@ export function generateShowSketch(
     bootLabel?: string
     displayDocuments?: DisplayDocumentRegistry
     customDisplayAssets?: CustomDisplayAssets
+    phonePageArt?: Readonly<Record<string, PhonePageArt>>
   } = {},
 ): string {
   // A show reads a part on a GPIO expander, an external ADC or an I2C
@@ -1290,7 +1292,7 @@ export function generateShowSketch(
     // pattern each change only with the switch, so the light has that to
     // report and no second pattern to choose.
     link: !rotates ? 'list' : advances ? homeAssistantShowLink(slotCount, info.order === 'Sequence') : 'follow',
-  })
+  }, opts.phonePageArt)
   if (controls.errors.length > 0) throw new Error(controls.errors.join('\n'))
   const stereoVuMeters = stereoVuEmitsFromGraph(nodes, edges, {
     active: audio ? '(bool)_audioProcessor' : 'false',

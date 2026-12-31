@@ -42,6 +42,12 @@ export function fqbnServesWebRemote(fqbn: string): boolean {
 /** The largest phone page a board serves from flash, in bytes of UTF-8, images included. */
 export const WEB_REMOTE_PAGE_LIMIT = { esp32: 64 * 1024, esp8266: 32 * 1024 } as const
 
+/** The largest phone page this board target serves; no limit applies to one that serves none. */
+export function webRemotePageLimit(fqbn: string): number {
+  if (fqbn.startsWith('esp32:')) return WEB_REMOTE_PAGE_LIMIT.esp32
+  return fqbn.startsWith('esp8266:') ? WEB_REMOTE_PAGE_LIMIT.esp8266 : Infinity
+}
+
 /**
  * Whether a board target can join a board link: ESP-NOW is an Espressif
  * radio protocol, so every ESP8266 and every ESP32 with a radio, and not the

@@ -6,6 +6,7 @@
 import type { GroupRegistry } from '../state/evaluator/types'
 import type { StudioNode } from '../state/graphStore'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
+import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 import type { LedDriverChoice } from '../build/ledDrivers'
 import { nodeDisplayLabel } from '../state/nodeLibrary'
 
@@ -157,6 +158,8 @@ export interface GraphDiagnostic {
 export interface GraphDiagnosticOptions {
   groups?: GroupRegistry
   displayDocuments?: DisplayDocumentRegistry
+  /** The loaded art of the Web Remote page designs, by design id. A page's size is not judged without all of its art. */
+  phonePageArt?: Readonly<Record<string, PhonePageArt>>
   selectedFqbn?: string
   /** Group subgraphs terminate at GroupOutput rather than MatrixOutput. */
   target?: 'matrix' | 'group'

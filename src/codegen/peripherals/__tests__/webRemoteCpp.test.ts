@@ -12,6 +12,10 @@ import { webRemotePageHtml } from '../../../state/peripherals/webRemotePage'
 import { resetWebRemoteRuntime, writeWebRemoteControl } from '../../../state/peripherals/webRemoteRuntime'
 import { useNetworkCredentialsStore } from '../../../state/peripherals/networkCredentials'
 import { buildGraphDiagnostics, validateGraph } from '../../../utils/validateGraph'
+import { buildShowPayload, buildShowPlayerForMeasurement } from '../../../utils/showUpload'
+import { normalizeDisplayDocument, type DisplayDocument } from '../../../state/displays/displayDocument'
+import { createPhoneDocument, phoneDocumentControls } from '../../../state/displays/phoneDocument'
+import { webRemotePageRevision } from '../../../state/peripherals/phonePage/phonePageHtml'
 import type { GroupRegistry } from '../../../state/evaluator/types'
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 
@@ -314,5 +318,132 @@ describe('Text Entry firmware', () => {
     const remote = node('r', 'WebRemoteInput', { controls })
     const graph = createControlGraph([remote], [])
     expect(graph.resolve('r', 'remote:name', 'string')).toEqual({ nodeId: 'r', port: 'remote:name', type: 'string' })
+  })
+})
+
+describe('a designed page', () => {
+  // Everything that ends a C++ string, a raw string or a comment, starts a
+  // trigraph or a directive, or is more than one byte.
+  const HOSTILE = ')" \\ )_" ??/ /* // é 漢 😀 #endif { "'
+  const ICON = 'icon:power'
+  const ART = { page: { [ICON]: `<svg xmlns="http://www.w3.org/2000/svg"><title>${HOSTILE}</title></svg>` } }
+
+  function design(): DisplayDocument {
+    const base = createPhoneDocument('page', [])
+    return normalizeDisplayDocument({ ...base, widgets: [
+      { id: 'go', type: 'Button', label: 'Go', bounds: { x: 0, y: 0, width: 96, height: 48 }, properties: { assetId: ICON, presentation: 'icon' } },
+      { id: 'level', type: 'Slider', label: HOSTILE, bounds: { x: 0, y: 56, width: 200, height: 48 }, properties: { min: 0, max: 2, step: 0.1, initial: 1, showLabel: true } },
+      { id: 'name', type: 'Text Entry', label: 'Name', properties: { text: 'Hi' } },
+      { id: 'words', type: 'Text', label: 'Words', bounds: { x: 0, y: 112, width: 200, height: 48 }, properties: { text: HOSTILE } },
+    ] })!
+  }
+  const document = design()
+  const controls = phoneDocumentControls(document)
+  const options = { displayDocuments: { page: document }, phonePageArt: ART }
+  const page = webRemotePageHtml(HOSTILE, controls, { document, art: ART.page })
+  const remote = (properties: Record<string, unknown> = {}) => (
+    node('r', 'WebRemoteInput', { title: HOSTILE, controls, displayId: 'page', ...properties }))
+
+  const groups = {
+    g0: { nodes: [node('sc', 'SolidColor'), node('go', 'GroupOutput')], edges: [edge('sc', 'frame', 'go', 'frame')] },
+  } as unknown as GroupRegistry
+  const speed = () => [node('speed', 'MasterSpeed', { speed: 1 }), node('out', 'MatrixOutput', { width: 8, height: 8 })]
+  const normal = (own = remote()) => ({
+    nodes: [own, node('fill', 'SolidColor'), ...speed()],
+    edges: [edge('fill', 'frame', 'out', 'frame'), edge('r', 'remote:level', 'speed', 'speed')],
+  })
+  const show = (own = remote()) => ({
+    nodes: [own, node('pc', 'PatternCollection', { patternIds: ['g0'] }), node('pm', 'PatternSlideshow'), ...speed()],
+    edges: [edge('pc', 'patternset', 'pm', 'patternset'), edge('pm', 'frame', 'out', 'frame'), edge('r', 'remote:level', 'speed', 'speed')],
+  })
+  const player = (own = remote()) => ({
+    nodes: [own, node('pc', 'PatternCollection', { patternIds: ['g0'] }), node('pm', 'PatternMaster'),
+      node('map', 'ControlMap', { controls: ['brightness'] }), node('sd', 'SDCard'), node('amp', 'Amplifier'),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 27 })],
+    edges: [edge('pc', 'patternset', 'pm', 'patternset'), edge('pm', 'frame', 'out', 'frame'),
+      edge('r', 'remote:level', 'map', 'brightness'), edge('map', 'controls', 'pm', 'controls')],
+  })
+  type Graph = { nodes: StudioNode[]; edges: StudioEdge[] }
+  type Options = Partial<typeof options>
+  const GENERATORS: [string, (own?: StudioNode) => Graph, (graph: Graph, opts?: Options) => string][] = [
+    ['normal sketch', normal, (graph, opts) => generateCpp(graph.nodes, graph.edges, groups, opts)],
+    ['slideshow', show, (graph, opts) => generateShowSketch(graph.nodes, graph.edges, groups, opts)],
+    ['SD player, measured', player, (graph, opts) => buildShowPlayerForMeasurement(graph.nodes, graph.edges, groups, '', false, '', opts)!],
+    ['SD player, uploaded', player, (graph, opts) => buildShowPayload(graph.nodes, graph.edges, [], groups, opts)!.player],
+  ]
+
+  it.each(GENERATORS)('embeds the exact designed page (%s)', (_, graph, generate) => {
+    const cpp = generate(graph(), options)
+    expect(page).toContain(encodeURIComponent('漢'))
+    expect(embeddedPage(cpp, 'r')).toBe(page)
+    expect(cpp).toContain(String.raw`body += F("{\"r\":\"${webRemotePageRevision(page)}\",\"c\":[");`)
+  })
+
+  it.each(GENERATORS)('serves the list page when the design is not the remote\'s to use (%s)', (_, graph, generate) => {
+    const list = webRemotePageHtml(HOSTILE, controls)
+    const panel = { ...document, surface: undefined }
+    for (const cpp of [
+      generate(graph(remote({ displayId: undefined })), options),
+      generate(graph(remote({ displayId: 'gone' })), options),
+      generate(graph(), { displayDocuments: { page: panel } }),
+    ]) {
+      expect(embeddedPage(cpp, 'r')).toBe(list)
+      expect(cpp).toContain(`  body += '[';`)
+      expect(cpp).not.toContain('"{\\"r')
+    }
+  })
+
+  it('serves a grouped remote\'s list page', () => {
+    const inside = { g1: {
+      nodes: [remote(), node('fill', 'SolidColor'), node('dim', 'BrightnessMod'), node('end', 'GroupOutput')],
+      edges: [edge('fill', 'frame', 'dim', 'frame'), edge('r', 'remote:level', 'dim', 'brightness'), edge('dim', 'frame', 'end', 'frame')],
+    } } as unknown as GroupRegistry
+    const group = node('g', 'Group', { groupId: 'g1' })
+    group.data.outputs = [{ id: 'frame', label: 'Frame', dataType: 'frame' }]
+    const cpp = generateCpp([group, node('out', 'MatrixOutput', { width: 8, height: 8 })],
+      [edge('g', 'frame', 'out', 'frame')], inside, options)
+    expect(embeddedPage(cpp, 'g__r')).toBe(webRemotePageHtml(HOSTILE, controls))
+  })
+
+  it('replies with the page revision and controls, from flash and never cached', () => {
+    const { globals, setup, loop } = webRemoteFirmware('r', { title: HOSTILE, controls }, 'x', { design: { document, art: ART.page } })
+    const list = webRemoteFirmware('r', { title: HOSTILE, controls }, 'x')
+    const between = (from: string) => globals.slice(globals.indexOf(from)).split('\n}')[0]
+    expect(between('static void _wrSendState_r()')).toContain([
+      String.raw`  body += F("{\"r\":\"${webRemotePageRevision(page)}\",\"c\":[");`,
+      '  body += String(_wrVal_r[0], 4);',
+      `  body += ',';`,
+      '  body += String(_wrVal_r[1], 4);',
+      `  body += ',';`,
+      '  _wrJsonText_r(body, _wrText_r_2);',
+      '  body += F("]}");',
+    ].join('\n'))
+    expect(between('static void _wrSendPage_r()')).toBe([
+      'static void _wrSendPage_r() {',
+      '  _wrServer_r.sendHeader("Cache-Control", "no-store");',
+      '  _wrServer_r.send_P(200, "text/html", _wrPage_r);',
+    ].join('\n'))
+    // Both replies are the one function's, as for a list page.
+    expect(globals.match(/_wrSendState_r\(\);/g)).toHaveLength(2)
+    expect([setup, loop]).toEqual([list.setup, list.loop])
+  })
+
+  it('makes room for 32 full Text Entries in one piece', () => {
+    const full = Array.from({ length: 32 }, (_, index) => ({ id: `t${index}`, type: 'Text Entry' as const, label: `T${index}`, bounds: { x: 0, y: 0, width: 96, height: 48 }, properties: {} }))
+    const wide = normalizeDisplayDocument({ ...createPhoneDocument('page', []), widgets: full })!
+    const { globals } = webRemoteFirmware('r', { controls: phoneDocumentControls(wide) }, 'x', { design: { document: wide, art: {} } })
+    const reply = JSON.stringify({ r: '01234567', c: Array.from({ length: 32 }, () => 'x'.repeat(63)) })
+    expect(Number(globals.match(/body\.reserve\((\d+)\)/)![1])).toBeGreaterThanOrEqual(reply.length)
+  })
+
+  it('makes a page once for a remote with several wires', () => {
+    let asked = 0
+    const graph = createControlGraph([remote()], [], [], null, () => { asked++; return { document, art: ART.page } })
+    graph.resolve('r', 'remote:level', 'float')
+    graph.resolve('r', 'remote:go', 'bool')
+    graph.resolve('r', 'remote:name', 'string')
+    expect(graph.errors.size).toBe(0)
+    expect(asked).toBe(1)
+    expect(embeddedPage(controlGraphCpp(graph).helpers.join('\n'), 'r')).toBe(page)
   })
 })

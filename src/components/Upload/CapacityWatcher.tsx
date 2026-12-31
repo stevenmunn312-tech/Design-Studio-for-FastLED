@@ -139,6 +139,7 @@ export default function CapacityWatcher() {
       registrySignature(groups),
       JSON.stringify(Object.values(graphs).map((graph) => [graph.id, graph.name])),
       identityToken(shows), identityToken(customAssets.documents), identityToken(customAssets.assets),
+      identityToken(customAssets.phoneArt),
     ].join('\u0000')
     // Thumbnails are flash, and this is the thing that measures flash — leaving
     // them out understates a Pattern Browser build, which is exactly the build
@@ -151,7 +152,8 @@ export default function CapacityWatcher() {
         const { buildShowPlayerForMeasurement } = await import('../../utils/showUpload')
         const sketch = buildShowPlayerForMeasurement(
           codegenGraph.nodes, codegenGraph.edges, groups, selectedFqbn, psramSupported, projectName,
-          { displayDocuments: customAssets.documents, customDisplayAssets: customAssets.assets, shows },
+          { displayDocuments: customAssets.documents, customDisplayAssets: customAssets.assets,
+            phonePageArt: customAssets.phoneArt, shows },
         )
         // Null only for a non-player build, which this branch has ruled out.
         if (sketch === null) throw new Error('the design is no longer a player build')
@@ -172,6 +174,7 @@ export default function CapacityWatcher() {
         ),
         displayDocuments: customAssets.documents,
         customDisplayAssets: customAssets.assets,
+        phonePageArt: customAssets.phoneArt,
       }
       if (codegenBuild.mode === 'show') {
         const { generateShowSketch } = await import('../../codegen/showGenerator')
@@ -183,7 +186,7 @@ export default function CapacityWatcher() {
     return { generate, inputKey }
   }, [codegenGraph, codegenBuild, groups, graphs, psramSupported, selectedFqbn, activeBoardId, projectName, ramBudgetIssue, shows, trustHolds,
     customAssets.pending, customAssets.errors, customAssets.routingErrors,
-    customAssets.documents, customAssets.assets, customAssets.trusted])
+    customAssets.documents, customAssets.assets, customAssets.phoneArt, customAssets.trusted])
 
   // Published even with nothing to build: a skipped call would leave the
   // previous reading on screen describing a graph that no longer exists.

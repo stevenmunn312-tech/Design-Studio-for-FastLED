@@ -18,6 +18,8 @@ import { stereoVuControlInputs } from '../audio/stereoVuMeterCpp'
 import { enginePostChain, routePostChain } from '../enginePostChain'
 import { playerParticleControlInputs, playerParticleLiveInputs } from './playerParticlesConfig'
 import type { HomeAssistantShow } from '../../state/peripherals/homeAssistant'
+import { phonePageDesigns } from '../../state/displays/mountedDisplays'
+import type { PhonePageArt } from '../../state/peripherals/phonePage/phonePageHtml'
 
 /**
  * One player, one cursor, one collection.
@@ -60,7 +62,11 @@ export function playerControlGraph(
   nodes: StudioNode[], edges: StudioEdge[], documents?: DisplayDocumentRegistry, engineId?: string, groups: GroupRegistry = {},
   /** The player as a Home Assistant light that drives it needs it: its patterns' names and how far the light goes. */
   light: Omit<HomeAssistantShow, 'engineId'> | null = null,
+  /** The loaded art of the page designs, by design id. */
+  phonePageArt?: Readonly<Record<string, PhonePageArt>>,
 ) {
+  // Read off the graph as given: a remote inside a group serves its list page.
+  const phoneDesign = phonePageDesigns(nodes, documents, phonePageArt)
   const expanded = expandGroups(nodes, edges, groups)
   nodes = expanded.nodes
   edges = expanded.edges
@@ -131,6 +137,7 @@ export function playerControlGraph(
     // status does not latch and does not fold in the player's master brightness.
     ledStatus: { drivenIds: new Set(drivenOutput ? [drivenOutput.id] : []), latch: false },
     show: master && light ? { engineId: master.id, ...light } : null,
+    phoneDesign,
   })
   routing.errors.push(...expanded.errors)
   const post = routePostChain(postChain, nodes, edges, routing.scalarInputs, routing.errors)

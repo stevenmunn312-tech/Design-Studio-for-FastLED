@@ -3,6 +3,8 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import GraphHealthDrawer from '../GraphHealthDrawer'
 import { ROOT_GRAPH_ID, useGraphStore, type StudioEdge, type StudioNode } from '../../../state/graphStore'
 import { useUiStore } from '../../../state/uiStore'
+import { createPhoneDocument } from '../../../state/displays/phoneDocument'
+import { clearPhonePageArtForTests } from '../../../utils/phonePageArt'
 import { useUploadStore } from '../../../state/upload/uploadStore'
 import { useBoardLinkKeyStore } from '../../../state/peripherals/boardLinkKey'
 import { useNetworkCredentialsStore } from '../../../state/peripherals/networkCredentials'
@@ -92,6 +94,28 @@ describe('GraphHealthDrawer', () => {
     act(() => useNetworkCredentialsStore.getState().setCredentials('board-root', { ssid: 'bench', password: 'x' }))
     expect(queryAllByText(/missing its Wi-Fi SSID/)).toHaveLength(0)
     useNetworkCredentialsStore.getState().removeCredentials('board-root')
+  })
+
+  // The Upload tab counts this error and sends the reader here for the reason.
+  it('explains a phone page too big for the board once its art is loaded, and opens it', async () => {
+    clearPhonePageArtForTests()
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg">${'a'.repeat(40000)}</svg>`
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => svg })))
+    useUploadStore.setState({ selectedFqbn: 'esp8266:esp8266:nodemcuv2' })
+    const page = createPhoneDocument('page', [])
+    page.widgets = [{ id: 'art', type: 'Image/Icon', label: 'Art',
+      bounds: { x: 0, y: 0, width: 96, height: 48 }, properties: { assetId: 'icon:power' } }]
+    useGraphStore.getState().loadGraph([], [])
+    useGraphStore.setState({ displayDocuments: { page }, trusted: true,
+      nodes: [node('remote', 'WebRemoteInput', { controls: [], title: 'Shelf', displayId: 'page' })] })
+    const { findByText, queryByText } = render(<GraphHealthDrawer />)
+    expect(queryByText(/page is too big for the board/)).toBeNull()
+    const card = (await findByText(/page is too big for the board/)).closest('article')!
+    expect(card.textContent).toContain('32 KB')
+    fireEvent.click(within(card).getByRole('button', { name: 'Open screen design' }))
+    expect(useUiStore.getState().designWorkspaceView).toMatchObject({ kind: 'display' })
+    vi.unstubAllGlobals()
+    clearPhonePageArtForTests()
   })
 
   it('opens each affected hardware inspector and repairs a split I2C bus', () => {

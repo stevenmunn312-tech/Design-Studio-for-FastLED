@@ -13,6 +13,8 @@ import { stereoVuControlInputs } from '../audio/stereoVuMeterCpp'
 import { patternSetSources } from '../../state/patterns/patternSets'
 import { playerParticleControlInputs, playerParticleLiveInputs } from './playerParticlesConfig'
 import type { HomeAssistantShow } from '../../state/peripherals/homeAssistant'
+import { phonePageDesigns } from '../../state/displays/mountedDisplays'
+import type { PhonePageArt } from '../../state/peripherals/phonePage/phonePageHtml'
 export { controlBundleVariable, showControlOutputIds, showControlTargets } from '../displays/templateControlRouting'
 
 /**
@@ -69,6 +71,8 @@ export function showControlRouting(
   nodes: StudioNode[], edges: StudioEdge[], documents?: DisplayDocumentRegistry, engineId?: string, groups: GroupRegistry = {},
   /** The show as a Home Assistant light that drives it needs it: its patterns' names and how far the light goes. */
   light: Omit<HomeAssistantShow, 'engineId'> | null = null,
+  /** The loaded art of the page designs, by design id. */
+  phonePageArt?: Readonly<Record<string, PhonePageArt>>,
 ) {
   const targets = showControlTargets(nodes, edges, engineId)
   const speedNode = nodes.find((node) => node.data.nodeType === 'MasterSpeed')
@@ -118,6 +122,7 @@ export function showControlRouting(
     sourceExpressions: SHOW_SOURCE_EXPRESSIONS,
     ledStatus: { drivenIds: targets.outputIds, latch: true },
     show: targets.engineId && light ? { engineId: targets.engineId, ...light } : null,
+    phoneDesign: phonePageDesigns(nodes, documents, phonePageArt),
   }, groups)
   // Sampled before the control graph runs, as the player samples its decoder
   // beat. Threshold is read from the node: a wire into it has nothing to

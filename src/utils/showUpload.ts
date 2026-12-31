@@ -5,10 +5,13 @@ import { musicPlayerTiming } from '../state/player/musicPlayerTiming'
 import { normalizedSeed } from '../state/evaluator/random'
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import type { CustomDisplayAssets } from '../codegen/displays/customDisplayShowCpp'
+import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 
 export interface PlayerDisplayBuildOptions {
   displayDocuments?: DisplayDocumentRegistry
   customDisplayAssets?: CustomDisplayAssets
+  /** The loaded art of the Web Remote page designs, by design id. */
+  phonePageArt?: Readonly<Record<string, PhonePageArt>>
 }
 
 // Assembles the music-sync upload payload from the graph and the analysed songs:
@@ -204,6 +207,7 @@ export function buildShowPlayer(
       patternNames: patternNames[selectedEngine.id] ?? [],
       link: homeAssistantShowLink(patternSet.length, order === 'Sequence'),
     } : null,
+    opts.phonePageArt,
   )
   const stereoVuMeters = stereoVuEmitsFromGraph(nodes, edges, {
     active: opts.bakedAudio ? '(_decoderTapLive || audioEnvFrames > 0)' : '_decoderTapLive',
@@ -465,6 +469,7 @@ export function buildShowPayload(
     projectName: opts.projectName,
     displayDocuments: opts.displayDocuments,
     customDisplayAssets: opts.customDisplayAssets,
+    phonePageArt: opts.phonePageArt,
   })
 
   // The same slots the player compiled its built-in patterns in.

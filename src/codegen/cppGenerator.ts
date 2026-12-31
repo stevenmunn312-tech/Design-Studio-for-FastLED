@@ -106,7 +106,7 @@ import {
   customDisplayPanelGlobalCpp,
   customDisplayPanelHelpersCpp,
 } from './displays/customDisplayPanelCpp'
-import { customDisplayMountPlan, displayRuntimeId } from '../state/displays/mountedDisplays'
+import { customDisplayMountPlan, displayRuntimeId, phonePageDesigns } from '../state/displays/mountedDisplays'
 import { toggleWidgetSource } from '../state/displays/designControlBundle'
 import { customDisplayAssetsCpp } from './displays/customDisplayAssetsCpp'
 import { buildXYTable } from '../state/output/xyLayout'
@@ -875,6 +875,7 @@ export function generateCpp(
     segmentDisplays, infoDisplays, tftDisplays, playerControlNodes, ledLatchOutputs, tftTouches,
     emitTelemetry, customDisplays, customDisplayPanels, needsXyMap, frameBufs, feedbackHistoryBufs,
     customDisplayOwners, boardLink, i2cBusSelect,
+    phoneDesign: phonePageDesigns(capabilityNodes, opts.displayDocuments, opts.phonePageArt),
   }
 
   function emit(node: StudioNode): void {
