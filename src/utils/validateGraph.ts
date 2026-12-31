@@ -61,7 +61,7 @@ import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { usesNetwork } from '../codegen/peripherals/networkCpp'
 import { boardSyncsClock } from '../codegen/peripherals/boardSyncCpp'
 import { findSignalLoops, reachableFromOutputs } from '../codegen/emitOrder'
-import { hasUncrossableWire } from '../build/power/sharedSupply'
+import { hasUncrossableWire } from '../build/boardLinks'
 import {
   boardHostnameProblem, boardNetworkCredentialsIn, boardNetworkIdentity, networkBoardIn,
 } from '../state/peripherals/boardNetwork'
@@ -1415,7 +1415,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...codeGlobalValidationIssues(nodes, edges, options.groups))
   // A remote inside a group serves its list page, whatever design it names.
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? '', target === 'group' ? {} : {
-    edges, displayDocuments: options.displayDocuments, phonePageArt: options.phonePageArt,
+    edges, displayDocuments: options.displayDocuments, phonePageArt: options.phonePageArt, groups: options.groups,
   }))
   diagnostics.push(...wirelessUpdateValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...espNowInputValidationIssues(nodes, options.selectedFqbn ?? ''))
@@ -2542,7 +2542,7 @@ function validateWarnings(
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
   warnings.push(...dmxFixtureValidationIssues(nodes, selectedFqbn)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
-  warnings.push(...webRemoteValidationIssues(nodes, selectedFqbn, { edges, displayDocuments })
+  warnings.push(...webRemoteValidationIssues(nodes, selectedFqbn, { edges, displayDocuments, groups })
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))
   warnings.push(...homeAssistantValidationIssues(nodes, edges, selectedFqbn)
     .filter((issue) => issue.severity === 'warning').map(validationIssueMessage))

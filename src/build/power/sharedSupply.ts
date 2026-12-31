@@ -1,8 +1,8 @@
 /**
  * What a multi-board partition knows about a supply or contactor beyond its own
  * board: the other boards' loads on a supply, a mains switch on another board,
- * a coil driver on another board, a relay channel wired to two things
- * across boards, and a Web Remote wire no link carries. `boardPartition` records it against the
+ * a coil driver on another board, and a relay channel wired to two things
+ * across boards. `boardPartition` records it against the
  * node it hands out, which keeps it out of the node's saved data. See
  * docs/design/multi-board.md.
  */
@@ -62,15 +62,4 @@ export function setRemoteChannelConflicts(board: object, issues: readonly MainsI
 
 export function remoteChannelConflicts(board: object): readonly MainsIssue[] {
   return channelConflicts.get(board) ?? []
-}
-
-const uncrossable = new WeakSet<object>()
-
-/** Marks a node with a wire no board link carries, which its partition leaves out. */
-export function setUncrossableWire(node: object): void {
-  uncrossable.add(node)
-}
-
-export function hasUncrossableWire(node: object): boolean {
-  return uncrossable.has(node)
 }

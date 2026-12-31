@@ -335,3 +335,17 @@ export function isMomentaryBoolSource(node: StudioNode, handle: string, nodes: r
   }
   return false
 }
+
+const uncrossable = new WeakSet<object>()
+
+/**
+ * Marks a node with a wire no link carries. Its board's partition leaves the
+ * wire out, so the partition alone cannot tell it from one never made.
+ */
+export function setUncrossableWire(node: object): void {
+  uncrossable.add(node)
+}
+
+export function hasUncrossableWire(node: object): boolean {
+  return uncrossable.has(node)
+}

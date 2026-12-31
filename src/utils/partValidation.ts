@@ -85,7 +85,8 @@ import {
   pwmStripsSupplyCurrentIssue, pwmStripSupplyId, pwmStripSupplyVoltageIssue,
 } from '../state/peripherals/pwmLedLoad'
 import { powerSupplyName, powerSupplyRating, stripSupplyFor } from '../state/peripherals/powerSupply'
-import { hasUncrossableWire, sharedSupplyInfo } from '../build/power/sharedSupply'
+import { sharedSupplyInfo } from '../build/power/sharedSupply'
+import { hasUncrossableWire } from '../build/boardLinks'
 import { reachableFromOutputs } from '../codegen/emitOrder'
 import { type GraphDiagnostic, nodeLabel, validationIssueMessage } from './graphDiagnostics'
 
@@ -255,6 +256,19 @@ export interface WebRemoteValidationOptions {
   edges?: readonly StudioEdge[]
   displayDocuments?: DisplayDocumentRegistry
   phonePageArt?: Readonly<Record<string, PhonePageArt>>
+  groups?: GroupRegistry
+}
+
+/**
+ * Whether the generator keeps this node: it opens every group first and then
+ * walks back from where the graph ends (`generateCpp`). A group it cannot open
+ * stops the build with its own message, so nothing is said of what it holds.
+ */
+function isBuilt(node: StudioNode, nodes: readonly StudioNode[], edges: readonly StudioEdge[], groups: GroupRegistry): boolean {
+  const flat = nodes.some((entry) => entry.data.nodeType === 'Group')
+    ? expandGroups([...nodes], [...edges], groups)
+    : { nodes: [...nodes], edges: [...edges], errors: [] }
+  return flat.errors.length > 0 || reachableFromOutputs(flat.nodes, flat.edges).some(({ id }) => id === node.id)
 }
 
 const pageKilobytes = (bytes: number) => Math.ceil(bytes / 1024)
@@ -382,6 +396,7 @@ function phonePageIssues(
   build: BuildModeResolution<StudioNode>,
   selectedFqbn: string,
   art: PhonePageArt | undefined,
+  groups: GroupRegistry,
 ): GraphDiagnostic[] {
   const label = nodeLabel(node)
   const about = { category: 'connection' as const, nodeIds: [node.id], nodeLabel: label, screenDesignId: document.displayId }
@@ -417,7 +432,7 @@ function phonePageIssues(
   if (!wired && hasUncrossableWire(node)) return issues
   // The sketch is built back from what the graph drives, and this is not on
   // the way. A show or player sketch is put together its own way.
-  if (!wired || (!build.engine && !reachableFromOutputs([...nodes], [...edges]).includes(node))) {
+  if (!wired || (!build.engine && !isBuilt(node, nodes, edges, groups))) {
     return [...issues, {
       ...about, id: webRemoteNotServedId(node.id), severity: 'warning',
       title: `${label}’s page is not served`,
@@ -469,7 +484,7 @@ export const webRemoteNotServedId = (nodeId: string) => `${nodeId}-web-remote-no
 export function webRemoteValidationIssues(
   nodes: StudioNode[],
   selectedFqbn: string,
-  { edges = [], displayDocuments = {}, phonePageArt = {} }: WebRemoteValidationOptions = {},
+  { edges = [], displayDocuments = {}, phonePageArt = {}, groups = {} }: WebRemoteValidationOptions = {},
 ): GraphDiagnostic[] {
   const remotes = nodes.filter((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE)
   if (remotes.length === 0) return []
@@ -502,7 +517,7 @@ export function webRemoteValidationIssues(
   for (const node of remotes) {
     const document = namedDesign(node, displayDocuments)
     if (document) {
-      issues.push(...phonePageIssues(node, document, nodes, edges, resolveBuildMode(nodes, [...edges]), selectedFqbn, phonePageArt[document.displayId]))
+      issues.push(...phonePageIssues(node, document, nodes, edges, resolveBuildMode(nodes, [...edges]), selectedFqbn, phonePageArt[document.displayId], groups))
       continue
     }
     if (normalizeWebRemoteControls((node.data.properties as Record<string, unknown>).controls).length > 0) continue

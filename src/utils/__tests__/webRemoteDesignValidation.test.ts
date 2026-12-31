@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
 import { normalizeDisplayDocument, type DisplayDocument, type DisplayWidget } from '../../state/displays/displayDocument'
 import { createPhoneDocument, phoneDocumentControls } from '../../state/displays/phoneDocument'
+import type { GroupRegistry } from '../../state/evaluator/types'
 import { webRemotePageLimit } from '../../state/peripherals/networkCapability'
 import type { PhonePageArt } from '../../state/peripherals/phonePage/phonePageHtml'
 import { webRemoteOutputs, type WebRemoteControl } from '../../state/peripherals/webRemote'
@@ -280,6 +281,44 @@ describe('live items', () => {
     // The same wire into what the LED output draws is served.
     const used = graph(page, [], [edge('r', 'remote:level', 'out', 'brightness')])
     expect(used.cards().map(({ id }) => id)).toEqual(['r-web-remote-unused'])
+  })
+
+  it('judges what a group drops or keeps as the sketch does', () => {
+    const page = design([{ id: 'level', type: 'Slider', label: 'Level', bounds }])
+    /** A node the library does not list: a group and what stands at its edges. */
+    const boundary = (id: string, nodeType: string, properties: Record<string, unknown> = {}, ports: Record<string, unknown> = {}) => (
+      { id, type: 'studioNode', position: { x: 0, y: 0 },
+        data: { label: nodeType, nodeType, category: 'composite', properties, inputs: [], outputs: [], ...ports } }) as unknown as StudioNode
+    /** A group whose input feeds `inside`, with a frame out when it draws one. */
+    const grouped = (inside: StudioNode, port: string, draws: boolean) => {
+      const groups: GroupRegistry = { g: {
+        nodes: [boundary('in', 'GroupInput', { paramId: 'level' }), inside,
+          ...(draws ? [node('pattern', 'SolidColor'), boundary('end', 'GroupOutput')] : [])],
+        edges: [edge('in', 'out', inside.id, port), ...(draws ? [edge('pattern', 'frame', 'end', 'frame')] : [])],
+      } }
+      const group = boundary('box', 'Group', { groupId: 'g' }, {
+        inputs: [{ id: 'level', label: 'Level', dataType: 'float' }],
+        outputs: draws ? [{ id: 'frame', label: 'Frame', dataType: 'frame' }] : [],
+      })
+      const own = draws ? [edge('box', 'frame', 'out', 'frame')] : [fillEdge]
+      const content = graph(page, [group], [edge('r', 'remote:level', 'box', 'level')])
+      const edges = [...content.edges.filter(({ id }) => id !== fillEdge.id), ...own]
+      const source = generateCpp(content.nodes, edges, groups, { displayDocuments: content.displayDocuments })
+      const options = { displayDocuments: content.displayDocuments, groups }
+      const cards = (issues: { id: string }[]) => issues.map(({ id }) => id).filter((id) => id.startsWith('r-'))
+      return {
+        served: source.includes('_wrServer_r.begin()'),
+        cards: cards(webRemoteValidationIssues(content.nodes, ESP32, { ...options, edges })),
+        health: cards(buildGraphDiagnostics(content.nodes, edges, { ...options, selectedFqbn: ESP32 })),
+        warned: validateGraph(content.nodes, edges, ESP32, content.displayDocuments, groups).warnings
+          .some((warning) => warning.includes('not served')),
+      }
+    }
+    // A Master Speed inside is somewhere the graph ends, though the group gives nothing out.
+    expect(grouped(node('speed', 'MasterSpeed'), 'speed', false)).toEqual({ served: true, cards: [], health: [], warned: false })
+    // The group is drawn, but what the wire feeds inside it is not.
+    expect(grouped(node('unused', 'BrightnessMod'), 'brightness', true)).toEqual({
+      served: false, cards: ['r-web-remote-not-served'], health: ['r-web-remote-not-served'], warned: true })
   })
 
   it('names a widget with no label by its type', () => {

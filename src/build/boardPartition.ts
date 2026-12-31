@@ -12,7 +12,7 @@ import { ledLoads } from './power/powerCap'
 import { crossBoardChannelIssues, supplySwitchRef } from './power/mainsBanks'
 import {
   emptySharedSupplyInfo, remoteChannelConflicts, remoteCoilDriver, setRemoteChannelConflicts,
-  setRemoteCoilDriver, setSharedSupplyInfo, setUncrossableWire, sharedSupplyInfo,
+  setRemoteCoilDriver, setSharedSupplyInfo, sharedSupplyInfo,
 } from './power/sharedSupply'
 import { CONTACTOR_NODE_TYPE } from '../state/peripherals/contactor'
 import { boardLinkSettings } from '../state/peripherals/boardLinkKey'
@@ -45,6 +45,7 @@ import {
   type BoardLinkReceiver,
   type BoardLinkSchema,
   type BoardLinkSlot,
+  setUncrossableWire,
 } from './boardLinks'
 
 /**
