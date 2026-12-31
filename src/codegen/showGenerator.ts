@@ -69,7 +69,9 @@ import {
   type PatternSlideshowOrder,
 } from '../state/patterns/patternSlideshow'
 import { compositionDims, outputRoutes } from '../state/output/outputRouting'
-import { outputCanvasDims } from '../state/output/ledOutputForm'
+import { isLinearForm, outputCanvasDims, outputForm } from '../state/output/ledOutputForm'
+import { halfDim, renderScaleHalf, wantsSupersample } from '../state/output/renderScale'
+import { renderScaleDefinesCpp, renderScaleUpscaleCpp, supersampleDownscaleCpp, upscaleIsQuarter } from './output/renderScaleCpp'
 import { controllerSettings, i2cClockHz, ledPropsWithController } from '../build/controllerSettings'
 import { boardSendsBlockInterrupts, isLoopPacing, loopPacingCpp, withLoopPacing } from './loopPacing'
 import { withLedDriver } from './output/ledDriverCpp'
@@ -121,6 +123,7 @@ import { controlGraphCpp } from './controlGraph'
 import { i2cBusBehind } from './peripherals/pinProvidersCpp'
 import { environmentSensorForwardsCpp } from './peripherals/environmentSensorCpp'
 import { networkSketchCpp } from './peripherals/networkCpp'
+import { AUDIO_ANALYSIS_STOP_CPP } from './audio/audioEngineCpp'
 import { wirelessUpdateFirmware } from './peripherals/wirelessUpdateCpp'
 import { wirelessUpdatesIn } from '../state/peripherals/wirelessUpdates'
 import { wireBeginCpp, withI2cClock } from './peripherals/wireBeginCpp'
@@ -693,12 +696,14 @@ export function buildPostFrame(
  */
 export function showAudioEngine(
   nodes: StudioNode[], capabilityNodes: StudioNode[], groups: GroupRegistry, edges: StudioEdge[], engineId: string,
+  /** A wireless update has to end the analysis task before it writes flash. */
+  stoppable = false,
 ): ReturnType<typeof audioEngineForGraph> {
   const expanded = expandGroups(nodes, edges, groups)
   const chain = enginePostChain(expanded.nodes, expanded.edges, engineId)
   const onCanvas = new Set(nodes.map((node) => node.id))
   const grouped = expanded.nodes.filter((node) => nodeType(node) === 'Audio' && !onCanvas.has(node.id) && chain?.nodeIds.has(node.id))
-  return audioEngineForGraph([...nodes, ...grouped], capabilityNodes, groups, edges)
+  return audioEngineForGraph([...nodes, ...grouped], capabilityNodes, groups, edges, { ownCore: true, stoppable })
 }
 
 /** The C++ call that runs a compiled post-chain on this pass's `leds`. */
@@ -1203,15 +1208,23 @@ export function generateShowSketch(
   // the wrong geometry. outputCanvasDims is the form-aware answer generateCpp
   // has always used.
   const single = outputCanvasDims(op)
-  const width = multiOutput ? dims.w : single.width
-  const height = multiOutput ? dims.h : single.height
+  const panelW = multiOutput ? dims.w : single.width
+  const panelH = multiOutput ? dims.h : single.height
   const dataPin = sanitizePin(op.dataPin, 5)
   const hw = ledHardwareFromProps(ledPropsWithController(op, nodes))
   // HUB75 is restricted to a single LED output route (findHub75ConfigIssues
   // in validateGraph.ts), so this only ever applies in the !multiOutput branch
   // below — mirrors generateCpp's own isHub75 gate.
   const isHub75 = !multiOutput && hw.chipset === HUB75_CHIPSET
-  const hub75Hw = isHub75 ? hub75HardwareFromProps(ledPropsWithController(op, nodes), width, height) : null
+  const hub75Hw = isHub75 ? hub75HardwareFromProps(ledPropsWithController(op, nodes), panelW, panelH) : null
+  // Render resolution, as a normal sketch applies it: the patterns, transitions
+  // and post-chain run on a canvas twice or half the panel's size, and the
+  // blit averages or upscales it onto the LEDs.
+  const supersample = !multiOutput && !isHub75 && !isLinearForm(outputForm(op)) && wantsSupersample(op)
+  const halfRender = !multiOutput && !isHub75 && renderScaleHalf(op)
+  const scaled = supersample || halfRender
+  const width = supersample ? panelW * 2 : halfRender ? halfDim(panelW) : panelW
+  const height = supersample ? panelH * 2 : halfRender ? halfDim(panelH) : panelH
   const routes = outputRoutes(routedOutputs).map((route) => ({
     ...route,
     safeId: safeId(route.id),
@@ -1231,9 +1244,11 @@ export function generateShowSketch(
   const singleXy = singleRoute && !singleShape ? singleRoute.xyTable : null
   const physical = singleShape
     ? { array: 'ledsOut', count: SHAPE_COUNT_MACRO[singleShape.kind] }
-    : singleXy
-      ? { array: 'ledsOut', count: 'NUM_LEDS' }
-      : { array: 'leds', count: 'NUM_LEDS' }
+    : scaled
+      ? { array: 'ledsOut', count: 'PANEL_LEDS' }
+      : singleXy
+        ? { array: 'ledsOut', count: 'NUM_LEDS' }
+        : { array: 'leds', count: 'NUM_LEDS' }
   // "Use PSRAM": every collected pattern contributes its own set of render
   // buffers, so a show is the heaviest static-RAM consumer — move those (and
   // the two transition compositing buffers) to external PSRAM. The sub-pattern
@@ -1245,7 +1260,9 @@ export function generateShowSketch(
   // host. Collected patterns' FFTAnalyzer/BeatDetect nodes read the live band
   // globals (externalAudio), so an audio-reactive
   // pattern reacts on-device the same way it does in the live preview.
-  const audio = showAudioEngine(nodes, nodes, groups, edges, info.masterId)
+  // Asked of the listener itself, which is left out for an unusable password.
+  const takesUpdates = wirelessUpdateFirmware(nodes, { announced: false, serial: false, quiet: [] }) !== null
+  const audio = showAudioEngine(nodes, nodes, groups, edges, info.masterId, takesUpdates)
   const slideshowAudioConnected = edges.some((edge) =>
     edge.target === info.masterId
     && edge.targetHandle === 'audio'
@@ -1453,6 +1470,7 @@ export function generateShowSketch(
     quiet: [
       ...(isHub75 ? ['dma_display->clearScreen();'] : []),
       ...(!isHub75 || stereoVuMeters.length > 0 ? ['FastLED.clear(true);'] : []),
+      ...(audio?.ownCore ? AUDIO_ANALYSIS_STOP_CPP : []),
     ],
   })
   const fastLedIncludeAt = L.length
@@ -1475,9 +1493,13 @@ export function generateShowSketch(
   if (stereoVuMeters.length > 0) L.push(STEREO_VU_CPP_FORWARD)
   L.push(...environmentSensorForwardsCpp(nodes.filter((node) => nodeType(node) === 'EnvironmentInput').map((node) => node.data.properties as Record<string, unknown>)))
   L.push('')
-  L.push(`#define WIDTH    ${width}`)
-  L.push(`#define HEIGHT   ${height}`)
-  L.push('#define NUM_LEDS (WIDTH * HEIGHT)')
+  if (scaled) {
+    L.push(...renderScaleDefinesCpp({ supersample, panelW, panelH, renderW: width, renderH: height }))
+  } else {
+    L.push(`#define WIDTH    ${width}`)
+    L.push(`#define HEIGHT   ${height}`)
+    L.push('#define NUM_LEDS (WIDTH * HEIGHT)')
+  }
   if (singleShape) L.push(shapeCountDefineCpp(singleShape))
   if (multiOutput) {
     for (const route of routes) {
@@ -1595,7 +1617,7 @@ export function generateShowSketch(
   } else if (singleXy) {
     L.push(`// Physical wiring map (grid index -> physical LED index), baked from`)
     L.push(`// LED output layout/serpentine/tile settings.`)
-    L.push(...xyTableCpp(singleXy, { length: 'NUM_LEDS', width: 'WIDTH' }))
+    L.push(...xyTableCpp(singleXy, { length: physical.count, width: scaled ? 'PANEL_W' : 'WIDTH' }))
     L.push('')
   }
 
@@ -2109,6 +2131,12 @@ export function generateShowSketch(
       L.push(...shapeCopyCpp(singleShape, {
         src: 'leds', leds: physical.array, table: shapeTableName(singleShape.kind), count: physical.count, srcW: 'WIDTH', srcH: 'HEIGHT',
       }))
+    } else if (scaled) {
+      const blit = { src: 'leds', leds: physical.array, dstIndex: singleXy ? 'XY(_x, _y)' : '_y * PANEL_W + _x' }
+      L.push(...(supersample ? supersampleDownscaleCpp(blit) : renderScaleUpscaleCpp({
+        ...blit, srcW: 'WIDTH', srcH: 'HEIGHT', dstW: 'PANEL_W', dstH: 'PANEL_H',
+        quarter: upscaleIsQuarter(width, height, panelW, panelH),
+      })))
     } else if (singleXy) {
       L.push(`  for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) ${physical.array}[XY(_x, _y)] = leds[_y * WIDTH + _x];`)
     }

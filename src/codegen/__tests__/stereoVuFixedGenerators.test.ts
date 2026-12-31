@@ -72,8 +72,8 @@ describe('generative-show Stereo VU fixture', () => {
     ]
     const edges = [...baseEdges, edge('audio-vu', 'audio', 'out', 'side-vu', 'audio')]
     const pcm = generateShowSketch(lineNodes, edges, groups)
-    expect(pcm).toContain('_audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;')
-    expect(pcm).toContain('_audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;')
+    expect(pcm).toContain('_liveLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;')
+    expect(pcm).toContain('_liveRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;')
 
     const disabled = generateShowSketch([
       ...baseNodes, node('audio', 'Audio', { sourceId: '' }), meter,

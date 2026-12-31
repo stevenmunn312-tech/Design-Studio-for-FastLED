@@ -29,7 +29,7 @@ describe('wireless update listener', () => {
 
   it('leaves no trace while the switch is off', () => {
     for (const [name, code] of Object.entries(off)) {
-      expect(code, name).not.toMatch(/_ota|FLS_WIRELESS_UPDATE|Update\.h|_radioStop/)
+      expect(code, name).not.toMatch(/_ota|FLS_WIRELESS_UPDATE|Update\.h|_radioStop|_audioStop/)
     }
     for (const name of ['normal', 'normal-hub75', 'show', 'music-sd', 'music-bluetooth']) {
       expect(off[name], name).not.toContain('_netEnsureConnected')
@@ -59,6 +59,12 @@ describe('wireless update listener', () => {
     expect(body(on['normal-hub75'], 'static void _otaReceive() {')).not.toContain('FastLED.clear')
     expect(body(on['music-sd'], 'static void _otaReceive() {')).toContain('audio.stopSong();')
     expect(body(on['music-bluetooth'], 'static void _otaReceive() {')).toContain('_a2dp.end();')
+    // A slideshow listens in a task of its own, which closes the microphone and ends.
+    const listening = body(on['show-listening'], 'static void _otaReceive() {')
+    expect(listening.indexOf('_audioStop = true;')).toBeGreaterThan(0)
+    expect(listening.indexOf('_audioStop = true;')).toBeLessThan(listening.indexOf('Update.begin('))
+    expect(on['show-listening']).toContain('if (_audioStop) { _audioInput->stop(); _audioStop = false; vTaskDelete(nullptr); }')
+    expect(on.show).not.toContain('_audioStop')
     // The radio's own task drives the library, so the task ends itself.
     expect(body(on['music-radio'], 'static void _otaReceive() {')).toContain('_radioStop = true;')
     expect(on['music-radio']).toContain('if (_radioStop) { audio.stopSong(); _radioStop = false; vTaskDelete(nullptr); }')
@@ -70,7 +76,11 @@ describe('wireless update listener', () => {
 
   it('emits no listener for a password that cannot guard it', () => {
     for (const password of ['', 'short', 'has a space in it']) {
-      expect(wirelessUpdateSketches(true, password).normal).not.toContain('_ota')
+      const sketches = wirelessUpdateSketches(true, password)
+      expect(sketches.normal).not.toContain('_ota')
+      // Nor the stop flag only the listener sets.
+      expect(sketches['show-listening']).not.toContain('if (_audioStop)')
+      expect(sketches['show-listening']).toContain('static void _audioAnalysisLoop(void *) {\n  uint8_t')
     }
     expect(on.normal).toContain(`"${WIRELESS_TEST_PASSWORD}"`)
   })

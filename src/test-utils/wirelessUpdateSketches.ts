@@ -58,6 +58,10 @@ export function wirelessUpdateSketches(on: boolean, otaPassword = WIRELESS_TEST_
         groups),
       'normal-hub75': generateCpp([board(), ...fill, matrix({ chipset: 'HUB75', width: 64, height: 32 })], frame, groups),
       show: slideshow(),
+      'show-listening': generateShowSketch(
+        [board(), set, node('show', 'PatternSlideshow', { audioReactive: true, beatTransitions: true }), matrix(),
+          node('mic', 'MicInput', { i2sWs: 25, i2sSck: 26, i2sSd: 33 }), node('heard', 'Audio', { sourceId: 'mic' })],
+        [edge('set', 'patternset', 'show', 'patternset'), edge('show', 'frame', 'out', 'frame'), edge('heard', 'audio', 'show', 'audio')], groups),
       'music-sd': music({}, [node('sd', 'SDCard')]),
       'music-radio': music({ musicSource: 'Internet Radio', stations: [{ name: 'Test', url: 'http://radio.example.com/stream.mp3' }] }),
       // No station built in: the phone page supplies them.

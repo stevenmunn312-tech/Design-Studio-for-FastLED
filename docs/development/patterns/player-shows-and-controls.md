@@ -713,6 +713,18 @@ Traps where preview and firmware split:
   events (`audioFeatureEdgesCpp`, from callback counters), and Pitch and Waveform
   read a copy of the newest block (`_decoderTapSample()`) because `getSample()` is
   replaced mid-read.
+- **A slideshow analyses its live input the same way.** On a dual-core ESP32
+  `audioEngineForGraph(..., { ownCore: true })` emits `_audioAnalysisLoop`, which
+  owns the capture input and the processor; an S2, C or H part keeps the
+  `fl::task::run(0)` pump in the loop. In the loop, a frame slower than a block
+  finds more blocks waiting and analyses all of them, so a show of audio patterns
+  settled near 10 fps whatever it drew (442 LEDs, S3, 2026-12-31). The task writes
+  `_live*` values and `updateAudio()` copies them into `_audio*` once a frame:
+  `mutedAudioCpp` zeroes and restores `_audio*` around the patterns, which a task
+  writing them directly would undo. It rests a tick only once caught up, or every
+  eighth block: with every detector on, a block takes 11 to 12 ms of the 11.6 ms it
+  lasts, so the task runs nearly flat out (97 to 100% of blocks kept at Full or Half, 90% at
+  2x smooth). A wireless update ends the task first (`AUDIO_ANALYSIS_STOP_CPP`).
 - **The decoder tap analyses a block only once the speaker has played it.**
   `audio_process_i2s` runs just before `i2s_channel_write`, which blocks until the
   DMA queue has room, so every tapped sample is still `dma_desc_num *
