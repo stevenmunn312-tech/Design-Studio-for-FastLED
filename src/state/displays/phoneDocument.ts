@@ -8,6 +8,7 @@
 import {
   appendWebRemoteControl,
   isWebRemoteControlType,
+  MAX_WEB_REMOTE_CONTROLS,
   nextWebRemoteControlId,
   normalizeWebRemoteControls,
   type WebRemoteControl,
@@ -15,13 +16,18 @@ import {
 } from '../peripherals/webRemote'
 import {
   DISPLAY_DOCUMENT_LIMITS,
+  displayScreens,
+  displayWidgetParent,
+  displayWidgetScreenId,
+  isPlacedWidget,
   normalizeDisplayDocument,
   placedWidgets,
+  withoutDisplayParent,
   type DisplayDocument,
   type DisplayWidget,
   type DisplayWidgetProperty,
 } from './displayDocument'
-import { createDisplayDocument } from './displayEditor'
+import { createDisplayDocument, displayLayoutIssues, removeDisplayWidgets, unplaceDisplayWidgets } from './displayEditor'
 import { displayWidgetDefinition } from './displayRegistry'
 import { PHONE_CANVAS, phoneCanvasHeight } from './phoneWidgets'
 
@@ -89,6 +95,66 @@ export function patchPhoneControl(
       : widget),
   }
   return normalizeDisplayDocument(next) ?? document
+}
+
+/**
+ * `page` with a control `from` holds put back, after the one it followed
+ * there. It keeps its place and its container unless that now breaks a layout
+ * rule it did not break in `from`; then it comes back unplaced.
+ */
+function withPhoneControlBack(page: DisplayDocument, from: DisplayDocument, control: DisplayWidget): DisplayDocument {
+  const present = new Set(page.widgets.map((widget) => widget.id))
+  const previous = from.widgets.slice(0, from.widgets.indexOf(control)).reverse().find((widget) => present.has(widget.id))
+  const at = previous ? page.widgets.findIndex((widget) => widget.id === previous.id) + 1 : 0
+  const holding = (widget: DisplayWidget) => (
+    { ...page, widgets: [...page.widgets.slice(0, at), widget, ...page.widgets.slice(at)] })
+  if (!isPlacedWidget(control)) return holding(control)
+  const issues = (document: DisplayDocument) => displayLayoutIssues(document)
+    .filter((issue) => issue.widgetId === control.id || issue.otherWidgetId === control.id)
+    .map((issue) => issue.message)
+  const screenId = displayWidgetScreenId(from, control)
+  const known = new Set(issues(from))
+  const fits = (document: DisplayDocument) => issues(document).every((message) => known.has(message))
+  const placed = { ...control, screenId }
+  if (displayScreens(page).some((screen) => screen.id === screenId)) {
+    const inside = holding(placed)
+    if (displayWidgetParent(inside, placed) && fits(inside)) return inside
+    const loose = holding(withoutDisplayParent(placed))
+    if (fits(loose)) return loose
+  }
+  return unplaceDisplayWidgets(holding(control), [control.id])
+}
+
+/**
+ * `page` with the controls that differ between two versions of it changed the
+ * same way: those only `to` holds are put back, and those only `from` holds
+ * are taken off. Everything else about the page stays. A control past the
+ * page's limits is not put back.
+ *
+ * `strangers` are the ids at which `page` holds a widget of its own making
+ * rather than the control `from` has there. Those widgets are left alone, and
+ * the ids still so for `to` are returned: no wire of `to`'s control is theirs.
+ */
+export function carryPhoneControls(
+  page: DisplayDocument,
+  from: DisplayDocument,
+  to: DisplayDocument,
+  strangers: ReadonlySet<string>,
+): { page: DisplayDocument; strangers: ReadonlySet<string> } {
+  const typesOf = (document: DisplayDocument) => new Map(document.widgets
+    .filter((widget) => isWebRemoteControlType(widget.type)).map((widget) => [widget.id, widget.type]))
+  const had = typesOf(from)
+  const has = typesOf(to)
+  let next = removeDisplayWidgets(page, page.widgets
+    .filter(({ id, type }) => had.get(id) === type && !has.has(id) && !strangers.has(id)).map(({ id }) => id))
+  const still = new Set([...strangers].filter((id) => has.has(id)))
+  for (const control of to.widgets) {
+    if (!has.has(control.id) || had.has(control.id)) continue
+    if (next.widgets.some((widget) => widget.id === control.id)) still.add(control.id)
+    else if (next.widgets.length < DISPLAY_DOCUMENT_LIMITS.widgetsPerDocument
+      && typesOf(next).size < MAX_WEB_REMOTE_CONTROLS) next = withPhoneControlBack(next, to, control)
+  }
+  return { page: next === page ? page : normalizeDisplayDocument(next) ?? page, strangers: still }
 }
 
 /**

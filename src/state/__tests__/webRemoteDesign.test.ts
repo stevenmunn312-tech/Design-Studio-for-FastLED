@@ -17,7 +17,9 @@ import {
   type StudioEdge,
   type StudioNode,
 } from '../graphStore'
-import { addDisplayScreen, createDisplayDocument, removeDisplayScreen, removeDisplayWidget } from '../displays/displayEditor'
+import {
+  addDisplayScreen, addDisplayWidget, createDisplayDocument, removeDisplayScreen, removeDisplayWidget,
+} from '../displays/displayEditor'
 import { createPhoneDocument, patchPhoneControl, phoneDocumentControls } from '../displays/phoneDocument'
 import { ownsDesign, panelsNamingDocument, phoneRemoteFor } from '../displays/mountedDisplays'
 import type { DisplayDocument } from '../displays/displayDocument'
@@ -121,6 +123,24 @@ const visits: [string, () => Promise<void>][] = [
     expect(store().activeGraphId).toBe(ROOT_GRAPH_ID)
   }],
 ]
+
+/** Change the page in its own designer. */
+function design(change: (page: DisplayDocument) => DisplayDocument) {
+  enterDisplayHistoryScope('r')
+  setDisplayDocument(change(doc()))
+  settle()
+  leaveDisplayHistoryScope('r')
+}
+
+const place = (page: DisplayDocument, id: string, y: number, more = {}): DisplayDocument => ({
+  ...page,
+  widgets: page.widgets.map((widget) => (
+    widget.id === id ? { ...widget, bounds: { x: 0, y, width: 200, height: 56 }, screenId: page.screens[0].id, ...more } : widget)),
+})
+const widgetOf = (id: string) => doc().widgets.find((widget) => widget.id === id)
+const removeLevel = () => { settle(); removeWebRemoteControl('r', 'level'); settle() }
+/** Everything a step on a designed remote holds. */
+const state = () => structuredClone({ page: doc(), node: propsOf('r'), ports: ports(), wires: wires().sort() })
 
 let before: ReturnType<typeof wires>
 
@@ -467,6 +487,300 @@ describe('a Web Remote page design', () => {
       expect(wires()).toEqual(before)
       expectWhole()
     })
+
+    it('undoes and redoes every edit made on the node as it would without the visit', async () => {
+      createPhoneDesign('r')
+      setDisplayDocument(place(doc(), 'level', 0))
+      const edits = [
+        () => addWebRemoteControl('r', 'Dial'),
+        () => updateWebRemoteControl('r', 'level', { label: 'Glow' }),
+        () => updateWebRemoteControl('r', 'level', { properties: { max: 5 } }),
+        () => connectWebRemoteControl('r', 'correct', 'gamma'),
+        () => store().onConnect({ source: 'r', sourceHandle: 'remote:on', target: 'lit', targetHandle: 'enabled' }),
+        () => removeWebRemoteControl('r', 'level'),
+        () => removeWebRemoteControl('r', 'dial'),
+        () => addWebRemoteControl('r', 'Dial'),
+      ]
+      const states = [state()]
+      for (const edit of edits) {
+        const count = steps()
+        edit()
+        if (steps() > count) states.push(state())
+      }
+      expect(states.length).toBeGreaterThanOrEqual(edits.length)
+      await visit()
+      for (const held of states.slice(0, -1).reverse()) {
+        undo()
+        expect(state()).toEqual(held)
+        expectWhole()
+      }
+      await visit()
+      for (const held of states.slice(1)) {
+        redo()
+        expect(state()).toEqual(held)
+        expectWhole()
+      }
+    })
+
+    it('redoes a wire with the start it gave its control', async () => {
+      createPhoneDesign('r')
+      settle()
+      store().onConnect({ source: 'r', sourceHandle: 'remote:on', target: 'lit', targetHandle: 'enabled' })
+      expect(control('on').properties.initial).toBe(true)
+      undo()
+      expect(control('on').properties.initial).toBeUndefined()
+      await visit()
+      redo()
+      expect(wires()).toHaveLength(2)
+      expect(control('on').properties.initial).toBe(true)
+      expectWhole()
+    })
+  })
+
+  describe('after its designer changed the page', () => {
+    beforeEach(() => {
+      createPhoneDesign('r')
+      setDisplayDocument(place(place(doc(), 'level', 0), 'on', 80))
+      settle()
+      updateWebRemoteControl('r', 'level', { label: 'Glow', properties: { max: 5 } })
+    })
+
+    it('brings a removed control back where it was, with its wire, and keeps the visit', () => {
+      const held = widgetOf('level')
+      removeLevel()
+      design((page) => patchPhoneControl(place(page, 'on', 160), 'on', { label: 'Power' }))
+      undo()
+      expect(widgetOf('level')).toEqual(held)
+      expect(widgetOf('on')).toMatchObject({ label: 'Power', bounds: { y: 160 } })
+      expect(controls().map((entry) => entry.id)).toEqual(['level', 'on'])
+      expect(wires()).toEqual(before)
+      expectWhole()
+      redo()
+      expect(controls()).toMatchObject([{ id: 'on', label: 'Power' }])
+      expect(wires()).toEqual([])
+      expectWhole()
+      undo()
+      expect(widgetOf('level')).toEqual(held)
+      design((page) => place(page, 'on', 240))
+      redo()
+      expect(controls().map((entry) => entry.id)).toEqual(['on'])
+      expect(widgetOf('on')).toMatchObject({ bounds: { y: 240 } })
+      expect(wires()).toEqual([])
+      expectWhole()
+    })
+
+    it.each<[string, () => void, (page: DisplayDocument) => DisplayDocument]>([
+      ['another control has its place', () => {}, (page) => place(page, 'on', 0)],
+      ['its screen is gone', () => {
+        const { document, screenId } = addDisplayScreen(doc())
+        setDisplayDocument(place(document, 'level', 0, { screenId }))
+      }, (page) => removeDisplayScreen(page, page.screens[1].id)],
+      ['the page is shorter', () => setDisplayDocument(
+        place({ ...doc(), designSize: { width: 360, height: 1024 } }, 'level', 900)),
+      (page) => ({ ...page, designSize: { width: 360, height: 640 } })],
+    ])('brings a removed control back unplaced when %s', (_why, prepare, change) => {
+      settle()
+      prepare()
+      removeLevel()
+      design(change)
+      const page = doc()
+      undo()
+      expect(widgetOf('level')).toEqual({
+        id: 'level', type: 'Slider', label: 'Glow', properties: expect.objectContaining({ max: 5 }),
+      })
+      expect({ ...doc(), widgets: doc().widgets.filter((widget) => widget.id !== 'level') }).toEqual(page)
+      expect(wires()).toEqual(before)
+      expectWhole()
+    })
+
+    it.each([[true], [false]])('brings a control back in its container only while that is there (%s)', (there) => {
+      settle()
+      const box = addDisplayWidget(doc(), 'Container')
+      setDisplayDocument({
+        ...box,
+        widgets: [
+          ...box.widgets.filter((widget) => widget.id !== 'level').map((widget) => (
+            widget.type === 'Container' ? { ...widget, bounds: { x: 0, y: 200, width: 360, height: 200 } } : widget)),
+          { ...widgetOf('level')!, bounds: { x: 40, y: 260, width: 200, height: 56 },
+            parentId: box.widgets.find((widget) => widget.type === 'Container')!.id },
+        ],
+      })
+      const held = widgetOf('level')!
+      expect(held.parentId).toBeDefined()
+      removeLevel()
+      design((page) => (there ? place(page, 'on', 0) : removeDisplayWidget(page, held.parentId!)))
+      undo()
+      expect(widgetOf('level')).toMatchObject({ bounds: held.bounds })
+      expect(widgetOf('level')!.parentId).toBe(there ? held.parentId : undefined)
+      expectWhole()
+    })
+
+    it.each<[string, (page: DisplayDocument) => DisplayDocument]>([
+      ['32 controls', (page) => ({
+        ...page,
+        widgets: [...page.widgets, ...Array.from({ length: 31 }, (_, i) => (
+          { id: `b${i}`, type: 'Button' as const, label: `B${i}`, properties: {} }))],
+      })],
+      ['64 widgets', (page) => ({
+        ...page,
+        widgets: [...page.widgets, ...Array.from({ length: 63 }, (_, i) => (
+          { id: `t${i}`, type: 'Text' as const, label: `T${i}`, properties: {} }))],
+      })],
+    ])('brings back neither control nor wire past %s', (_limit, fill) => {
+      removeLevel()
+      design(fill)
+      const page = doc()
+      undo()
+      expect(doc()).toEqual(page)
+      expect(wires()).toEqual([])
+      expectWhole()
+    })
+
+    it('never gives an old wire to a new control that took its id', () => {
+      settle()
+      addWebRemoteControl('r', 'Dial')
+      settle()
+      store().onConnect({ source: 'r', sourceHandle: 'remote:dial', target: 'lit', targetHandle: 'brightness' })
+      settle()
+      removeWebRemoteControl('r', 'dial')
+      design((page) => ({ ...page, widgets: [...page.widgets, { id: 'dial', type: 'Dial', label: 'New', properties: {} }] }))
+      undo()
+      expect(control('dial').label).toBe('New')
+      expect(wires()).toEqual(before)
+      undo()
+      undo()
+      expect(control('dial').label).toBe('New')
+      expectWhole()
+    })
+
+    it('leaves out a control the visit removed, and undoes one added before it', () => {
+      settle()
+      addWebRemoteControl('r', 'Dial')
+      design((page) => removeDisplayWidget(page, 'on'))
+      undo()
+      expect(controls().map((entry) => entry.id)).toEqual(['level'])
+      expectWhole()
+      redo()
+      expect(controls().map((entry) => entry.id)).toEqual(['level', 'dial'])
+      expectWhole()
+    })
+
+    it('brings each control of a run back from its own step', () => {
+      settle()
+      addWebRemoteControl('r', 'Dial')
+      settle()
+      updateWebRemoteControl('r', 'dial', { label: 'First' })
+      settle()
+      removeWebRemoteControl('r', 'dial')
+      settle()
+      addWebRemoteControl('r', 'Dial')
+      design((page) => place(page, 'on', 160))
+      undo()
+      expect(controls()).toHaveLength(2)
+      undo()
+      expect(control('dial').label).toBe('First')
+      undo()
+      undo()
+      expect(controls()).toHaveLength(2)
+      expectWhole()
+    })
+
+    it('redoes a wire with the start it gave its control', () => {
+      settle()
+      store().onConnect({ source: 'r', sourceHandle: 'remote:on', target: 'lit', targetHandle: 'enabled' })
+      undo()
+      design((page) => place(page, 'on', 160))
+      redo()
+      expect(wires()).toHaveLength(2)
+      expect(control('on').properties.initial).toBe(true)
+      expectWhole()
+    })
+  })
+
+  it('holds together through random edits, visits, undo and redo', async () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      let roll = seed
+      const pick = (count: number) => {
+        roll = (Math.imul(roll, 1103515245) + 12345) >>> 0
+        return (roll >>> 8) % count
+      }
+      load([
+        node('r', 'WebRemoteInput', { controls: [LEVEL, ON] }),
+        node('out', 'MatrixOutput'), node('lit', 'MatrixOutput', { enabled: true }), node('correct', 'Gamma'),
+      ], [edge('r', 'remote:level', 'out', 'brightness')])
+      const some = () => controls()[pick(controls().length)]?.id
+      const past = () => useGraphStore.temporal.getState().pastStates.length
+      /** What each step holds, by its place in the stack, while no visit has changed the page since. */
+      let held: string[] = []
+      const now = () => JSON.stringify(state())
+      const redesign = (change: (page: DisplayDocument) => DisplayDocument) => {
+        if (!doc()) return
+        const was = now()
+        design(change)
+        if (now() !== was) held = []
+      }
+      const edits: (() => unknown)[] = [
+        () => addWebRemoteControl('r', (['Dial', 'Toggle', 'Slider', 'Text Entry'] as const)[pick(4)]),
+        () => some() && removeWebRemoteControl('r', some()),
+        () => some() && removeWebRemoteControl('r', some()),
+        () => some() && updateWebRemoteControl('r', some(), { label: `L${pick(9)}` }),
+        () => some() && updateWebRemoteControl('r', some(), { properties: { max: 2 + pick(5) } }),
+        () => {
+          const from = controls()[pick(controls().length)]
+          if (!from || from.type === 'Text Entry') return
+          store().onConnect({
+            source: 'r', sourceHandle: `remote:${from.id}`, target: (['out', 'lit'] as const)[pick(2)],
+            targetHandle: from.type === 'Toggle' ? 'enabled' : 'brightness',
+          })
+        },
+        () => store().onConnect({ source: 'correct', sourceHandle: 'frame', target: 'out', targetHandle: 'brightness' }),
+        () => store().edges[0] && store().onEdgesChange([{ type: 'remove', id: store().edges[pick(store().edges.length)].id }]),
+        () => createPhoneDesign('r'),
+        () => createPhoneDesign('r'),
+        () => pick(3) === 0 && removePhoneDesign('r'),
+      ]
+      const turns: (() => unknown)[] = [
+        visits[0][1], visits[1][1], undo, undo, undo, redo, redo,
+        () => redesign((page) => (some() ? place(page, some(), 80 * pick(4)) : page)),
+        () => redesign((page) => (some() ? removeDisplayWidget(page, some()) : page)),
+        () => redesign((page) => addDisplayWidget(page, (['Dial', 'Text', 'Container', 'Toggle'] as const)[pick(4)])),
+        () => redesign((page) => (page.screens.length > 1
+          ? removeDisplayScreen(page, page.screens[1].id) : addDisplayScreen(page).document)),
+        () => {
+          if (!doc()) return
+          const was = now()
+          enterDisplayHistoryScope('r')
+          if (pick(3) > 0) undo()
+          else redo()
+          leaveDisplayHistoryScope('r')
+          if (now() !== was) held = []
+        },
+      ]
+      held[past()] = now()
+      for (let step = 0; step < 40; step++) {
+        const editing = pick(2) === 0
+        const count = steps()
+        await (editing ? edits[pick(edits.length)] : turns[pick(turns.length)])()
+        const at = steps()
+        const where = `seed ${seed}, step ${step}`
+        if (editing) {
+          if (at !== count) held.length = at
+          held[at] = now()
+        } else {
+          if (held[at] !== undefined) expect(now(), where).toBe(held[at])
+          held[at] = now()
+        }
+        expectWhole()
+        const published = new Set(ports().map((port) => port.id))
+        for (const { id } of controls()) expect(published, where).toContain(`remote:${id}`)
+        for (const wire of store().edges) {
+          if (wire.source === 'r') expect(published, where).toContain(wire.sourceHandle)
+          if (wire.source === 'r' && wire.target === 'lit' && wire.targetHandle === 'enabled') {
+            expect(control(wire.sourceHandle!.slice('remote:'.length)).properties.initial, where).toBeDefined()
+          }
+        }
+      }
+    }
   })
 
   it('undoes making a page after its designer changed it, with the list and wires it had', () => {
@@ -499,6 +813,20 @@ describe('a Web Remote page design', () => {
     expect(controls()).toHaveLength(2)
     expect(wires()).toEqual(drawn)
     leaveDisplayHistoryScope('r')
+  })
+
+  it('keeps the start of a wire drawn between two designer visits when the designer undoes', () => {
+    createPhoneDesign('r')
+    design((page) => place(page, 'on', 0))
+    store().onConnect({ source: 'r', sourceHandle: 'remote:on', target: 'lit', targetHandle: 'enabled' })
+    settle()
+    enterDisplayHistoryScope('r')
+    undo()
+    leaveDisplayHistoryScope('r')
+    expect(widgetOf('on')!.bounds).toBeUndefined()
+    expect(wires()).toHaveLength(2)
+    expect(control('on').properties.initial).toBe(true)
+    expectWhole()
   })
 
   it('adds no undo step for a document written unchanged, and still writes a new one', () => {

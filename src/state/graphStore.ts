@@ -78,7 +78,9 @@ import {
   nextDisplayWidgetId,
   removeDisplayWidget,
 } from './displays/displayEditor'
-import { appendPhoneControl, createPhoneDocument, patchPhoneControl, phoneDocumentControls } from './displays/phoneDocument'
+import {
+  appendPhoneControl, carryPhoneControls, createPhoneDocument, isPhoneDocument, patchPhoneControl, phoneDocumentControls,
+} from './displays/phoneDocument'
 import {
   placeTouchControlIn,
   touchControlDisplayId,
@@ -273,8 +275,8 @@ const pendingCentreY = new Map<string, number>()
 type HistoryStacks = {
   pastStates: Partial<HistorySlice>[]
   futureStates: Partial<HistorySlice>[]
-  /** The graph and the deck as they stood when these steps were put away. */
-  left?: Pick<HistorySlice, 'nodes' | 'edges' | 'performanceDeck'>
+  /** The graph, the designs and the deck as they stood when these steps were put away. */
+  left?: Pick<HistorySlice, 'nodes' | 'edges' | 'displayDocuments' | 'performanceDeck'>
 }
 
 const stashedHistory = new Map<string, HistoryStacks>()
@@ -289,11 +291,11 @@ function stashActiveHistory(graphId: string): void {
     stashedHistory.delete(graphId)
     return
   }
-  const { nodes, edges, performanceDeck } = withPanicRestored(useGraphStore.getState())
+  const { nodes, edges, displayDocuments, performanceDeck } = withPanicRestored(useGraphStore.getState())
   stashedHistory.set(graphId, {
     pastStates: [...pastStates],
     futureStates: [...futureStates],
-    left: { nodes, edges, performanceDeck },
+    left: { nodes, edges, displayDocuments, performanceDeck },
   })
 }
 
@@ -364,17 +366,39 @@ function withoutPageEdits(
  * now. One that a step between then and now removed is the snapshot's own,
  * even when another has since been made under its id. One that no node of the
  * snapshot names is left out.
+ *
+ * A page design is edited from its node as well, and those edits are the
+ * graph's own steps. A page still as it was `left` is the snapshot's own. One
+ * a visit changed keeps that change, and each step's added and removed
+ * controls are carried onto it. `strangers` names, by design, the controls of
+ * the snapshot whose id is another's in the page given.
  */
-function rebasedDocuments(current: DisplayDocumentRegistry) {
+function rebasedDocuments(current: DisplayDocumentRegistry, left: DisplayDocumentRegistry = {}) {
   const lasting = new Set(Object.keys(current))
-  return (nodes: readonly StudioNode[], own: DisplayDocumentRegistry = {}): DisplayDocumentRegistry => {
+  const pages = new Map(Object.entries(current).flatMap(([id, page]) => {
+    const own = left[id]
+    if (!isPhoneDocument(page) || !isPhoneDocument(own)) return []
+    return [[id, { own, page, changed: !sameDisplayDocument(own, page), strangers: new Set<string>() as ReadonlySet<string> }]]
+  }))
+  const lastingDesign = (id: string, own: DisplayDocument | undefined): DisplayDocument => {
+    const held = pages.get(id)
+    if (!held || !own || !isPhoneDocument(own)) return held?.page ?? current[id]
+    if (!held.changed) return own
+    const carried = carryPhoneControls(held.page, held.own, own, held.strangers)
+    pages.set(id, { ...held, ...carried, own })
+    return carried.page
+  }
+  return (nodes: readonly StudioNode[], own: DisplayDocumentRegistry = {}) => {
     const named = new Set(nodes.map(namedDesignId))
-    const kept = Object.entries(current).filter(([id]) => lasting.has(id) && named.has(id))
-    const restored = Object.entries(own).filter(([id]) => !lasting.has(id) && named.has(id))
     for (const id of lasting) if (!named.has(id)) lasting.delete(id)
-    return restored.length === 0 && kept.length === Object.keys(current).length
-      ? current
-      : Object.fromEntries([...kept, ...restored])
+    const kept = Object.keys(current).filter((id) => lasting.has(id)).map((id) => [id, lastingDesign(id, own[id])] as const)
+    const restored = Object.entries(own).filter(([id]) => !lasting.has(id) && named.has(id))
+    const unchanged = restored.length === 0 && kept.length === Object.keys(current).length
+      && kept.every(([id, document]) => document === current[id])
+    return {
+      documents: unchanged ? current : Object.fromEntries([...kept, ...restored]),
+      strangers: new Map([...pages].filter(([id]) => lasting.has(id)).map(([id, page]) => [id, page.strangers])),
+    }
   }
 }
 
@@ -422,19 +446,29 @@ function restoreStashedHistory(graphId: string): void {
     const snapshotEdges = snapshot.edges ?? currentRoot.edges
     const historicNodes = left ? carryChangesSince(snapshotNodes, left.nodes, visited.nodes) : snapshotNodes
     const nodeIds = new Set(historicNodes.map((node) => node.id))
+    const rebased = documentsFor(historicNodes, snapshot.displayDocuments)
+    // A wire's start is in the snapshot's list; a page that kept the visit's
+    // version may lack it.
+    const documents = withRemoteStartsInDocuments(snapshotNodes, rebased.documents)
+    const strangers = new Set(historicNodes.flatMap((node) => (
+      node.data.nodeType === WEB_REMOTE_NODE_TYPE
+        ? [...rebased.strangers.get(namedDesignId(node)) ?? []].map((id) => `${node.id}\n${webRemotePortId(id)}`)
+        : [])))
+    const ownEdges = strangers.size === 0
+      ? snapshotEdges
+      : snapshotEdges.filter((edge) => !strangers.has(`${edge.source}\n${edge.sourceHandle}`))
     const historicRoot = {
       nodes: historicNodes,
       edges: left
-        ? carryChangesSince(snapshotEdges, left.edges, visited.edges)
+        ? carryChangesSince(ownEdges, left.edges, visited.edges)
           .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
-        : snapshotEdges,
+        : ownEdges,
     }
     // Graph history still owns ordinary node/edge edits, while the display
     // editor owns its document-derived ports and any cables using them. Rebase
     // both halves together: rebasing only `displayDocuments` pairs the current
     // document with stale node metadata and can resurrect invalid widget edges
     // on the next graph undo.
-    const documents = documentsFor(historicNodes, snapshot.displayDocuments)
     const root = syncDisplayProjection(
       historicRoot,
       documents,
@@ -447,7 +481,7 @@ function restoreStashedHistory(graphId: string): void {
   }
   // The end of each stack is the step nearest the present.
   const rebase = (snapshots: Partial<HistorySlice>[]) => {
-    const documentsFor = rebasedDocuments(displayDocuments)
+    const documentsFor = rebasedDocuments(displayDocuments, left?.displayDocuments)
     return snapshots.reduceRight<Partial<HistorySlice>[]>(
       (rebased, snapshot) => [rebaseOne(snapshot, documentsFor), ...rebased], [])
   }
@@ -587,9 +621,9 @@ function restoreStashedDisplayHistory(displayId: string): void {
   const rebase = (snapshots: Partial<HistorySlice>[]) => snapshots.map((snapshot) => {
     if (snapshot.musicLibrary !== undefined) return snapshot
     const target = snapshot.displayDocuments?.[displayId]
-    const rebasedDocuments = { ...displayDocuments }
-    if (target) rebasedDocuments[displayId] = target
-    else delete rebasedDocuments[displayId]
+    const steppedDocuments = { ...displayDocuments }
+    if (target) steppedDocuments[displayId] = target
+    else delete steppedDocuments[displayId]
     // A display-history step owns its document, but the document also owns the
     // outer node's ports and the cables attached to those ports. Rebuild that
     // root-scoped projection for every stashed snapshot rather than retaining
@@ -601,13 +635,15 @@ function restoreStashedDisplayHistory(displayId: string): void {
     const historicRoot = scope.activeGraphId === ROOT_GRAPH_ID
       ? { nodes: snapshot.nodes ?? currentRoot.nodes, edges: snapshot.edges ?? currentRoot.edges }
       : snapshot.graphData?.[ROOT_GRAPH_ID] ?? currentRoot
+    // A wire drawn since that step stays, and so does the start it gave.
+    const documents = withRemoteStartsInDocuments(currentRoot.nodes, steppedDocuments)
     // Retain current graph cables except the document-owned display endpoints,
     // which have to come from the historical snapshot to bring a deleted role
     // back. The projection sync drops anything that is still incompatible
     // with the snapshot document.
     const root = syncDisplayProjection(
       currentRoot,
-      rebasedDocuments,
+      documents,
       historicRoot,
       displayId,
     )
@@ -615,7 +651,7 @@ function restoreStashedDisplayHistory(displayId: string): void {
       nodes,
       edges,
       graphData,
-      displayDocuments: rebasedDocuments,
+      displayDocuments: documents,
       ...withRootContent(scope, root),
     }
   })

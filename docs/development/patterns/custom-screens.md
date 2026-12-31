@@ -64,7 +64,10 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   is lost at the next projection, so a start read off a wire goes through
   `withRemoteStartsInDocuments`. A remote without a page is returned untouched.
   Its wires are graph history, unlike a Touch node's: a designer undo returns
-  only those of the controls it brings back (`syncDisplayProjection`).
+  only those of the controls it brings back (`syncDisplayProjection`). A graph
+  step keeps the page it recorded across a visit to a designer or group. When
+  the visit changed the page, its layout and edits stay and the step only adds
+  or removes controls (`rebasedDocuments`, `carryPhoneControls`).
 - **Geometry and Enabled** belong to the owning panel.
   `mountedDisplays.ts` answers the mounted size; Enabled is one signal (see
   [displays](../../design/displays.md#panel-ownership)).
