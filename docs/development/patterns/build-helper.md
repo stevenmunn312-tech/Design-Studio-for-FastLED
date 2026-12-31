@@ -98,6 +98,19 @@ saves, and keeping both toolchains' caches warm. Engine-specific accommodations 
   SD-player flashes on that one path: an N16R8 with `PSRAM=opi` must compile as 16 MB flash with the
   3 MB application partition, not Arduino's 1.31 MB dual-OTA slot. Never infer a larger chip from a
   generic family name.
+- **A sketch that takes wireless updates chooses its own flash layout.** `_takes_wireless_updates`
+  reads the sketch's marker, so capacity checks, uploads, exports and players agree with no request
+  field ([design](../../design/wireless-updates.md)). fbuild uses the board's `_ota` environment and
+  Arduino CLI a two-program `PartitionScheme` in place of `huge_app`. A board whose menu has no
+  `min_spiffs` names its own in `arduino_ota_scheme`.
+- **fbuild never writes `otadata`** (checked at 2.5.61), the record of which program slot an ESP32
+  starts. `_select_first_slot` resets it before a USB upload of a two-slot build; without that, a
+  board once updated over the network keeps starting its old program.
+- **Read fbuild's output through `_fbuild_output_dir(env)`**, never a path built by hand. With Windows
+  long paths off (the default) fbuild moves the output of a project whose build path is 64 characters
+  or longer to `C:\fbuild-cache`, and the installed app's path is. The helper takes the folder from
+  the build's own `Artifact:` line. Export Binary once read the project folder and handed out an
+  older image, or none.
 - **Pin numbering is chosen in the FQBN.** The Arduino Nano ESP32 (`esp32:esp32:nano_nora`) defaults
   to D and A numbers, and every generated sketch writes GPIO numbers, so its `_PIO_BOARDS` entry sets
   `PinNumbers=byGPIONumber` through `arduino_options` (and `-DBOARD_USES_HW_GPIO_NUMBERS` for

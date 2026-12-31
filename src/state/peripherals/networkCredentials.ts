@@ -30,6 +30,14 @@ export interface NetworkCredentials {
   mqttPort?: number
   mqttUser?: string
   mqttPassword?: string
+  /** What a wireless update logs in with (wirelessUpdates.ts). */
+  otaPassword?: string
+  /**
+   * Where wireless updates are sent when the board's own name does not reach
+   * it. Here for the broker's reason: a shared project must not choose where a
+   * program holding the Wi-Fi password goes.
+   */
+  otaAddress?: string
 }
 
 // Shared reference so a selector falling back to "no credentials yet" (e.g.
@@ -70,6 +78,8 @@ function loadFromStorage(): Record<string, NetworkCredentials> {
       ...(typeof v.mqttPort === 'number' && Number.isFinite(v.mqttPort) ? { mqttPort: v.mqttPort } : {}),
       ...(typeof v.mqttUser === 'string' && v.mqttUser ? { mqttUser: v.mqttUser } : {}),
       ...(typeof v.mqttPassword === 'string' && v.mqttPassword ? { mqttPassword: v.mqttPassword } : {}),
+      ...(typeof v.otaPassword === 'string' && v.otaPassword ? { otaPassword: v.otaPassword } : {}),
+      ...(typeof v.otaAddress === 'string' && v.otaAddress ? { otaAddress: v.otaAddress } : {}),
     }
   }
   return out

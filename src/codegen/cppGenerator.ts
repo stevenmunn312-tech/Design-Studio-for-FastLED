@@ -16,6 +16,7 @@ import {
   segmentDisplayGlobalCpp,
 } from './displays/segmentDisplayCpp'
 import { networkSketchCpp, networkStartedIn } from './peripherals/networkCpp'
+import { wirelessUpdateFirmware } from './peripherals/wirelessUpdateCpp'
 import { withoutHomeAssistantControls } from '../state/peripherals/homeAssistant'
 import { powerLimitSetupCpp } from './output/powerLimitCpp'
 import { environmentTransport } from '../state/peripherals/environmentSensor'
@@ -1217,6 +1218,15 @@ export function generateCpp(
   if (isHub75) lines.push(...hub75IncludesCpp(hub75Hw!))
   if (needsWireHeader) lines.push(`#include <Wire.h>`)
   for (const include of new Set(i2cDistanceSensors.map((n) => distanceSensorLibraryInclude(props(n).partId)))) lines.push(include)
+  const inputDebug = sorted.some((node) => SERIAL_DEBUG_INPUT_TYPES.includes(node.data.nodeType) && props(node).debug === true)
+  const wirelessUpdate = wirelessUpdateFirmware(nodes, {
+    announced: sorted.some((node) => node.data.nodeType === 'WebRemoteInput'),
+    serial: emitTelemetry || irEmission.debug || inputDebug || needsDs3231 || link?.receives === true,
+    quiet: [
+      ...(isHub75 ? ['dma_display->clearScreen();'] : []),
+      ...((outputNode && !isHub75) || stereoVuMeters.length > 0 ? ['FastLED.clear(true);'] : []),
+    ],
+  })
   // The colour panel is driven through the Arduino SPI library rather than
   // bit-banged: a 240x240 frame is 115 KB, which no software loop ships in
   // time. The OLED beside it needs no include for exactly the opposite reason.
@@ -1227,6 +1237,7 @@ export function generateCpp(
   }
   if (customDisplays.length > 0) lines.push(CUSTOM_DISPLAY_LVGL_INCLUDE)
   if (network) lines.push(network.include)
+  if (wirelessUpdate) lines.push(wirelessUpdate.include)
   if (link) lines.push(link.include)
   if (needsDmx512) lines.push(...DMX_RECEIVER_INCLUDES_CPP)
   if (audio) lines.push(audio.include)
@@ -1680,12 +1691,12 @@ export function generateCpp(
     lines.push(TELEMETRY_GLOBALS_CPP)
     if (timedLabels.length) lines.push(telemetryNodeMapLine(distinctTelemetryLabels(timedLabels)))
   }
+  if (wirelessUpdate) { lines.push(wirelessUpdate.globals); lines.push(``) }
   lines.push(`void setup() {`)
   lines.push(...amplifierIdle.setup)
   lines.push(...psramAllocs)
   lines.push(...pinSetupLines)
   // Share one serial port between telemetry, hardware diagnostics and RTC commands.
-  const inputDebug = sorted.some((node) => SERIAL_DEBUG_INPUT_TYPES.includes(node.data.nodeType) && props(node).debug === true)
   if ((emitTelemetry || irEmission.debug || inputDebug) && !needsDs3231) {
     lines.push(emitTelemetry ? TELEMETRY_SERIAL_BEGIN_CPP : '  Serial.begin(115200);  // Hardware diagnostics')
   } else if (link?.receives && !needsDs3231) {
@@ -1750,6 +1761,7 @@ export function generateCpp(
 
   lines.push(`void loop() {`)
   if (emitTelemetry) lines.push(TELEMETRY_LOOP_BEGIN_CPP)
+  if (wirelessUpdate) lines.push(wirelessUpdate.service)
   if (emitEngine) lines.push(`  updateAudio();`)
   if (needsDs3231) lines.push(`  _rtcHandleSerialSet();`)
   if (needsT.v) lines.push(...masterClockLoopCpp(masterSpeedEmit, clockSync !== null))

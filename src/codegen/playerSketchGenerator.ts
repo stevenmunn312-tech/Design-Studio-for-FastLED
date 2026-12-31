@@ -72,8 +72,9 @@ import { PLAYER_SONG_EXPRESSIONS, playerSongInfoCpp } from './player/playerSongI
 import {
   BLUETOOTH_INCLUDES_CPP, BLUETOOTH_SONG_POLL_CPP, BLUETOOTH_TAP_CPP, bluetoothSinkGlobalsCpp,
 } from './player/bluetoothSinkCpp'
-import { internetRadioFirmware, type InternetRadioOptions } from './player/internetRadioCpp'
+import { RADIO_STOP_CPP, internetRadioFirmware, type InternetRadioOptions } from './player/internetRadioCpp'
 import type { NetworkSketchEmit } from './peripherals/networkCpp'
+import type { WirelessUpdateFirmware, WirelessUpdateOptions } from './peripherals/wirelessUpdateCpp'
 import { heaviestLedMilliwatts, powerLimitLinesCpp } from './output/powerLimitCpp'
 import { i2cDisplayBusPins, type PlayerDisplays } from './player/playerDisplays'
 import { LATTICE_HELPER_CPP, LATTICE_CPP_FORWARD } from './helpers/latticeHelperCpp'
@@ -566,6 +567,11 @@ export function generatePlayerSketch(
     /** Bench telemetry, decided by the caller who can see the Board. */
     telemetry?: boolean
     /**
+     * A Board that takes wireless updates: its listener, built once the player
+     * knows what has to stop first, and the network it listens on.
+     */
+    wirelessUpdate?: { network: NetworkSketchEmit; firmware: (options: WirelessUpdateOptions) => WirelessUpdateFirmware | null }
+    /**
      * A Music Player whose Music Source is Bluetooth: the board is an A2DP
      * speaker under this name, and plays the phone's stream instead of the
      * card's MP3s. Ignored for a show-file player, which needs its card.
@@ -576,7 +582,7 @@ export function generatePlayerSketch(
      * card playlist and phone page choices, and the shared network to stream
      * over. Ignored for a show-file player and for a Bluetooth one.
      */
-    radio?: Omit<InternetRadioOptions, 'songInfo' | 'transport'> & { network: NetworkSketchEmit | null }
+    radio?: Omit<InternetRadioOptions, 'songInfo' | 'transport' | 'stoppable'> & { network: NetworkSketchEmit | null }
     /**
      * The Audio node's Source switch: every source on the bench, the decoder
      * among them, in switch order. The control graph supplies the wired value.
@@ -761,13 +767,14 @@ export function generatePlayerSketch(
     ? buildPostFrame(graphRouting.post.chain, graphRouting.post.nodes, graphRouting.post.edges, {}, graphRouting.post.args, true, true)
     : null
   // The board link, when this board sends a value or reads one over ESP-NOW.
-  // It rides Wi-Fi only where the control graph brings the connection up. A
+  // It rides Wi-Fi only where the control graph or wireless updates bring it up. A
   // wired link is started from setup (its one setup line) and leaves the
   // radio alone, so it counts as no network.
   const link = graphRouting?.link ?? null
   const linkFirmware = link ? boardLinkFirmware(link.plan, link.sends, {
-    joinsWifi: (compiledGraph?.helpers ?? []).some((block) => block.includes('void _netEnsureConnected()'))
-      && !(compiledGraph?.setup ?? []).some((line) => line.includes('_netEnsureConnected();')),
+    joinsWifi: opts.wirelessUpdate?.network.setup.length === 0
+      || ((compiledGraph?.helpers ?? []).some((block) => block.includes('void _netEnsureConnected()'))
+        && !(compiledGraph?.setup ?? []).some((line) => line.includes('_netEnsureConnected();'))),
     key: getBoardLinkKey(link.plan.context.linkId),
     telemetry: opts.telemetry === true,
   }) : null
@@ -1335,10 +1342,22 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
   // A track field sent over a board link reads the same song accessors a panel does.
   const hasDisplays = hasInfoDisplays || hasSegmentDisplays || hasTftDisplays || !!graphRouting?.hasSongSources || !!customDisplays?.includes.length
     || (link?.fields.size ?? 0) > 0
-  const radioFirmware = radio ? internetRadioFirmware({ ...radio, songInfo: hasDisplays, transport: hasControls }) : null
+  const radioFirmware = radio ? internetRadioFirmware({
+    ...radio, songInfo: hasDisplays, transport: hasControls, stoppable: !!opts.wirelessUpdate,
+  }) : null
   // A Web Remote in the control graph already brings the shared network with it.
   const graphJoinsNetwork = (compiledGraph?.helpers ?? []).some((block) => block.includes('void _netEnsureConnected()'))
   const radioNetwork = radio && !graphJoinsNetwork ? radio.network : null
+  const updateNetwork = !radio && !graphJoinsNetwork ? opts.wirelessUpdate?.network ?? null : null
+  const wirelessUpdate = opts.wirelessUpdate?.firmware({
+    announced: (compiledGraph?.loop ?? []).some((line) => line.includes('MDNS.begin(')) || !!radio?.page,
+    serial: true,
+    quiet: [
+      ...(radio ? RADIO_STOP_CPP : bluetooth ? ['_a2dp.end();'] : ['audio.stopSong();']),
+      ...(isHub75 ? ['dma_display->clearScreen();'] : []),
+      ...(!isHub75 || hasStereoVu ? ['FastLED.clear(true);'] : []),
+    ],
+  }) ?? null
   // What a panel's fault card says while the music has not started. The card
   // player knows its card and its tracks; a radio its Wi-Fi and its stations.
   // A Bluetooth speaker has nothing to report until a phone connects.
@@ -1860,7 +1879,7 @@ static const char* const SHOW_TRACKS[] = { ${showTracks.map((title) => cppString
   return finish(`// Design Studio for FastLED — Music-Sync Player${collection ? ' (collection show)' : ''}
 ${requiresCpp}
 
-${overclockDefines}${compiledGraph?.includes.length ? `${compiledGraph.includes.join('\n')}\n` : ''}${linkFirmware ? `${linkFirmware.include}\n` : ''}${audioIncludesCpp}
+${overclockDefines}${compiledGraph?.includes.length ? `${compiledGraph.includes.join('\n')}\n` : ''}${updateNetwork ? `${updateNetwork.include}\n` : ''}${wirelessUpdate ? `${wirelessUpdate.include}\n` : ''}${linkFirmware ? `${linkFirmware.include}\n` : ''}${audioIncludesCpp}
 ${customDisplays?.includes.filter((include) => include !== '#include <SPI.h>').join('\n') ?? ''}
 // Explicit FastLED-typed declarations keep the Arduino preprocessor from
 // inventing its own before <FastLED.h>, which breaks CRGB names. The
@@ -1961,7 +1980,7 @@ void audio_eof_mp3(const char* info) {
   Serial.printf("[audio] EOF %s\\n", info);
 }`}
 
-${displayHelpersCpp}
+${updateNetwork ? `${updateNetwork.bootstrap}\n` : ''}${displayHelpersCpp}
 
 ShowEvent* showEvents = nullptr;
 uint32_t   eventCount = 0;
@@ -3023,7 +3042,7 @@ ${(compiledGraph?.helpers ?? []).some((block) => block.includes('void _rtcHandle
   }
 ` : ''}}
 
-`}void setup() {
+`}${wirelessUpdate ? `${wirelessUpdate.globals}\n\n` : ''}void setup() {
 ${!sdPlayer ? '' : `  // Large enough to absorb a whole transfer block while the SD write of the
   // previous one finishes. Must precede begin() — the ESP32 driver sizes its
   // buffer at init — and the 256-byte default overruns the moment the host
@@ -3040,7 +3059,7 @@ ${hasControls ? `${controlPinSetup}\n  applyPlayerBrightness();` : ''}
 
 ${displaySetupCpp ? displaySetupCpp + '\n' : ''}
 ${playerEarlyStagesCpp ? playerEarlyStagesCpp + '\n' : ''}
-${playerServicesStageCpp ? playerServicesStageCpp + '\n' : ''}
+${updateNetwork ? lines(updateNetwork.setup) : ''}${playerServicesStageCpp ? playerServicesStageCpp + '\n' : ''}
 ${genericCollection && !sequentialPatterns && !sequenceActive ? `${patternCount > 1 ? `  patternId = (uint8_t)random(${patternCount});
   prevPatternId = patternId;
 ` : ''}${hasPatternSelection ? `  _selSetActive(_sel_${PLAYER_SELECTION_STEM}, PATTERN_COUNT, patternId);\n` : ''}` : ''}
@@ -3090,7 +3109,7 @@ ${!sdPlayer ? '' : `  // Accepting new show files is checked before anything els
   if (provTransferring) return;
 
   sdRetryMount();
-`}${graphRouting ? graphLoopCpp : `${hasControls ? '  servicePlayerControls();\n' : ''}${displayLoopCpp ? displayLoopCpp + '\n' : ''}`}
+`}${wirelessUpdate ? `${wirelessUpdate.service}\n` : ''}${graphRouting ? graphLoopCpp : `${hasControls ? '  servicePlayerControls();\n' : ''}${displayLoopCpp ? displayLoopCpp + '\n' : ''}`}
 
   // Heartbeat so a serial monitor can tell "still running, just quiet" apart
   // from "hung" — printed before audio.loop() so it keeps ticking even if

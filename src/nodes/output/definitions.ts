@@ -100,6 +100,9 @@ export const OUTPUT_DEFINITIONS: NodeDefinition[] = [
       // gets an address. Its Wi-Fi name and password are kept on this machine
       // under the Board's id (networkCredentials.ts), never in the project.
       ...BOARD_NETWORK_DEFAULTS,
+      // Takes new sketches over the network (state/peripherals/wirelessUpdates.ts).
+      // Its password is kept with the Wi-Fi password, never here.
+      wirelessUpdates: false,
     },
   },
   {

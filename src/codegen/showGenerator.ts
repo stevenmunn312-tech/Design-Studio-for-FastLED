@@ -121,6 +121,8 @@ import { controlGraphCpp } from './controlGraph'
 import { i2cBusBehind } from './peripherals/pinProvidersCpp'
 import { environmentSensorForwardsCpp } from './peripherals/environmentSensorCpp'
 import { networkSketchCpp } from './peripherals/networkCpp'
+import { wirelessUpdateFirmware } from './peripherals/wirelessUpdateCpp'
+import { wirelessUpdatesIn } from '../state/peripherals/wirelessUpdates'
 import { wireBeginCpp, withI2cClock } from './peripherals/wireBeginCpp'
 import { powerLimitSetupCpp } from './output/powerLimitCpp'
 import {
@@ -1303,20 +1305,20 @@ export function generateShowSketch(
   const displayI2cBuses = nodes.filter((node) => nodeType(node) === 'InfoDisplay')
     .flatMap((node) => { const bus = i2cBusBehind(nodes, node); return bus ? [bus.address] : [] })
   const controlGraph = controlGraphCpp(controls.graph, animSecondsCpp(speedNode ? 'animNow' : 'now'), displayI2cBuses)
-  // Clock sync: the Board is a network user, so the connection comes up even
+  // Clock sync and wireless updates: the Board is a network user, so the connection comes up even
   // when no control in the graph asks for it. The same Board identity and text
   // as an NTP clock or Web Remote in the control graph would emit, so the
   // include, bootstrap and setup sets below dedupe to one connection.
   const clockSync = clockSyncRoleIn(nodes)
-  const syncNetwork = clockSync ? networkSketchCpp(nodes) : null
-  const syncIncludes = syncNetwork ? [syncNetwork.include] : []
-  const syncHelpers = syncNetwork ? [syncNetwork.bootstrap] : []
-  const syncSetup = syncNetwork ? syncNetwork.setup.filter((line) => !controlGraph.setup.includes(line)) : []
+  const boardNetwork = clockSync || wirelessUpdatesIn(nodes) ? networkSketchCpp(nodes) : null
+  const boardNetworkIncludes = boardNetwork ? [boardNetwork.include] : []
+  const boardNetworkHelpers = boardNetwork ? [boardNetwork.bootstrap] : []
+  const boardNetworkSetup = boardNetwork ? boardNetwork.setup.filter((line) => !controlGraph.setup.includes(line)) : []
   // The board link: what arrives is read before the control graph, what this
   // board sends is staged once the frame has shipped. It rides the network
   // only where this sketch brings one up.
   const linkFirmware = controls.link ? boardLinkFirmware(controls.link.plan, controls.link.sends, {
-    joinsWifi: [...controlGraph.helpers, ...syncHelpers].some((block) => block.includes('void _netEnsureConnected()'))
+    joinsWifi: [...controlGraph.helpers, ...boardNetworkHelpers].some((block) => block.includes('void _netEnsureConnected()'))
       && !wiredNetworkIn(nodes),
     key: getBoardLinkKey(controls.link.plan.context.linkId),
     telemetry: nodes.some((entry) => entry.data.nodeType === 'Board' && entry.data.properties?.reportTelemetry === true)
@@ -1399,12 +1401,21 @@ export function generateShowSketch(
     ? { ...clockless[0].hardware, overclock: Math.max(...clockless.map((route) => route.hardware.overclock)) }
     : hw
   for (const d of overclockDefineCpp(sharedHw)) L.push(d)
+  const wirelessUpdate = wirelessUpdateFirmware(nodes, {
+    announced: controlGraph.loop.some((line) => line.includes('MDNS.begin(')),
+    serial: emitTelemetry || controlGraph.irDebug || controlGraph.powerMonitorDebug || linkFirmware?.receives === true,
+    quiet: [
+      ...(isHub75 ? ['dma_display->clearScreen();'] : []),
+      ...(!isHub75 || stereoVuMeters.length > 0 ? ['FastLED.clear(true);'] : []),
+    ],
+  })
   const fastLedIncludeAt = L.length
   L.push('#include <FastLED.h>')
   if (isHub75) L.push(...hub75IncludesCpp(hub75Hw!))
   if (audio) L.push(audio.include)
-  for (const include of new Set([...controlGraph.includes, ...syncIncludes, ...displays.includes, ...customDisplays.includes,
+  for (const include of new Set([...controlGraph.includes, ...boardNetworkIncludes, ...displays.includes, ...customDisplays.includes,
     ...(linkFirmware ? [linkFirmware.include] : [])])) L.push(include)
+  if (wirelessUpdate) L.push(wirelessUpdate.include)
   L.push('')
   L.push('// Explicit FastLED-typed declarations keep the Arduino preprocessor')
   L.push('// from injecting its own before <FastLED.h>, which breaks CRGB names.')
@@ -1485,7 +1496,7 @@ export function generateShowSketch(
   // transition brings the same frame sampler Frame Warp and Symmetry use.
   for (const h of new Set([
     ...(transitions ? transitionSupportCpp(info.transitionIds) : []),
-    ...renderers.helpers, ...(postFrame?.helpers ?? []), ...controlGraph.helpers, ...syncHelpers, ...customDisplays.shared,
+    ...renderers.helpers, ...(postFrame?.helpers ?? []), ...controlGraph.helpers, ...boardNetworkHelpers, ...customDisplays.shared,
   ])) {
     L.push(h); L.push('')
   }
@@ -1592,6 +1603,7 @@ export function generateShowSketch(
 
   for (const line of controlGraph.globals) L.push(line)
   if (controlGraph.globals.length > 0) L.push('')
+  if (wirelessUpdate) { L.push(wirelessUpdate.globals); L.push('') }
   L.push('void setup() {')
   if (emitTelemetry || controlGraph.irDebug || controlGraph.powerMonitorDebug) L.push(emitTelemetry
     ? TELEMETRY_SERIAL_BEGIN_CPP : '  Serial.begin(115200);  // Hardware diagnostics')
@@ -1634,7 +1646,7 @@ export function generateShowSketch(
   L.push(...customDisplays.setup)
   const displayStartsI2c = displays.setup.some((line) => line.trimStart().startsWith('Wire.begin('))
   L.push(...controlGraph.setup.filter((line) => !displayStartsI2c || !line.trimStart().startsWith('Wire.begin(')))
-  L.push(...syncSetup)
+  L.push(...boardNetworkSetup)
   if (linkFirmware) L.push(...linkFirmware.setup)
   for (let step = 1; step <= 6; step++) {
     for (const line of infoDisplayStartupStageBatchCpp(displays.info, step)) L.push(line)
@@ -1712,6 +1724,7 @@ export function generateShowSketch(
   }
   L.push('void loop() {')
   if (emitTelemetry) L.push(TELEMETRY_LOOP_BEGIN_CPP)
+  if (wirelessUpdate) L.push(wirelessUpdate.service)
   // Timed controls and patterns observe one clock snapshot. A wired Master
   // Speed is resolved below and takes effect on the next pass, as does a
   // follower's clock offset: the sync service runs after this snapshot.

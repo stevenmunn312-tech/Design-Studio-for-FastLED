@@ -9,7 +9,7 @@ import { boardByFqbn, useUploadStore } from '../../state/upload/uploadStore'
 import { useNetworkCredentialsStore } from '../../state/peripherals/networkCredentials'
 import { useUiStore, type WorkspaceMode } from '../../state/uiStore'
 import { summarizeCapacity } from '../../utils/capacityFormat'
-import { describePort } from '../../utils/portStatus'
+import { useUploadPort } from '../../state/upload/useUploadPort'
 import { findDeployBlockingErrors } from '../../utils/validateGraph'
 import { buildBoardDiagnostics, findDeployBlockingErrorsForBoard } from '../../utils/multiBoardValidation'
 import { boardFqbn, boardFqbnTargets } from '../../build/boardUploadTargets'
@@ -76,11 +76,10 @@ function GuideStrip() {
     listOpen: s.listOpen, skipped: s.skipped, baseline: s.baseline, uploaded: s.uploaded,
     hide: s.hide, setListOpen: s.setListOpen, skip: s.skip, unskip: s.unskip, restart: s.restart, setStripHeight: s.setStripHeight,
   })))
-  // Only the port fields: the compile log and status change many times a
+  // Only the board and port: the compile log and status change many times a
   // second during an upload and must not re-run the steps and validators.
-  const { helper, ports, portsScanned, selectedPort, selectedFqbn } = useUploadStore(useShallow((s) => ({
-    helper: s.helper, ports: s.ports, portsScanned: s.portsScanned, selectedPort: s.selectedPort, selectedFqbn: s.selectedFqbn,
-  })))
+  const selectedFqbn = useUploadStore((s) => s.selectedFqbn)
+  const { port } = useUploadPort()
   const capacityStatus = useCapacityStore((s) => s.status)
   const capacityResult = useCapacityStore((s) => s.result)
   const capacitySubject = useCapacityStore((s) => s.subject)
@@ -146,7 +145,6 @@ function GuideStrip() {
   const capacityVerdict = summarizeCapacity(
     boardByFqbn(selectedFqbn), capacityStatus, capacityResult, capacitySubject, capacityTarget?.preparationError,
   ).verdict
-  const port = describePort({ helper, selectedPort, ports, portsScanned })
   const steps = firstProjectSteps({
     nodes, edges, baseline, graphBlockerCount, capacityVerdict, port, uploaded, skipped,
   })

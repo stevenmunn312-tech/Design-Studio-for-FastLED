@@ -10,6 +10,20 @@ function port(input: Partial<PortStatusInput>) {
   return describePort({ helper, selectedPort: '', ports: [], portsScanned: true, ...input })
 }
 
+describe('describePort over the network', () => {
+  it('names the address and ignores the USB port', () => {
+    const status = port({ selectedPort: 'COM6', portsScanned: false, networkHost: 'lamp.local' })
+    expect(status.state).toBe('connected')
+    expect(status.text).toBe('Over the network · lamp.local')
+  })
+
+  it('is not ready without the build tools or a usable password', () => {
+    expect(port({ helper: null, networkHost: 'lamp.local' }).state).toBe('offline')
+    expect(port({ helper: undefined, networkHost: 'lamp.local' }).state).toBe('checking')
+    expect(port({ networkHost: null }).state).toBe('none')
+  })
+})
+
 describe('describePort', () => {
   it('names a remembered but absent port as selected and disconnected', () => {
     const status = port({ selectedPort: 'COM6', ports: [com7] })

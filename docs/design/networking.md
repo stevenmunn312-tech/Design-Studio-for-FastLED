@@ -10,7 +10,7 @@ NTP time is in the [RTC clock note](rtc-clock-and-schedule.md). Boards talking t
 ## One board, one network identity
 
 Every network user on a board (Art-Net, sACN, DDP, Web Remote, Home Assistant, NTP, Frame Stream,
-internet radio, clock sync, board link) shares one connection. `_netEnsureConnected()` and
+internet radio, clock sync, board link, [wireless updates](wireless-updates.md)) shares one connection. `_netEnsureConnected()` and
 `_netConnected()` are emitted once per sketch by `src/codegen/peripherals/networkCpp.ts`, which
 hands the normal, show and player generators the same headers, bootstrap and setup line. The sketch
 joins as the Board.
@@ -32,7 +32,7 @@ With DHCP off, a filled-in address, gateway, subnet or DNS that is not an addres
 An empty address, gateway or subnet is a warning saying the sketch ignores the static settings and
 uses DHCP. A Wi-Fi name over 32 bytes, or a password that is not empty, 8 to 63 characters or a
 64-digit hex key, is a warning (`src/utils/wifiCredentialValidation.ts`); nothing checks them on a
-wired board.
+wired board. The password and address for wireless updates sit in the same store.
 
 `fqbnHasWifi` (`src/state/peripherals/networkCapability.ts`) answers whether a board can use the
 network: the ESP cores except the H2 and P4, and the Arduino UNO R4 WiFi. A wired link lifts the

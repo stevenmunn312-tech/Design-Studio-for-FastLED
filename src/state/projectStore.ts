@@ -1378,10 +1378,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const current = state.projects.find((project) => project.id === projectId)
     // Choosing a board or port says nothing about what the board runs, so the
     // link schema hash its last upload recorded stays unless one is given.
-    const previousHash = current?.uploadTargets?.[boardId]?.flashedLink
-    const normalized = normalizeUploadTarget(uploadTarget.flashedLink === undefined && previousHash !== undefined
-      ? { ...uploadTarget, flashedLink: previousHash }
-      : uploadTarget)
+    // The same goes for whether it is reached over the network.
+    const previous = current?.uploadTargets?.[boardId]
+    const normalized = normalizeUploadTarget({
+      ...uploadTarget,
+      flashedLink: uploadTarget.flashedLink ?? previous?.flashedLink,
+      overNetwork: uploadTarget.overNetwork ?? previous?.overNetwork,
+    })
     if (!current || !boardId || !normalized) return
     if (sameUploadTarget(current.uploadTargets?.[boardId], normalized)) return
     const uploadTargets = normalizeProjectUploadTargets({

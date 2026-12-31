@@ -360,6 +360,13 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   Assistant node with no broker starts nothing, but its board must still be able to. The Web Remote's
   server (`webRemoteCpp.ts`) has the same shape
   (`webRemoteControlEmission`; [networking](../../design/networking.md#web-remote)).
+- **The wireless update listener is one block for all three generators** (`wirelessUpdateCpp.ts`;
+  [design](../../design/wireless-updates.md)). `_otaService()` is called once at the top of `loop()`,
+  after only a card transfer. A new kind of output or a new audio task must be stopped in the
+  block's accept step, before `Update.begin`: writing flash under a running I2S or RMT task crashes.
+  `FLS_WIRELESS_UPDATE_PORT` is what the build tools read to pick the two-program layout, so never
+  emit it in a sketch that does not listen. `wirelessUpdateSketches.ts` holds one sketch per place
+  the listener has to fit; add the new kind there.
 - **The Home Assistant light is ESP-IDF's MQTT client inside one struct** (`homeAssistantCpp.ts`;
   [networking](../../design/networking.md#home-assistant)). `loop()` starts it once and then only
   reads and writes a few `volatile` fields; every publish and subscribe runs on another task, so a

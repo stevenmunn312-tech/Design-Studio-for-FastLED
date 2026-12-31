@@ -74,6 +74,8 @@ Behaviour and rationale for each feature.
 - [Multi-board projects and board links](design/multi-board.md)
 - [Networking](design/networking.md): Wi-Fi identity, wired Ethernet, DMX /
   Art-Net input, Web Remote, ESP-NOW Input and Home Assistant
+- [Wireless updates](design/wireless-updates.md): uploading to an ESP32 or
+  ESP8266 over the network
 - [RTC clock and scheduled triggers](design/rtc-clock-and-schedule.md)
 
 ### Displays and controls

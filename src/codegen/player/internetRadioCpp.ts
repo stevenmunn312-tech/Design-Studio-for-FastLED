@@ -61,7 +61,15 @@ export interface InternetRadioOptions {
   songInfo: boolean
   /** The transport exists, so `playerPaused` is declared. */
   transport: boolean
+  /** Something else in the sketch (a wireless update) has to end the task: `RADIO_STOP_CPP`. */
+  stoppable: boolean
 }
+
+/** Ends the radio task from the loop, giving a connect in progress three seconds. */
+export const RADIO_STOP_CPP = [
+  '_radioStop = true;',
+  'for (uint32_t from = millis(); _radioStop && millis() - from < 3000u;) delay(5);',
+] as const
 
 export interface InternetRadioFirmware {
   includes: string
@@ -119,7 +127,7 @@ static char *_radioNameDup(const char *name, const char *url) {
 }`
 
 function stationTableCpp(stations: readonly RadioStation[]): string {
-  if (stations.length === 0) return '// No stations compiled in: the card or the phone page supplies them.\n#define RADIO_BUILTIN_COUNT 0'
+  if (stations.length === 0) return '// No stations compiled in: the card or the phone page supplies them.'
   return [
     '// The stations compiled in from the node, in its order. They stay in flash.',
     'static const char *const RADIO_BUILTIN[][2] = {',
@@ -355,7 +363,7 @@ ${page.mdnsName ? `    if (MDNS.begin(${cppStringLiteral(page.mdnsName)})) MDNS.
 }
 
 export function internetRadioFirmware(options: InternetRadioOptions): InternetRadioFirmware {
-  const { page, songInfo, transport } = options
+  const { page, songInfo, transport, stoppable } = options
   const editable = !!page && page.accessCode.length > 0
   const paused = transport ? 'playerPaused' : 'false'
   const includes = [
@@ -468,10 +476,10 @@ static void _radioSavePhone() {
 }
 
 static void radioSetup() {
-${options.card ? '  if (sdMounted) radioLoadCard();\n' : ''}  if (_radioCount == 0) {
+${options.card ? '  if (sdMounted) radioLoadCard();\n' : ''}${options.stations.length ? `  if (_radioCount == 0) {
     for (uint16_t i = 0; i < RADIO_BUILTIN_COUNT; i++) _radioList[_radioCount++] = { RADIO_BUILTIN[i][0], RADIO_BUILTIN[i][1], RADIO_FROM_NODE };
   }
-  Preferences prefs;
+` : ''}  Preferences prefs;
   if (prefs.begin("flsradio", true)) {
 ${editable ? `    uint8_t phone = prefs.getUChar("pc", 0);
     char key[8];
@@ -722,9 +730,9 @@ ${page ? pageFunctionsCpp(page) : ''}
 // Everything that talks to the stream runs here, on core 0, never in the LED
 // loop: audio.loop() (which parses headers, follows redirects and opens the
 // decoder), the station state machine (name lookup, connect, stop)${page ? ' and the\n// phone page' : ''}. A station change used to freeze the LEDs for 0.4-1.2 s.
-static void _radioTaskLoop(void *) {
+${stoppable ? 'static volatile bool _radioStop = false;   // set by the loop, cleared once the task has ended\n' : ''}static void _radioTaskLoop(void *) {
   for (;;) {
-    audio.loop();
+${stoppable ? '    if (_radioStop) { audio.stopSong(); _radioStop = false; vTaskDelete(nullptr); }\n' : ''}    audio.loop();
     radioService();
 ${page ? '    radioPageService();\n' : ''}    vTaskDelay(1);
   }

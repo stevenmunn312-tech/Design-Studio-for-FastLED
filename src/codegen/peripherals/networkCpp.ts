@@ -19,6 +19,7 @@ import {
   boardNetworkCredentialsIn, boardNetworkIdentity, networkBoardIn,
 } from '../../state/peripherals/boardNetwork'
 import { DEFAULT_ETHERNET_PART_ID, wiredNetworkIn, type WiredNetwork } from '../../state/peripherals/ethernetModule'
+import { boardTakesWirelessUpdates } from '../../state/peripherals/wirelessUpdates'
 import { dmxUsesNetwork } from '../../state/peripherals/dmxTransceiver'
 import { dmxFixtureUsesNetwork } from '../../state/peripherals/dmxFixture'
 import { HOME_ASSISTANT_NODE_TYPE } from '../../state/peripherals/homeAssistant'
@@ -52,8 +53,8 @@ export interface NetworkSketchEmit {
 /**
  * Art-Net or sACN receive or send, DDP, a network Frame Stream, NTP time
  * sync, the Web Remote's page, a Home Assistant light, a Music Player
- * streaming internet radio and a Board whose clock sync is on are the users
- * of the network.
+ * streaming internet radio, and a Board whose clock sync is on or which takes
+ * wireless updates are the users of the network.
  */
 export function usesNetwork(node: Pick<StudioNode, 'data'>): boolean {
   const props = node.data.properties as Record<string, unknown>
@@ -66,6 +67,7 @@ export function usesNetwork(node: Pick<StudioNode, 'data'>): boolean {
     || (node.data.nodeType === 'StreamOutput' && streamUsesNetwork(props))
     || (node.data.nodeType === 'RTCInput' && String(props.timeSource ?? 'Compile Time') === 'NTP')
     || boardSyncsClock(node)
+    || boardTakesWirelessUpdates(node)
 }
 
 /**

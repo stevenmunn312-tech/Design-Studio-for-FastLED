@@ -57,6 +57,8 @@ import { WEB_REMOTE_NODE_TYPE, normalizeWebRemoteControls } from '../state/perip
 import { espNowInputsIn } from '../state/peripherals/espNowInput'
 import { homeAssistantNodesIn } from '../state/peripherals/homeAssistant'
 import { fqbnHasWifi, fqbnServesWebRemote } from '../state/peripherals/networkCapability'
+import { boardNetworkCredentialsKey, networkBoardIn } from '../state/peripherals/boardNetwork'
+import { boardTakesWirelessUpdates, wirelessAddressProblem, wirelessPasswordProblem } from '../state/peripherals/wirelessUpdates'
 import { dinMidiInputs, MIDI_INTERFACE_NODE_TYPE } from '../state/peripherals/midiSource'
 import { DMX_TRANSCEIVER_NODE_TYPE, dmx512Inputs } from '../state/peripherals/dmxTransceiver'
 import {
@@ -281,6 +283,56 @@ export function webRemoteValidationIssues(nodes: StudioNode[], selectedFqbn: str
     })
   }
   return issues
+}
+
+/**
+ * A Board's Wireless updates switch, judged once for the deploy gate and Graph
+ * Health. An unusable password stops the build: the sketch would carry no
+ * listener, and the board would then need USB for the next upload.
+ */
+export function wirelessUpdateValidationIssues(nodes: StudioNode[], selectedFqbn: string): GraphDiagnostic[] {
+  const board = networkBoardIn(nodes)
+  if (!board || !boardTakesWirelessUpdates(board)) return []
+  const label = nodeLabel(board)
+  const about = { severity: 'error' as const, category: 'board' as const, nodeIds: [board.id], nodeLabel: label }
+  const issues: GraphDiagnostic[] = []
+  if (selectedFqbn && !/^esp(32|8266):/.test(selectedFqbn)
+    || selectedFqbn && !fqbnServesWebRemote(selectedFqbn) && !wiredNetworkIn(nodes)) {
+    issues.push({
+      ...about, id: `${board.id}-wireless-board`,
+      title: 'This board cannot take wireless updates',
+      message: `Wireless updates is on, and ${selectedPhysicalBoardProfile(nodes)?.label ?? selectedFqbn} has no way to take them.`,
+      fix: 'Turn Wireless updates off in the Board’s Network settings, or choose an ESP32 or ESP8266 board with Wi-Fi.',
+      action: 'open-board-settings',
+    })
+    return issues
+  }
+  const { otaPassword, otaAddress } = getNetworkCredentials(boardNetworkCredentialsKey(board))
+  const passwordProblem = wirelessPasswordProblem(otaPassword)
+  if (passwordProblem) {
+    issues.push({
+      ...about, id: `${board.id}-wireless-password`,
+      title: 'Wireless updates needs a password',
+      message: `${label}'s update password ${passwordProblem}. It is kept on this computer, so a project from another one needs its own.`,
+      fix: 'Generate or type an update password in the Board’s Network settings.',
+      action: 'open-board-settings',
+    })
+  }
+  const addressProblem = wirelessAddressProblem(otaAddress)
+  if (addressProblem) {
+    issues.push({
+      ...about, id: `${board.id}-wireless-address`,
+      title: 'The wireless update address cannot be used',
+      message: `${label}'s update address ${addressProblem}.`,
+      fix: 'Type the board’s IP address in its Network settings, or leave it empty to use the board’s name.',
+      action: 'open-board-settings',
+    })
+  }
+  return issues
+}
+
+export function findWirelessUpdateErrors(nodes: StudioNode[], selectedFqbn = ''): string[] {
+  return wirelessUpdateValidationIssues(nodes, selectedFqbn).map(validationIssueMessage)
 }
 
 export function findWebRemoteErrors(nodes: StudioNode[], selectedFqbn = ''): string[] {

@@ -5,7 +5,8 @@ import { useUiStore } from '../../state/uiStore'
 import { allBoards, boardByFqbn, engineReady } from '../../state/upload/uploadStore'
 import { useUploadFields } from '../../state/upload/useUploadFields'
 import { estimateFirmwareRam } from '../../utils/validateGraph'
-import { describePort } from '../../utils/portStatus'
+import { useUploadPort } from '../../state/upload/useUploadPort'
+import PortSelect from './PortSelect'
 import { buildToolsOfflineHint } from '../../utils/buildTools'
 import styles from './Upload.module.css'
 import { Icon } from '../icons/Icon'
@@ -23,14 +24,14 @@ const EMPTY_CUSTOM_BOARD = { label: '', fqbn: '', core: '', boardUrl: '' }
 // "<board> · <port>" label.
 export default function BoardPopup() {
   const {
-    helper, ports, portsScanned, customBoards, selectedFqbn, selectedPort, busy,
+    helper, customBoards, selectedFqbn, busy,
     checkingUpdates, availableUpdates, updatesPopupOpen,
-    setSelectedPort, refreshPorts, setEngine,
+    refreshPorts, setEngine,
     closeBoardPopup, openCliPopup,
     addCustomBoard, removeCustomBoard, checkForUpdates, closeUpdatesPopup, upgradeCores,
   } = useUploadFields(
-    'helper', 'ports', 'portsScanned', 'customBoards', 'selectedFqbn', 'selectedPort',
-    'busy', 'checkingUpdates', 'availableUpdates', 'updatesPopupOpen', 'setSelectedPort', 'refreshPorts',
+    'helper', 'customBoards', 'selectedFqbn',
+    'busy', 'checkingUpdates', 'availableUpdates', 'updatesPopupOpen', 'refreshPorts',
     'setEngine', 'closeBoardPopup', 'openCliPopup', 'addCustomBoard', 'removeCustomBoard', 'checkForUpdates',
     'closeUpdatesPopup', 'upgradeCores',
   )
@@ -68,7 +69,7 @@ export default function BoardPopup() {
     closeBoardPopup()
     useUiStore.getState().openHardwareBoardMenu()
   }
-  const port = describePort({ helper, selectedPort, ports, portsScanned })
+  const { port } = useUploadPort()
   const target = `${board?.label ?? 'No board'} · ${port.text}`
   const controller = controllerSettings(nodes)
   const psramOptions = board?.psram
@@ -283,22 +284,7 @@ export default function BoardPopup() {
         {/* Port selection */}
         <div className={styles.sectionTitle}>Port</div>
         <div className={styles.portRow}>
-          <select
-            className={styles.select}
-            value={ports.some((p) => p.address === selectedPort) ? selectedPort : ''}
-            onChange={(e) => setSelectedPort(e.target.value)}
-            disabled={!ready}
-          >
-            {ports.length === 0 && <option value="">No boards detected</option>}
-            {/* Without this the first port reads as chosen, and picking it changes nothing. */}
-            {ports.length > 0 && !ports.some((p) => p.address === selectedPort)
-              && <option value="" disabled>Choose a port…</option>}
-            {ports.map((p) => (
-              <option key={p.address} value={p.address}>
-                {p.label}{p.boards[0]?.name ? ` · ${p.boards[0].name}` : ''}
-              </option>
-            ))}
-          </select>
+          <PortSelect disabled={!ready} />
           <button className={styles.refreshBtn} onClick={refreshPorts} disabled={!ready} title="Refresh ports"><Icon name="refresh" /></button>
         </div>
 

@@ -315,6 +315,16 @@ the [bench backlog](../plans/bench-backlog.md).
   copied sender for the ESP32-S3 ([record](../reports/compile/release-1-2-0.md)). The row
   sends from a separate board, checks the value and Connected through a sender reset,
   and repeats it with the receiver on Wi-Fi.
+- **Wireless updates:** an ESP32 with a radio (or wired Ethernet) or an ESP8266 takes
+  a new program over the local network after a first upload over USB
+  ([design](../design/wireless-updates.md)). Off by default, set in the Board's
+  Network settings with an update password kept on this computer. Normal sketches,
+  slideshows and the Music Player take updates; card files, tests, the Stream
+  Receiver and the serial monitor stay on USB. An ESP32 program must fit one of two
+  slots: 1.88 MB on 4 MB flash, 1.25 MB on three small boards. The program is sent
+  unencrypted with the Wi-Fi password inside it, so it needs a trusted network. The
+  row updates each family twice over Wi-Fi, refuses a wrong password, keeps the old
+  program after a cancelled transfer, and uploads over USB after a wireless update.
 - **Home Assistant:** an ESP32 as one light in Home Assistant over MQTT, found by
   MQTT discovery: power, brightness and an effect list, which the node names or
   takes from the Pattern Slideshow or Music Player its Controls drive

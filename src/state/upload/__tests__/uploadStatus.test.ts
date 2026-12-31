@@ -150,6 +150,13 @@ describe('parseStatus', () => {
     expect(engine.message).toBe("Build tools couldn't set up this board")
   })
 
+  it('says a wireless upload failed over the network, with the board\u2019s own reason', () => {
+    const wireless = parseStatus('=== Sketch · upload ===\n*** WIRELESS UPLOAD FAILED *** The board at lamp.local refused the update password.\n')
+    expect(wireless.phase).toBe('error')
+    expect(wireless.message).toBe('Upload over the network failed')
+    expect(wireless.detail).toBe('The board at lamp.local refused the update password.')
+  })
+
   it('reads the show upload\u2019s own failure lines the same way', () => {
     const build = parseStatus('*** Player build failed (exit 1) — nothing was flashed and the card was not touched. See the errors above. ***\n')
     expect(build.message).toBe('Player build failed — see output')

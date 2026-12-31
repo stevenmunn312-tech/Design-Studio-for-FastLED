@@ -7,9 +7,11 @@
 // one serial port, so one run at a time.
 
 import { create } from 'zustand'
-import { rootGraphEdges, rootGraphNodes, useGraphStore } from '../graphStore'
+import { boardPartitionOf, rootGraphEdges, rootGraphNodes, useGraphStore } from '../graphStore'
 import { lastSketchFor, useUploadStore } from '../upload/uploadStore'
 import { useUiStore } from '../uiStore'
+import { wirelessUpdatesIn } from '../peripherals/wirelessUpdates'
+import { USB_ONLY_NOTE } from '../../utils/portStatus'
 import { useProjectStore } from '../projectStore'
 import { boardIdOf, boardNodesIn, primaryBoardId } from '../../build/boardPartition'
 import { findPartReferences } from '../../build/parts/partReferences'
@@ -83,6 +85,8 @@ export function debugRunBlocker(debugNodeId: string): string | null {
       return `This part is on ${label}. Switch the bench to that board first, so the diagnostic goes to its port.`
     }
   }
+  const activeNodes = boardPartitionOf(useGraphStore.getState(), useUiStore.getState().activeBoardId).nodes
+  if (useUploadStore.getState().overNetwork && wirelessUpdatesIn(activeNodes)) return USB_ONLY_NOTE
   if (!useUploadStore.getState().selectedPort) return 'Choose the board’s port in Upload first.'
   return null
 }

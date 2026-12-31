@@ -59,6 +59,7 @@ import { audioCapabilitySources, resolveAudioCapabilitySource } from '../state/a
 import { audioSourceSwitchFor, audioSwitchProblems } from '../state/audio/audioSourceSwitch'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { usesNetwork } from '../codegen/peripherals/networkCpp'
+import { boardSyncsClock } from '../codegen/peripherals/boardSyncCpp'
 import { findSignalLoops, reachableFromOutputs } from '../codegen/emitOrder'
 import {
   boardHostnameProblem, boardNetworkCredentialsIn, boardNetworkIdentity, networkBoardIn,
@@ -133,6 +134,7 @@ import {
   findStepValueErrors,
   findUartErrors,
   findWebRemoteErrors,
+  findWirelessUpdateErrors,
   irRemoteValidationIssues,
   networkUsers,
   powerAmplifierFeedIssues,
@@ -150,6 +152,7 @@ import {
   stepValueValidationIssues,
   uartValidationIssues,
   webRemoteValidationIssues,
+  wirelessUpdateValidationIssues,
 } from './partValidation'
 import {
   controlGraphCause,
@@ -877,11 +880,13 @@ export function findHub75TopologyDiagnosticErrors(nodes: StudioNode[], outputNod
 /**
  * Whether the one-board network gate speaks for `node`: a network user that
  * does not name its board in its own findings. The Web Remote, an internet
- * radio Music Player and a Home Assistant node do (webRemoteValidationIssues,
+ * radio Music Player, a Home Assistant node and a Board's wireless updates do
+ * (webRemoteValidationIssues, wirelessUpdateValidationIssues,
  * radioPlayerValidationIssues, homeAssistantValidationIssues).
  */
 export function underNetworkGate(node: Pick<StudioNode, 'data'>): boolean {
   const type = node.data.nodeType
+  if (type === 'Board') return boardSyncsClock(node)
   return usesNetwork(node) && type !== WEB_REMOTE_NODE_TYPE && type !== 'PatternMaster' && type !== HOME_ASSISTANT_NODE_TYPE
 }
 
@@ -1079,6 +1084,7 @@ export function findDeployBlockingErrors(
     ...findBuzzerErrors(nodes, selectedFqbn),
     ...findEthernetErrors(nodes, selectedFqbn),
     ...findWebRemoteErrors(nodes, selectedFqbn),
+    ...findWirelessUpdateErrors(nodes, selectedFqbn),
     ...espNowInputValidationIssues(nodes, selectedFqbn).map(validationIssueMessage),
     ...homeAssistantValidationIssues(nodes, edges, selectedFqbn)
       .filter((issue) => issue.severity === 'error').map(validationIssueMessage),
@@ -1403,6 +1409,7 @@ export function buildGraphDiagnostics(
   diagnostics.push(...collectedPatternValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...codeGlobalValidationIssues(nodes, edges, options.groups))
   diagnostics.push(...webRemoteValidationIssues(nodes, options.selectedFqbn ?? ''))
+  diagnostics.push(...wirelessUpdateValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...espNowInputValidationIssues(nodes, options.selectedFqbn ?? ''))
   diagnostics.push(...homeAssistantValidationIssues(nodes, edges, options.selectedFqbn ?? ''))
   diagnostics.push(...i2cBusValidationIssues(nodes))

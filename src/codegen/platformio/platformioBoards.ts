@@ -35,6 +35,8 @@ export interface PlatformioBoard {
   board: string
   /** A native USB socket beside a UART bridge: `Serial` reaches one of them. */
   usbCdc?: boolean
+  /** Flash on the board's own manifest where it is not 4 MB: picks the two-slot table. */
+  flashSize?: string
   buildFlags?: string[]
   /** Libraries its core bundles that PlatformIO must not build: see `IGNORED_CORE_LIBRARIES`. */
   ignoredLibraries?: string[]
@@ -69,7 +71,7 @@ export const BUILD_BOARDS: Record<string, PlatformioBoard> = {
   'esp32:esp32:esp32s2': { platform: 'espressif32', board: 'esp32-s2-saola-1', usbCdc: true },
   'esp32:esp32:esp32c3': { platform: 'espressif32', board: 'esp32-c3-devkitm-1', usbCdc: true },
   'esp32:esp32:esp32c6': { platform: 'espressif32', board: 'esp32-c6-devkitc-1' },
-  'esp32:esp32:nano_nora': { platform: 'espressif32', board: 'arduino_nano_esp32', buildFlags: ['-DBOARD_USES_HW_GPIO_NUMBERS'] },
+  'esp32:esp32:nano_nora': { platform: 'espressif32', board: 'arduino_nano_esp32', flashSize: '16MB', buildFlags: ['-DBOARD_USES_HW_GPIO_NUMBERS'] },
   'esp32:esp32:esp32h2': { platform: 'espressif32', board: 'esp32-h2-devkitm-1' },
   'esp8266:esp8266:nodemcuv2': { platform: 'espressif8266', board: 'nodemcuv2' },
   'esp8266:esp8266:d1_mini': { platform: 'espressif8266', board: 'd1_mini' },
@@ -99,13 +101,13 @@ export const BUILD_BOARDS: Record<string, PlatformioBoard> = {
   'arduino:renesas_uno:unor4wifi': { platform: 'renesas-ra', board: 'uno_r4_wifi' },
   'esp32:esp32:XIAO_ESP32C3': { platform: 'espressif32', board: 'seeed_xiao_esp32c3' },
   'esp32:esp32:XIAO_ESP32C6': { platform: 'espressif32', board: 'seeed_xiao_esp32c6' },
-  'esp32:esp32:adafruit_feather_esp32_v2': { platform: 'espressif32', board: 'adafruit_feather_esp32_v2' },
+  'esp32:esp32:adafruit_feather_esp32_v2': { platform: 'espressif32', board: 'adafruit_feather_esp32_v2', flashSize: '8MB' },
   'esp32:esp32:adafruit_feather_esp32s2': { platform: 'espressif32', board: 'adafruit_feather_esp32s2' },
   'esp32:esp32:adafruit_feather_esp32s3': { platform: 'espressif32', board: 'adafruit_feather_esp32s3' },
   'esp32:esp32:adafruit_qtpy_esp32s2': { platform: 'espressif32', board: 'adafruit_qtpy_esp32s2' },
   'esp32:esp32:lolin_c3_mini': { platform: 'espressif32', board: 'lolin_c3_mini' },
   'esp32:esp32:lolin_s2_mini': { platform: 'espressif32', board: 'lolin_s2_mini' },
-  'esp32:esp32:lolin_s3': { platform: 'espressif32', board: 'lolin_s3' },
+  'esp32:esp32:lolin_s3': { platform: 'espressif32', board: 'lolin_s3', flashSize: '16MB' },
   'esp8266:esp8266:d1': { platform: 'espressif8266', board: 'd1' },
   'esp8266:esp8266:huzzah': { platform: 'espressif8266', board: 'huzzah' },
   'rp2040:rp2040:rpipico2w': { platform: 'raspberrypi', board: 'rpipico2w' },

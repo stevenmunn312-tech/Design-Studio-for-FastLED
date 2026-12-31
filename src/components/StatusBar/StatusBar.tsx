@@ -8,7 +8,7 @@ import { outputSizeLabel } from '../../state/output/ledOutputForm'
 import { useAudioStore } from '../../state/audio/audioStore'
 import { useUploadStore, boardByFqbn } from '../../state/upload/uploadStore'
 import type { StatusLevel } from '../../types'
-import { describePort } from '../../utils/portStatus'
+import { useUploadPort } from '../../state/upload/useUploadPort'
 import HardwareReadiness from '../Preview/HardwareReadiness'
 import { scrollRailOnWheel, useScrollOverflow } from '../../hooks/useScrollRail'
 import styles from './StatusBar.module.css'
@@ -54,12 +54,8 @@ export default function StatusBar() {
     return s.edges.some((edge) => terminalIds.has(edge.target) && edge.targetHandle === 'frame')
   })
   const selectedFqbn = useUploadStore((s) => s.selectedFqbn)
-  const selectedPort = useUploadStore((s) => s.selectedPort)
-  const ports = useUploadStore((s) => s.ports)
   const uploadPhase = useUploadStore((s) => s.status.phase)
   const uploading = uploadPhase === 'compiling' || uploadPhase === 'uploading' || uploadPhase === 'working'
-  const portsScanned = useUploadStore((s) => s.portsScanned)
-  const helper = useUploadStore((s) => s.helper)
 
   // The active board's first LED output, so the chips describe the board
   // being worked on rather than whichever output comes first in the root
@@ -74,7 +70,7 @@ export default function StatusBar() {
   const boardLabel = boardByFqbn(selectedFqbn)?.label
   // "Board 2: ESP32-S3" when there are several, so the chips say whose they are.
   const boardChip = useGraphStore((s) => (severalBoards ? boardOrdinalLabel(boardNodesIn(rootGraphNodes(s)), activeBoardId) : 'Board'))
-  const port = describePort({ helper, selectedPort, ports, portsScanned })
+  const { port } = useUploadPort()
   const displayFps = hasFrameSignal ? fps : 0
 
   return (

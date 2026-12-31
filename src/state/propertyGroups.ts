@@ -31,7 +31,7 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
   // on this machine rather than as properties (networkCredentials.ts).
   Board: [
     { key: 'dataLine', label: 'LED Data Line', keys: ['levelShifterPartId'] },
-    { key: 'network', label: 'Network', keys: [...BOARD_NETWORK_KEYS] },
+    { key: 'network', label: 'Network', keys: [...BOARD_NETWORK_KEYS, 'wirelessUpdates'] },
   ],
   DMXInput: [
     { key: 'source', label: 'Firmware Source', keys: ['inputMode', 'universe', 'udpPort'] },

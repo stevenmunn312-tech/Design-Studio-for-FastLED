@@ -122,6 +122,81 @@ describe('uploadStore', () => {
     expect(await useUploadStore.getState().runUpload('ino')).toBe(true)
   })
 
+  describe('upload over the network', () => {
+    const PASSWORD = 'a-good-long-password'
+
+    async function wirelessStore(properties: Record<string, unknown> = { wirelessUpdates: true }) {
+      const { useProjectStore, useUploadStore } = await freshStores()
+      const { useNetworkCredentialsStore } = await import('../../peripherals/networkCredentials')
+      const { useGraphStore } = await import('../../graphStore')
+      const root = { ...board({ wifiHostname: 'lamp', ...properties }), id: 'board-root' }
+      useProjectStore.getState().createProject('Main', { nodes: [root], edges: [] })
+      useGraphStore.setState({ nodes: [root], edges: [] })
+      useNetworkCredentialsStore.getState().setCredentials('board-root', { otaPassword: PASSWORD })
+      useUploadStore.setState({
+        helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+        selectedFqbn: 'esp32:esp32:esp32', selectedPort: 'COM7',
+      })
+      useUploadStore.getState().setOverNetwork(true)
+      mocks.uploadSketch.mockImplementation(async (_c, _f, _p, onLog: (chunk: string) => void) => onLog('Upload complete\n'))
+      return { useProjectStore, useUploadStore, useNetworkCredentialsStore }
+    }
+    const network = { host: 'lamp.local', password: PASSWORD }
+
+    it('sends the board’s name and password, and asks no chip on the USB port', async () => {
+      const { useUploadStore } = await wirelessStore()
+      expect(await useUploadStore.getState().runUpload('ino')).toBe(true)
+      expect(mocks.uploadSketch.mock.calls[0].at(-1)).toEqual(network)
+      expect(mocks.detectChip).not.toHaveBeenCalled()
+      expect(useUploadStore.getState().log).toContain('lamp.local over the network')
+      expect(useUploadStore.getState().log).not.toContain(PASSWORD)
+    })
+
+    it('goes back to USB when the board’s switch is turned off', async () => {
+      const { useUploadStore } = await wirelessStore({ wirelessUpdates: false })
+      await useUploadStore.getState().runUpload('ino')
+      expect(mocks.uploadSketch.mock.calls[0][2]).toBe('COM7')
+      expect(mocks.uploadSketch.mock.calls[0].at(-1)).toBeUndefined()
+    })
+
+    it('asks for a usable password before it builds', async () => {
+      const { useUploadStore, useNetworkCredentialsStore } = await wirelessStore()
+      useNetworkCredentialsStore.getState().setCredentials('board-root', { otaPassword: '' })
+      expect(await useUploadStore.getState().runUpload('ino')).toBe(false)
+      expect(useUploadStore.getState().boardPopupOpen).toBe(true)
+      expect(mocks.uploadSketch).not.toHaveBeenCalled()
+    })
+
+    it('keeps a one-off sketch, which takes no update after it, on USB', async () => {
+      const { useUploadStore } = await wirelessStore()
+      expect(await useUploadStore.getState().runUpload('test', undefined, { cache: false })).toBe(false)
+      expect(useUploadStore.getState().status.message).toMatch(/USB port/)
+      expect(mocks.uploadSketch).not.toHaveBeenCalled()
+    })
+
+    it('sends a player with no files, or files written by hand, and refuses the rest', async () => {
+      const { useUploadStore } = await wirelessStore()
+      const files = [{ path: '/music/Song.mp3', data: new Blob(['x']) }]
+      await useUploadStore.getState().runShowUpload({ player: 'ino', files })
+      expect(mocks.uploadShow).not.toHaveBeenCalled()
+      expect(useUploadStore.getState().status.detail).toMatch(/over USB/)
+
+      await useUploadStore.getState().runShowUpload({ player: 'ino', files: [] })
+      expect(mocks.uploadShow.mock.calls[0][0].network).toEqual(network)
+    })
+
+    it('is remembered for the board with its project, through a port scan and an upload', async () => {
+      const { useProjectStore, useUploadStore } = await wirelessStore()
+      useUploadStore.getState().setSelectedPort('COM9')
+      await useUploadStore.getState().runUpload('ino')
+      const saved = () => Object.values(useProjectStore.getState().projects[0].uploadTargets ?? {})[0]
+      expect(saved()).toMatchObject({ selectedPort: 'COM9', overNetwork: true })
+      expect(JSON.stringify(useProjectStore.getState().projects)).not.toContain(PASSWORD)
+      useUploadStore.getState().setOverNetwork(false)
+      expect(saved()).not.toHaveProperty('overNetwork')
+    })
+  })
+
   describe('show upload — serial vs card reader', () => {
     const showPayload = () => ({
       player: 'player-ino',
@@ -386,6 +461,8 @@ describe('uploadStore', () => {
       // And no Board node, so `Serial` stays on the UART bridge.
       false,
       undefined,
+      // And a USB port, not the network.
+      undefined,
     )
 
     mocks.uploadSketch.mockClear()
@@ -401,6 +478,8 @@ describe('uploadStore', () => {
       undefined,
       // And no Board node, so `Serial` stays on the UART bridge.
       false,
+      undefined,
+      // And a USB port, not the network.
       undefined,
     )
 

@@ -12,6 +12,8 @@ export interface ProjectUploadTarget {
    * board's first project upload. See docs/design/multi-board.md#board-links, "Upload".
    */
   flashedLink?: number
+  /** Uploads go over the network (wirelessUpdates.ts), not to `selectedPort`. */
+  overNetwork?: boolean
 }
 
 /**
@@ -37,6 +39,7 @@ export function normalizeUploadTarget(value: unknown): ProjectUploadTarget | und
     // board read as up to date with a hash no schema produces.
     ...(typeof hash === 'number' && Number.isInteger(hash) && hash >= 0 && hash <= 0xffffffff
       ? { flashedLink: hash } : {}),
+    ...(maybe.overNetwork === true ? { overNetwork: true } : {}),
   }
 }
 
@@ -44,6 +47,7 @@ export function sameUploadTarget(a: ProjectUploadTarget | undefined, b: ProjectU
   return (a?.selectedFqbn ?? '') === (b?.selectedFqbn ?? '')
     && (a?.selectedPort ?? '') === (b?.selectedPort ?? '')
     && a?.flashedLink === b?.flashedLink
+    && (a?.overNetwork ?? false) === (b?.overNetwork ?? false)
 }
 
 /** The saved `uploadTargets` map, with every entry cleaned; absent when none survives. */

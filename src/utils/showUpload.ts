@@ -51,6 +51,8 @@ import { DEMO_TRACK_FILE } from '../state/player/demoTrack'
 import { playerRoleParams, showParamSlots } from '../state/player/showParams'
 import { normalizeRadioStations, radioAccessCodeProblem, radioStationPagePort } from '../state/player/radioStations'
 import { networkSketchCpp } from '../codegen/peripherals/networkCpp'
+import { wirelessUpdateFirmware } from '../codegen/peripherals/wirelessUpdateCpp'
+import { wirelessUpdatesIn } from '../state/peripherals/wirelessUpdates'
 import { getNetworkCredentials } from '../state/peripherals/networkCredentials'
 import { boardNetworkIdentity, networkBoardIn } from '../state/peripherals/boardNetwork'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
@@ -282,6 +284,9 @@ export function buildShowPlayer(
       : undefined,
     radio: opts.genericPlayer && selectedEngine && musicPlayerSource(selectedEngine) === 'Internet Radio'
       ? internetRadioFromGraph(nodes, selectedEngine)
+      : undefined,
+    wirelessUpdate: wirelessUpdatesIn(nodes)
+      ? { network: networkSketchCpp(nodes), firmware: (options) => wirelessUpdateFirmware(nodes, options) }
       : undefined,
     // The Audio node's Source switch: the decoder and a microphone or line input.
     audioSwitch: opts.genericPlayer ? playerAudioSwitch(nodes, edges, opts.fqbn) : undefined,

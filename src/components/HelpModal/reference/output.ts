@@ -9,6 +9,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
     overview: [
       'Board names the exact controller the build is for — not just the chip, but the board in your hand, with its header layout, its pins and what it supports. Choose it from the Hardware shelf.',
       'Pin advice, the Build Diagram, upload settings and feature checks all read it. Its settings are build-wide: the master brightness every output is scaled by, the frame rate the sketch runs at, a power cap, PSRAM and serial options, and telemetry for bench testing.',
+      'Wireless updates, in its Network settings, lets an ESP32 or ESP8266 take later uploads over your own network. Turn it on, upload once over USB, then choose “Over the network” as the port. The program is sent unencrypted with the Wi-Fi password inside it, so use it only on a network you trust.',
       'Board carries no wires. There is one per build.',
     ],
     steps: [

@@ -17,6 +17,7 @@ import { useStreamReceiverRecord } from '../output/streamReceiverRecord'
 import { boardPartitionOf, useGraphStore, rootGraphEdges, rootGraphNodes } from '../graphStore'
 import { boardNodesIn, primaryBoardId } from '../../build/boardPartition'
 import { boardLinkFingerprint } from './boardLinkFlash'
+import { wirelessTargetIn, wirelessUpdatesIn, type WirelessTarget } from '../peripherals/wirelessUpdates'
 import { selectedBoardFlashMb } from '../../build/boards/boardProfiles'
 import { controllerSettings } from '../../build/controllerSettings'
 import { resolveUsbCdcOnBoot } from './serialRouting'
@@ -280,7 +281,7 @@ const DOWNLOAD_FAILURE = /getaddrinfo failed|Could not resolve host|Name or serv
  * `detail` rather than sending everyone to the log.
  * `src/state/upload/__tests__/helperContract.test.ts` holds the wording.
  */
-const FAILURE_BANNER = /\*\*\* (BUILD FAILED|UPLOAD FAILED|Player build failed|Player flash failed|SD transfer failed)(?: \(exit[^)]*\))?(?: \*\*\*| —)? ?([^\n]*)/g
+const FAILURE_BANNER = /\*\*\* (BUILD FAILED|UPLOAD FAILED|Player build failed|Player flash failed|SD transfer failed|WIRELESS UPLOAD FAILED)(?: \(exit[^)]*\))?(?: \*\*\*| —)? ?([^\n]*)/g
 
 function failureStatus(log: string): UploadStatus {
   const banner = [...log.matchAll(FAILURE_BANNER)].pop()
@@ -290,6 +291,7 @@ function failureStatus(log: string): UploadStatus {
   const detail = sentence ? sentence.charAt(0).toUpperCase() + sentence.slice(1) : undefined
   const message =
     kind === 'UPLOAD FAILED' || kind === 'Player flash failed' ? 'Upload failed — check the board and port'
+    : kind === 'WIRELESS UPLOAD FAILED' ? 'Upload over the network failed'
     : kind === 'SD transfer failed' ? 'SD transfer failed — retry'
     : /not enough free disk space/i.test(sentence) ? 'Not enough disk space — see output'
     : /download the build needs/i.test(sentence) ? 'Download failed — check the connection'
@@ -481,7 +483,18 @@ function activeBoardBuildFacts(fqbn: string, port: SerialPort | undefined) {
   }
 }
 
-function projectSelection(fallback: Persisted): Pick<UploadState, 'selectedFqbn' | 'selectedPort'> {
+/**
+ * Where the active board's uploads go when the network is chosen: the board's
+ * address and update password, null while its Network settings cannot be used,
+ * or undefined for a USB upload.
+ */
+function activeNetworkTarget(overNetwork: boolean): WirelessTarget | null | undefined {
+  if (!overNetwork) return undefined
+  const { nodes } = boardPartitionOf(useGraphStore.getState(), useUiStore.getState().activeBoardId)
+  return wirelessUpdatesIn(nodes) ? wirelessTargetIn(nodes) : undefined
+}
+
+function projectSelection(fallback: Persisted): Pick<UploadState, 'selectedFqbn' | 'selectedPort' | 'overNetwork'> {
   const { currentProjectId, projects } = useProjectStore.getState()
   const current = projects.find((project) => project.id === currentProjectId)
   const key = activeUploadTargetKey()
@@ -492,6 +505,7 @@ function projectSelection(fallback: Persisted): Pick<UploadState, 'selectedFqbn'
     // and a wrong one for a second board, which is a different device on a
     // different port: it starts with none, and the next scan picks a free one.
     selectedPort: target?.selectedPort || (key === PRIMARY_UPLOAD_TARGET_KEY ? fallback.selectedPort : ''),
+    overNetwork: target?.overNetwork === true,
   }
 }
 
@@ -540,6 +554,9 @@ export interface UploadState {
   myBoards: string[]
   selectedFqbn: string
   selectedPort: string
+  /** Upload over the network instead of through `selectedPort`. Counts only
+   *  while the active board has Wireless updates on. */
+  overNetwork: boolean
   /** User-added boards (custom board-manager URL), merged with the built-in
    *  catalogue by `allBoards()`/`boardByFqbn()`. */
   customBoards: Board[]
@@ -598,6 +615,7 @@ export interface UploadState {
   toggleBoard: (fqbn: string) => void
   setSelectedFqbn: (fqbn: string) => void
   setSelectedPort: (port: string) => void
+  setOverNetwork: (overNetwork: boolean) => void
   /** Reload `selectedFqbn`/`selectedPort` for the board the user switched
    *  to. Runs on every active-board change; see docs/design/multi-board.md. */
   syncSelectionToActiveBoard: () => void
@@ -746,8 +764,8 @@ async function stoppedByWrongChip(
   return true
 }
 
-function saveProjectSelection(selectedFqbn: string, selectedPort: string) {
-  useProjectStore.getState().setProjectUploadTarget(activeUploadTargetKey(), { selectedFqbn, selectedPort })
+function saveProjectSelection(selectedFqbn: string, selectedPort: string, overNetwork?: boolean) {
+  useProjectStore.getState().setProjectUploadTarget(activeUploadTargetKey(), { selectedFqbn, selectedPort, overNetwork })
 }
 
 /**
@@ -868,6 +886,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
   myBoards: persistedPrefs.myBoards,
   selectedFqbn: initialSelection.selectedFqbn,
   selectedPort: initialSelection.selectedPort,
+  overNetwork: initialSelection.overNetwork,
   customBoards: persistedPrefs.customBoards,
   cardReader: persistedPrefs.cardReader,
   verboseOutput: persistedPrefs.verboseOutput,
@@ -991,9 +1010,10 @@ export const useUploadStore = create<UploadState>((set, get) => ({
   syncSelectionToActiveBoard: () => {
     const next = projectSelection(persistedPrefs)
     const current = get()
-    if (current.selectedFqbn === next.selectedFqbn && current.selectedPort === next.selectedPort) return
+    if (current.selectedFqbn === next.selectedFqbn && current.selectedPort === next.selectedPort
+      && current.overNetwork === next.overNetwork) return
     stopSerialForPortChange(next.selectedPort, set, get)
-    set({ selectedFqbn: next.selectedFqbn, selectedPort: next.selectedPort })
+    set(next)
   },
   setSelectedPort: (port) => {
     const selectedFqbn = get().selectedFqbn
@@ -1001,6 +1021,10 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     set({ selectedPort: port })
     persistFallback({ ...get(), selectedFqbn, selectedPort: port })
     saveProjectSelection(selectedFqbn, port)
+  },
+  setOverNetwork: (overNetwork) => {
+    set({ overNetwork })
+    saveProjectSelection(get().selectedFqbn, get().selectedPort, overNetwork)
   },
 
   openBoardPopup: () => { set({ boardPopupOpen: true }); get().refreshPorts(); get().refreshCores() },
@@ -1064,8 +1088,19 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     const { selectedFqbn, selectedPort, busy, helper } = get()
     if (busy) return false
     if (!engineReady(helper)) { set({ cliPopupOpen: true }); return false }
-    if (!selectedPort) { set({ boardPopupOpen: true }); return false }
+    const network = activeNetworkTarget(get().overNetwork)
+    if (network === null || (network === undefined && !selectedPort)) { set({ boardPopupOpen: true }); return false }
     clearStatusReset()
+    if (network && opts?.cache === false) {
+      // Sent this way it would be the last program the board could take: a
+      // one-off sketch does not listen for the next one.
+      set({ statusIsProject: false, status: {
+        phase: 'error', message: 'This one needs the USB port',
+        detail: 'Tests and the Stream Receiver do not take wireless updates. Connect the board and choose its USB port.',
+      } })
+      return false
+    }
+    const destination = network ? `${network.host} over the network` : selectedPort
     // The board only has one serial port — a live stream and a compile+flash
     // can't hold it at once, so an upload always wins and reclaims it.
     useStreamStore.getState().stop()
@@ -1092,18 +1127,18 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     get().stopSerial()
     const fqbn = fqbnOpt ? `${selectedFqbn}:${fqbnOpt}` : selectedFqbn
     set({
-      busy: true, log: `Uploading to ${selectedPort} (${fqbn})…\n`,
+      busy: true, log: `Uploading to ${destination} (${fqbn})…\n`,
       status: { phase: opts?.reuseCompiled ? 'uploading' : 'working', message: opts?.reuseCompiled ? 'Uploading…' : 'Starting…' }, statusIsProject: opts?.cache !== false,
     })
     const run = beginRun()
     try {
-      if (await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return false
+      if (!network && await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return false
       await uploadSketch(code, fqbn, selectedPort, (chunk) => {
         const log = (get().log + chunk).slice(-60000)
         const status = parseStatus(log)
         set({ log, status })
         if (status.phase === 'error') set({ consoleOpen: true })
-      }, run.signal, flashMb, usbCdcOnBoot, opts?.reuseCompiled)
+      }, run.signal, flashMb, usbCdcOnBoot, opts?.reuseCompiled, network)
       // Settle on a terminal status from the full log: success needs the
       // helper's own success line, not merely the absence of an error.
       const settled = settledStatus(get().log, UPLOAD_SUCCESS)
@@ -1112,7 +1147,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
       // `top` report counts.
       if (settled.phase === 'done') useDeviceTelemetryStore.getState().setNodeLabels(telemetryNodeLabels(code))
       if (settled.phase === 'done' && projectUpload) recordFlashedLink(boardKey, selectedFqbn, selectedPort, flashedLink)
-      if (settled.phase === 'done') useStreamReceiverRecord.getState().recordFlash(selectedPort, opts?.streamReceiver ?? null)
+      if (settled.phase === 'done' && !network) useStreamReceiverRecord.getState().recordFlash(selectedPort, opts?.streamReceiver ?? null)
       // Pop the output/serial console open whenever an upload finishes, not
       // just on failure, so the result is always visible without an extra click.
       set({ consoleOpen: true })
@@ -1171,9 +1206,17 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     const { selectedFqbn, selectedPort, busy, helper, cardReader } = get()
     if (busy) return
     if (!engineReady(helper)) { set({ cliPopupOpen: true }); return }
-    if (!selectedPort) { set({ boardPopupOpen: true }); return }
+    const network = activeNetworkTarget(get().overNetwork)
+    if (network === null || (network === undefined && !selectedPort)) { set({ boardPopupOpen: true }); return }
     clearStatusReset()
     set({ statusIsProject: true })
+    if (network && payload.files.length > 0 && !cardReader) {
+      set({ status: {
+        phase: 'error', message: 'The SD card needs the USB port',
+        detail: 'Songs and shows are written to the card over USB. Choose the board’s USB port, or turn on the card reader option and write the card on this computer.',
+      } })
+      return
+    }
     get().stopSerial()
     useStreamStore.getState().stop()
     const boardKey = activeUploadTargetKey()
@@ -1209,14 +1252,14 @@ export const useUploadStore = create<UploadState>((set, get) => ({
     set({
       busy: true,
       consoleOpen: true,
-      log: `Uploading show to ${selectedPort} (${showFqbn})…\n`,
+      log: `Uploading show to ${network ? `${network.host} over the network` : selectedPort} (${showFqbn})…\n`,
       status: { phase: 'working', message: 'Uploading…' },
     })
     const run = beginRun()
     try {
       // Before the card is asked for: a show built for the wrong chip would
       // otherwise fail after the files were written.
-      if (await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return
+      if (!network && await stoppedByWrongChip(selectedFqbn, selectedPort, set, get)) return
       // The card-reader path writes the files directly and then flashes the
       // player with nothing to transfer. It is offered rather than chosen for
       // the user because only they know whether a reader is on the desk — and
@@ -1289,6 +1332,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
         {
           fqbn: showFqbn,
           port: selectedPort,
+          network,
           player: payload.player,
           flashMb,
           usbCdcOnBoot,
@@ -1304,7 +1348,7 @@ export const useUploadStore = create<UploadState>((set, get) => ({
         // A show or player sketch times no nodes.
         useDeviceTelemetryStore.getState().setNodeLabels([])
         recordFlashedLink(boardKey, selectedFqbn, selectedPort, flashedLink)
-        useStreamReceiverRecord.getState().recordFlash(selectedPort, null)
+        if (!network) useStreamReceiverRecord.getState().recordFlash(selectedPort, null)
       }
     } catch (err) {
       get().appendLog(`\n[error] ${err instanceof Error ? err.message : err}\n`)

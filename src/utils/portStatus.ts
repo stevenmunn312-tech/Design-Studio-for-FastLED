@@ -37,13 +37,38 @@ export interface PortStatusInput {
   /** False until the first port scan after the helper came up has returned;
    *  an empty list before then means "not asked yet", not "nothing there". */
   portsScanned: boolean
+  /** Set when uploads go over the network: the board's address there, or null
+   *  while its Network settings cannot be used. */
+  networkHost?: string | null
 }
 
 /** The commonest reason a plugged-in board lists no port, and the one nothing
  *  on screen can show: a cable with no data wires. */
 export const CHARGE_ONLY_CABLE_HINT = 'If it does not show up, try another cable: some USB cables only charge.'
 
-export function describePort({ helper, selectedPort, ports, portsScanned }: PortStatusInput): PortStatus {
+/** Why a test, the Stream Receiver or Live Stream is off while uploads go over the network. */
+export const USB_ONLY_NOTE = 'This works over USB only. Choose the board’s USB port in Board & Port first.'
+
+function describeNetwork(helper: PortStatusInput['helper'], host: string | null): PortStatus {
+  const text = 'Over the network'
+  if (helper === null || helper?.ok === false) {
+    return { state: 'offline', address: '', text: `${text} · build tools off`, detail: 'Start the build tools before Studio can upload over the network.' }
+  }
+  if (helper === undefined) return { state: 'checking', address: '', text: `${text} · checking`, detail: 'Looking for the build tools…' }
+  if (!host) {
+    return { state: 'none', address: '', text: `${text} · needs setup`, detail: 'Set a usable update password and address in the Board’s Network settings, or choose a USB port.' }
+  }
+  // Whether the board is there is asked when the upload starts.
+  return {
+    state: 'connected',
+    address: host,
+    text: `${text} · ${host}`,
+    detail: `Uploads go over the network to ${host}. The board must already run a sketch uploaded over USB with Wireless updates on.`,
+  }
+}
+
+export function describePort({ helper, selectedPort, ports, portsScanned, networkHost }: PortStatusInput): PortStatus {
+  if (networkHost !== undefined) return describeNetwork(helper, networkHost)
   const address = selectedPort
   // A helper that answers but reports not-ok never scans ports either, so it is
   // as unable to answer as an absent one; treating it as "checking" would wait

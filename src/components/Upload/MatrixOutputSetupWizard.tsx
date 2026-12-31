@@ -12,7 +12,9 @@ import { matrixWiringApplies, matrixWiringFromProps, validateMatrixLayout } from
 import { generateWiringDiagnosticSketch } from '../../codegen/sketches/wiringDiagnosticGenerator'
 import { estimatePowerLoad, findHub75TopologyDiagnosticErrors } from '../../utils/validateGraph'
 import { useModalFocus } from '../../hooks/useModalFocus'
-import { describePort } from '../../utils/portStatus'
+import { useUploadPort } from '../../state/upload/useUploadPort'
+import { USB_ONLY_NOTE } from '../../utils/portStatus'
+import PortSelect from './PortSelect'
 import { buildToolsOfflineHint } from '../../utils/buildTools'
 import styles from './Upload.module.css'
 import { Icon } from '../icons/Icon'
@@ -50,24 +52,20 @@ export default function MatrixOutputSetupWizard() {
   const edges = useRootEdges()
   const {
     helper,
-    ports,
-    portsScanned,
     installedCores,
     selectedFqbn,
-    selectedPort,
     busy,
     refreshPorts,
     refreshHelper,
     installCore,
-    setSelectedPort,
     openBoardPopup,
     openCliPopup,
     closeSetupWizard,
     openDeployPopup,
     runUpload, activeOutputNodeId,
   } = useUploadFields(
-    'helper', 'ports', 'portsScanned', 'installedCores', 'selectedFqbn', 'selectedPort',
-    'busy', 'refreshPorts', 'refreshHelper', 'installCore', 'setSelectedPort', 'openBoardPopup',
+    'helper', 'installedCores', 'selectedFqbn',
+    'busy', 'refreshPorts', 'refreshHelper', 'installCore', 'openBoardPopup',
     'openCliPopup', 'closeSetupWizard', 'openDeployPopup', 'runUpload', 'activeOutputNodeId',
   )
   const dialogRef = useModalFocus<HTMLDivElement>(closeSetupWizard)
@@ -99,7 +97,7 @@ export default function MatrixOutputSetupWizard() {
   const boardLabel = selectedPhysicalBoardProfile(nodes)?.label ?? board?.label ?? 'No board chosen'
   const usingFbuild = helper?.engine === 'fbuild'
   const activeEngineReady = engineReady(helper)
-  const port = describePort({ helper, selectedPort, ports, portsScanned })
+  const { port, overNetwork } = useUploadPort()
   const portDetected = port.state === 'connected'
   const coreReady = !!board && (usingFbuild || installedCores.includes(board.core))
   const uploadReady = !!helper && activeEngineReady && coreReady && portDetected
@@ -235,17 +233,7 @@ export default function MatrixOutputSetupWizard() {
             <label className={styles.fieldBlock}>
               <span className={styles.fieldLabel}>Port</span>
               <div className={styles.portRow}>
-                <select className={styles.select} value={ports.some((port) => port.address === selectedPort) ? selectedPort : ''} onChange={(e) => setSelectedPort(e.target.value)} disabled={!activeEngineReady}>
-                  {ports.length === 0 && <option value="">No boards detected</option>}
-                  {/* Without this the first port reads as chosen, and picking it changes nothing. */}
-                  {ports.length > 0 && !ports.some((port) => port.address === selectedPort)
-                    && <option value="" disabled>Choose a port…</option>}
-                  {ports.map((port) => (
-                    <option key={port.address} value={port.address}>
-                      {port.label}{port.boards[0]?.name ? ` · ${port.boards[0].name}` : ''}
-                    </option>
-                  ))}
-                </select>
+                <PortSelect disabled={!activeEngineReady} />
                 <button className={styles.refreshBtn} onClick={refreshPorts} disabled={!activeEngineReady} title="Refresh ports"><Icon name="refresh" /></button>
               </div>
             </label>
@@ -407,9 +395,9 @@ export default function MatrixOutputSetupWizard() {
 
             <button
               className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
-              disabled={!uploadReady || busy || checkingCapacity || graphBlockers.length > 0 || layoutErrors.length > 0}
+              disabled={!uploadReady || overNetwork || busy || checkingCapacity || graphBlockers.length > 0 || layoutErrors.length > 0}
               onClick={handleFlashWiringTest}
-              title={checkingCapacity ? 'A capacity check is running. Cancel it, or wait for it to finish.' : !uploadReady ? 'Finish board and port setup first' : [...graphBlockers, ...layoutErrors].join('\n') || 'Flash a wiring test to confirm the LED output before uploading a creative sketch'}
+              title={checkingCapacity ? 'A capacity check is running. Cancel it, or wait for it to finish.' : !uploadReady ? 'Finish board and port setup first' : overNetwork ? USB_ONLY_NOTE : [...graphBlockers, ...layoutErrors].join('\n') || 'Flash a wiring test to confirm the LED output before uploading a creative sketch'}
             >
               <Icon name="flask" /> Flash wiring test
             </button>
@@ -417,7 +405,7 @@ export default function MatrixOutputSetupWizard() {
             {form === 'hub75' && (
               <button
                 className={`${styles.wizardButtonBase} ${styles.exportBtn} ${styles.topologyBtn}`}
-                disabled={!uploadReady || busy || checkingCapacity || graphBlockers.length > 0 || hub75TopologyErrors.length > 0}
+                disabled={!uploadReady || overNetwork || busy || checkingCapacity || graphBlockers.length > 0 || hub75TopologyErrors.length > 0}
                 onClick={handleFlashHub75Topology}
                 title={checkingCapacity ? 'A capacity check is running. Cancel it, or wait for it to finish.' : [...graphBlockers, ...hub75TopologyErrors].join('\n') || 'Hold per-panel coordinates, orientation corners, rotation labels, and chain arrows for this folded HUB75 grid'}
               >

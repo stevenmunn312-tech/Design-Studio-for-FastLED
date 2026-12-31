@@ -27,6 +27,7 @@ from fastapi.routing import APIRoute
 import streaming
 import tool_versions
 import toolchain
+import wireless_update
 from subprocess_flags import NO_CONSOLE_WINDOW
 
 router = APIRouter()
@@ -71,6 +72,11 @@ def _files_kw(files: dict[str, str]) -> dict:
     """The `files=` argument for a build call, only when there are any: a
     single-file sketch takes the call it always took."""
     return {"files": files} if files else {}
+
+
+def _dir_takes_wireless_updates(sketch_dir: Path) -> bool:
+    return any(toolchain._takes_wireless_updates(path.read_text(encoding="utf-8"))
+               for path in sketch_dir.glob("*.ino"))
 
 
 # The SD player's sketch workspace, shared by its upload and its capacity check.
@@ -471,10 +477,28 @@ def _arduino_compile(label, sketch_dir, fqbn, output_dir=None):
     return 0, "compile"
 
 
+def _send_wireless(label: str, network: dict, fqbn: str, image: Path | None):
+    """The upload step over the network: send `image` to the board in
+    `network` (`wireless_update.target_from`). Same (rc, phase) contract as
+    the compile functions. A failure's own sentence is the closing line, so
+    "wireless" tells the callers to add none."""
+    if toolchain._build_was_abandoned():
+        return toolchain._BUILD_CANCELLED, "wireless"
+    try:
+        if image is None or not image.is_file():
+            raise wireless_update.WirelessError("The build left no program image to send.")
+        sent = yield from wireless_update.send(
+            label, network["host"], network["password"], fqbn.split(":")[0], image, toolchain._build_was_cancelled)
+    except wireless_update.WirelessError as exc:
+        yield f"\n*** WIRELESS UPLOAD FAILED *** {exc}\n"
+        return -1, "wireless"
+    return 0 if sent else toolchain._BUILD_CANCELLED, "wireless"
+
+
 @toolchain._reports_total_time
 def _compile_upload(
     label, sketch_dir, fqbn, port, output_dir=None, usb_cdc=False, flash_mb=None,
-    reuse_compiled: bool = False,
+    reuse_compiled: bool = False, network: dict | None = None,
 ):
     """Compile, then (if a port is given) upload a sketch. Returns
     (exit code, phase) where phase is the step the run ended in, so callers
@@ -486,14 +510,17 @@ def _compile_upload(
     Compiling is also the size gate: arduino-cli refuses to link a binary that
     overflows flash/RAM, so an over-capacity design fails here and never reaches
     the upload step. We translate that (otherwise cryptic) failure into a clear
-    message, and on success surface the headroom / warn when it's tight."""
+    message, and on success surface the headroom / warn when it's tight.
+
+    `network` sends the program in `output_dir` over the network in place of
+    using `port`."""
     if not toolchain._ARDUINO_CLI:
         return (yield from toolchain._missing_engine(
             label, "arduino-cli",
             "Point the helper at a binary or install one from Board & Port, "
             "or switch the engine to fbuild.",
         ))
-    fqbn = toolchain._arduino_fqbn(fqbn, flash_mb, usb_cdc)
+    fqbn = toolchain._arduino_fqbn(fqbn, flash_mb, usb_cdc, _dir_takes_wireless_updates(sketch_dir))
     toolchain._sync_serial_library_source(sketch_dir, fqbn)
     build_key = str(sketch_dir.resolve())
     build_identity = (fqbn, tuple(
@@ -522,6 +549,8 @@ def _compile_upload(
         _compiled_uploads[build_key] = build_identity
         yield "  [compiled] firmware ready for upload\n"
 
+    if network:
+        return (yield from _send_wireless(label, network, fqbn, next(Path(output_dir).glob("*.ino.bin"), None)))
     if not port:
         yield "  (no port selected — compiled only)\n"
         return 0, "compile"
@@ -556,7 +585,7 @@ def _compile_upload_in_workspace(
     if toolchain._ARDUINO_CLI and not options.get("reuse_compiled"):
         # The folder and board `_compile_upload` will build, as it names them.
         target = (str(_SKETCH_DIR_ROOT / workspace), toolchain._arduino_fqbn(
-            fqbn, options.get("flash_mb"), options.get("usb_cdc", False)))
+            fqbn, options.get("flash_mb"), options.get("usb_cdc", False), toolchain._takes_wireless_updates(ino)))
         token = yield from _wait_for_build_lock(label, target)
         if token is None:
             return _lock_refusal()
@@ -564,6 +593,10 @@ def _compile_upload_in_workspace(
     run.held_build_token = token
     try:
         with _sketch_workspace(workspace, ino, **_files_kw(files or {})) as sketch_dir:
+            if options.get("network"):
+                with tempfile.TemporaryDirectory(prefix="fls-wireless-") as built:
+                    return (yield from _compile_upload(
+                        label, sketch_dir, fqbn, port, output_dir=Path(built), **options))
             return (yield from _compile_upload(label, sketch_dir, fqbn, port, **options))
     finally:
         run.held_build_token = None
@@ -697,7 +730,27 @@ def _fbuild_size_bytes_report(lines):
 _FBUILD_SIZE_CACHE = ".firmware_size_cache.json"
 
 
-def _fbuild_cached_sizes(fqbn: str, flash_mb, usb_cdc: bool) -> dict:
+# `Artifact: <folder>\firmware.elf (5.46MB)`, printed by every good fbuild
+# build, a rebuild that changes nothing included.
+_FBUILD_ARTIFACT_RE = re.compile(r"^Artifact: (.+)[\\/]firmware\.\w+ \(", re.M)
+_fbuild_output_dirs: dict[str, Path] = {}
+
+
+def _note_fbuild_output_dir(env: str, lines: list[str]) -> None:
+    """Remember where the build in `lines` put its files."""
+    found = _FBUILD_ARTIFACT_RE.search("\n".join(lines))
+    if found:
+        _fbuild_output_dirs[env] = Path(found.group(1))
+
+
+def _fbuild_output_dir(env: str) -> Path:
+    """The folder holding `env`'s last build. With Windows long paths off (the
+    default) fbuild builds a project whose path is 64 characters or longer in
+    `C:\\fbuild-cache`, and an older image may still sit under the project."""
+    return _fbuild_output_dirs.get(env) or toolchain._FBUILD_PROJECT_DIR / ".fbuild" / "build" / env / "release"
+
+
+def _fbuild_cached_sizes(fqbn: str, flash_mb, usb_cdc: bool, ino: str = "") -> dict:
     """The sizes fbuild persisted for this env's last successful link.
 
     fbuild writes `.firmware_size_cache.json` beside the image it measured
@@ -708,10 +761,10 @@ def _fbuild_cached_sizes(fqbn: str, flash_mb, usb_cdc: bool) -> dict:
     `_fbuild_size_bytes_report`; `None` entries when there is no cache.
     """
     empty: dict = {"flash": None, "ram": None}
-    env = toolchain._fbuild_env_for_fqbn(fqbn, flash_mb, usb_cdc)
+    env = toolchain._wireless_env(toolchain._fbuild_env_for_fqbn(fqbn, flash_mb, usb_cdc), ino)
     if not env:
         return empty
-    cache = toolchain._FBUILD_PROJECT_DIR / ".fbuild" / "build" / env / "release" / _FBUILD_SIZE_CACHE
+    cache = _fbuild_output_dir(env) / _FBUILD_SIZE_CACHE
     try:
         info = json.loads(cache.read_text(encoding="utf-8")).get("size_info") or {}
     except (OSError, ValueError, AttributeError):
@@ -938,6 +991,7 @@ def _compile_upload_fbuild(
     label, ino, fqbn, port, flash_mb=None, usb_cdc=False, reuse_compiled: bool = False,
     files: dict[str, str] | None = None,
     collect: Callable[[str], Iterable[str]] | None = None,
+    network: dict | None = None,
 ):
     """fbuild-engine counterpart to `_compile_upload` — same (rc, phase)
     contract, so callers don't need to know which engine ran.
@@ -952,7 +1006,9 @@ def _compile_upload_fbuild(
 
     `collect(env)` runs after a good compile with the lock still held, and its
     lines join the log: the build folder is shared, so artifacts read after
-    this returns may be a queued build's."""
+    this returns may be a queued build's.
+
+    `network` sends the program over the network in place of `port`."""
     # Before the lock: a build that cannot run should not make the next one
     # queue behind it.
     if not toolchain._FBUILD_BIN:
@@ -977,7 +1033,7 @@ def _compile_upload_fbuild(
     # five seconds after Cancel, about 25 s more work, with the lock free.
     daemon_job = False
     try:
-        env = toolchain._fbuild_env_for_fqbn(fqbn, flash_mb, usb_cdc)
+        env = toolchain._wireless_env(toolchain._fbuild_env_for_fqbn(fqbn, flash_mb, usb_cdc), ino)
         if env is None:
             yield f"\n=== ✗ {label}: no fbuild board mapping for {fqbn} ===\n"
             return -1, "compile"
@@ -1047,13 +1103,14 @@ def _compile_upload_fbuild(
                     yield _overflow_message(fqbn, compile_lines)
                 return rc, "compile"
 
+            _note_fbuild_output_dir(env, compile_lines)
             report = _fbuild_size_report(compile_lines)
             printed = _fbuild_size_bytes_report(compile_lines)
             if printed["flash"] is None and printed["ram"] is None:
                 # A rebuild that changes nothing prints no size line, and a
                 # new fbuild may word it differently. The size fbuild saved
                 # beside the image still feeds the capacity gate below.
-                printed = _fbuild_cached_sizes(fqbn, flash_mb, usb_cdc)
+                printed = _fbuild_cached_sizes(fqbn, flash_mb, usb_cdc, ino)
                 report = {
                     kind: printed[kind]["percent"] if printed[kind] else None
                     for kind in ("flash", "ram")
@@ -1095,6 +1152,9 @@ def _compile_upload_fbuild(
         if collect is not None:
             yield from collect(env)
 
+        build_dir = _fbuild_output_dir(env)
+        if network:
+            return (yield from _send_wireless(label, network, fqbn, build_dir / "firmware.bin"))
         if not port:
             yield "  (no port selected — compiled only)\n"
             return 0, "compile"
@@ -1124,6 +1184,9 @@ def _compile_upload_fbuild(
                 + toolchain._TOOLCHAIN_ENV.get("PATH", ""),
             }
             yield f"  [deploy] esptool {toolchain._ESPTOOL_BIN}\n"
+            rc = yield from _select_first_slot(label, build_dir, port)
+            if rc != 0:
+                return rc, "upload"
         # esptool (spawned fresh by each `deploy`) intermittently loses the race
         # against Windows fully releasing the port after a *previous* flash's
         # hard reset (or another brief holder, e.g. the frontend's live serial
@@ -1194,6 +1257,8 @@ def _upload_result_lines(rc, phase, port):
         yield (f"\n*** BUILD FAILED (exit code {rc}) *** The build engine could not set up "
                "this board, so the sketch was not compiled and nothing was sent to the "
                "board — see the note above.\n")
+    elif rc != 0 and phase == "wireless":
+        pass  # `_send_wireless` said why
     elif rc != 0 and phase == "compile":
         yield (f"\n*** BUILD FAILED (exit code {rc}) *** The sketch didn't compile, so "
                "nothing was sent to the board — see the errors above.\n")
@@ -1962,12 +2027,25 @@ def set_rtc_time(payload: dict = Body(...)):
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
 
 
+def _network_target(payload: dict, ino: str) -> dict | None:
+    """The board to send `ino` to over the network, or None for a USB upload.
+    Raises ValueError for a target that cannot be used."""
+    network = wireless_update.target_from(payload.get("network"))
+    if network and not toolchain._takes_wireless_updates(ino):
+        # Sent anyway, it would be the last program that board could take.
+        raise ValueError("this sketch does not take wireless updates, so the board could not be updated "
+                         "over the network again: use its USB port")
+    return network
+
+
 @router.post("/api/upload")
 def upload(payload: dict = Body(...)):
     """Compile a raw `.ino` and upload it to the board, streaming logs as text.
 
     Body: {"ino": "<sketch source>", "fqbn": "esp32:esp32:esp32s3", "port": "COM5"}.
     Compiles first; uploads only if that succeeds and a port was given.
+    "network": {"host", "password"} in place of the port sends the program over
+    the network to a board that takes wireless updates.
     """
     engine = toolchain._active_engine()
     if engine == "fbuild" and not toolchain._FBUILD_BIN:
@@ -1980,8 +2058,11 @@ def upload(payload: dict = Body(...)):
     port = (payload.get("port") or "").strip()
     try:
         files = toolchain._sketch_files_from(payload.get("files"))
+        network = _network_target(payload, ino)
     except ValueError as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    if network:
+        port = ""
     if port and streaming._stream_active() and streaming._stream_port == port:
         return JSONResponse({"ok": False, "error": "port is in use by a live stream — stop it first"}, status_code=409)
     # A serial monitor on the same port blocks esptool with a bare
@@ -1995,12 +2076,14 @@ def upload(payload: dict = Body(...)):
     flash_mb = toolchain._flash_mb_from(payload)
     usb_cdc = toolchain._usb_cdc_from(payload)
     retry_options = {"reuse_compiled": True} if payload.get("reuseCompiled") is True else {}
+    if network:
+        retry_options = {"network": network}
 
     if engine == "fbuild":
         def stream():
             rc, phase = yield from _compile_upload_fbuild(
                 "Sketch", ino, fqbn, port, flash_mb, usb_cdc, **_files_kw(files), **retry_options)
-            yield from _upload_result_lines(rc, phase, port)
+            yield from _upload_result_lines(rc, phase, port or network)
         return _BuildStreamingResponse(stream(), media_type="text/plain")
 
     def stream():
@@ -2008,7 +2091,7 @@ def upload(payload: dict = Body(...)):
         rc, phase = yield from _compile_upload_in_workspace(
             "Sketch", toolchain.SKETCH, ino, fqbn, port, files, usb_cdc=usb_cdc,
             flash_mb=flash_mb, **retry_options)
-        yield from _upload_result_lines(rc, phase, port)
+        yield from _upload_result_lines(rc, phase, port or network)
 
     return _BuildStreamingResponse(stream(), media_type="text/plain")
 
@@ -2068,7 +2151,7 @@ def compile_check(payload: dict = Body(...)):
         cached: dict = {}
 
         def read_size_cache(_env: str) -> tuple[()]:
-            cached.update(_fbuild_cached_sizes(fqbn, flash_mb, usb_cdc))
+            cached.update(_fbuild_cached_sizes(fqbn, flash_mb, usb_cdc, ino))
             return ()
 
         lines, (rc, phase) = _drain_compile(
@@ -2274,6 +2357,41 @@ def _esp32_partition_offsets(table: bytes) -> tuple[int | None, int | None]:
     return otadata, factory
 
 
+def _select_first_slot(label: str, build_dir: Path, port: str):
+    """Make the board start the slot a USB flash writes, when its layout has
+    two. Returns the exit code.
+
+    A wireless update leaves the board starting its second slot, and records
+    that in `otadata`. fbuild 2.5.61 writes the program to the first slot and
+    leaves `otadata` alone, so the board would go on running the old program
+    after a good flash. arduino-cli writes `boot_app0.bin` there itself."""
+    try:
+        table = (build_dir / "partitions.bin").read_bytes()
+    except OSError:
+        return 0
+    otadata, _first = _esp32_partition_offsets(table)
+    boot_app0 = build_dir / "boot_app0.bin"
+    if otadata is None or not _has_second_slot(table) or not boot_app0.is_file():
+        return 0
+    args = [toolchain._ESPTOOL_BIN, "--port", port, "write-flash", hex(otadata), str(boot_app0)]
+    for attempt in range(2):
+        lines: list[str] = []
+        with _flashing():
+            rc, held = yield from _fbuild_attempt(f"{label} · select program slot", args, lines)
+        busy = any("access is denied" in line.lower() or "port is busy" in line.lower() for line in lines)
+        if rc == 0 or not busy or attempt:
+            break
+        # fbuild's idle daemon can keep the port of its last flash open.
+        toolchain._stop_fbuild_daemon()
+    yield from held
+    return rc
+
+
+def _has_second_slot(table: bytes) -> bool:
+    return any(table[start:start + 4] == _ESP32_PARTITION_MAGIC + b"\x00\x11"
+               for start in range(0, len(table), _ESP32_PARTITION_ENTRY))
+
+
 def _merge_flash_image(parts: list[tuple[int, bytes]]) -> bytes:
     """One image to flash at 0x0: each part at its offset, gaps 0xFF (erased
     flash), as `esptool merge_bin` writes it. Overlapping parts raise."""
@@ -2329,7 +2447,7 @@ def _collect_fbuild_export(env: str, fqbn: str, out_dir: Path):
     """Put the image to export from fbuild's output folder for `env` into
     `out_dir`, yielding any log line. fbuild builds in place, so the artifacts
     are fetched rather than directed there. Runs under the build lock."""
-    built = toolchain._FBUILD_PROJECT_DIR / ".fbuild" / "build" / env / "release"
+    built = _fbuild_output_dir(env)
     if not built.is_dir():
         return
     if env.startswith("esp32_"):
@@ -2484,6 +2602,7 @@ async def upload_show(
     "usbCdcOnBoot"} where `paths[i]` is the SD destination for `files[i]`
     (e.g. "/music/song.mp3", "/shows/song.show") and the optional hardware
     fields carry the same Board-node target facts as an ordinary upload.
+    "network" replaces "port" as it does there, for a player with no files.
 
     The player carries the file-receive protocol itself, so this is one build
     and one flash. It used to be three: a pre-flight compile, a whole separate
@@ -2505,6 +2624,14 @@ async def upload_show(
     fqbn = (info.get("fqbn") or toolchain._DEFAULT_FQBN).strip()
     engine = toolchain._engine_for_board(fqbn, player)
     port = (info.get("port") or "").strip()
+    try:
+        network = _network_target(info, player)
+        if network and files:
+            raise ValueError("the SD card's files are written over USB: choose the board's USB port")
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    if network:
+        port = ""
     flash_mb = toolchain._flash_mb_from(info)
     usb_cdc = toolchain._usb_cdc_from(info)
     if port and streaming._stream_active() and streaming._stream_port == port:
@@ -2531,18 +2658,20 @@ async def upload_show(
         build cache and an ordinary sketch's never displace each other — they
         are different programs that happen to be built by the same helper."""
         use_port = port if target_port is None else target_port
+        over_network = {"network": network} if network else {}
         if engine == "fbuild":
-            return (yield from _compile_upload_fbuild(label, ino, fqbn, use_port, flash_mb, usb_cdc))
+            return (yield from _compile_upload_fbuild(
+                label, ino, fqbn, use_port, flash_mb, usb_cdc, **over_network))
         yield from _engine_switch_lines(fqbn, ino)
         workspace = PLAYER_SKETCH if label == "Player" else label.split()[0].lower()
         return (yield from _compile_upload_in_workspace(
             label, workspace, ino, fqbn, use_port, usb_cdc=usb_cdc,
-            flash_mb=flash_mb))
+            flash_mb=flash_mb, **over_network))
 
     transferring = {"port_held": False}
 
     def stream():
-        if not port:
+        if not port and not network:
             yield "[error] a serial port is required to write the SD card\n"
             return
         # Flash the player first, then push the files through it.
@@ -2559,8 +2688,8 @@ async def upload_show(
         # It also means a failed transfer is now cheap to retry — the board
         # is already running the receiver, so nothing needs rebuilding.
         rc, phase = yield from _build_flash("Player", player)
-        if rc == toolchain._BUILD_CANCELLED or phase == "busy":
-            # Cancel already said so; busy compiled nothing.
+        if rc == toolchain._BUILD_CANCELLED or phase == "busy" or (rc != 0 and phase == "wireless"):
+            # Cancel and a wireless failure already said so; busy compiled nothing.
             yield from _upload_result_lines(rc, phase, port)
             return
         if rc != 0:

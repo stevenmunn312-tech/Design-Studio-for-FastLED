@@ -55,7 +55,8 @@ import { Icon } from '../icons/Icon'
 import { controllerSettings } from '../../build/controllerSettings'
 import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { musicPlayerSource, resolveBuildMode } from '../../state/upload/buildMode'
-import { describePort } from '../../utils/portStatus'
+import { USB_ONLY_NOTE } from '../../utils/portStatus'
+import { useUploadPort } from '../../state/upload/useUploadPort'
 import { buildToolsOfflineHint } from '../../utils/buildTools'
 import DesktopDownloadNotice from './DesktopDownloadNotice'
 import { graphDrivesOutput, readinessLayers } from '../../utils/readinessLayers'
@@ -122,14 +123,14 @@ export default function MatrixOutputDeployPopup({
   const uploadTargets = useProjectStore((s) =>
     s.projects.find((project) => project.id === s.currentProjectId)?.uploadTargets)
   const {
-    helper, installedCores, selectedFqbn, selectedPort, ports, portsScanned, busy, runStartedAt, status, codeViewOpen,
+    helper, installedCores, selectedFqbn, selectedPort, busy, runStartedAt, status, codeViewOpen,
     refreshHelper, refreshPorts, installCore, activeOutputNodeId,
     openBoardPopup, openCliPopup, openCodeView, closeDeployPopup, openSetupWizard, runUpload, runLastUpload, runShowUpload, exportIno,
     exportPlatformio, exportBinary,
     cancelUpload, setEngine,
     cardReader, setCardReader,
   } = useUploadFields(
-    'helper', 'installedCores', 'selectedFqbn', 'selectedPort', 'ports', 'portsScanned',
+    'helper', 'installedCores', 'selectedFqbn', 'selectedPort',
     'busy', 'runStartedAt', 'status', 'codeViewOpen', 'refreshHelper', 'refreshPorts',
     'installCore', 'activeOutputNodeId', 'openBoardPopup', 'openCliPopup', 'openCodeView', 'closeDeployPopup',
     'openSetupWizard', 'runUpload', 'runLastUpload', 'runShowUpload', 'exportIno', 'exportPlatformio', 'exportBinary',
@@ -254,10 +255,7 @@ export default function MatrixOutputDeployPopup({
     customAssets.pending, customAssets.errors, customAssets.documents, customAssets.assets, customAssets.trusted, customAssets.groups,
     entries])
 
-  const port = useMemo(
-    () => describePort({ helper, selectedPort, ports, portsScanned }),
-    [helper, selectedPort, ports, portsScanned],
-  )
+  const { port, overNetwork } = useUploadPort()
   // "Board 2 · ESP32-S3 DevKit · COM7": which board is being built, once
   // there is more than one to tell apart.
   const boardPrefix = boards.length > 1 && activeBoard ? `${boardOrdinalLabel(boards, activeBoard.id)} · ` : ''
@@ -266,6 +264,8 @@ export default function MatrixOutputDeployPopup({
   const helperReady = !!helper
   const coreReady = !!board && (usingFbuild || installedCores.includes(board.core))
   const uploadReady = helperReady && activeEngineReady && coreReady && portDetected
+  // The tests and the Stream Receiver are flashed over USB alone.
+  const usbReady = uploadReady && !overNetwork
 
   // Every graph rule that blocks a build, in the one list validateGraph and
   // Graph Health read too. Assembling it here is what let rules go missing from
@@ -1131,10 +1131,10 @@ export default function MatrixOutputDeployPopup({
           <div className={styles.deployActions}>
           <button
             className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
-            disabled={!uploadReady || flashLocked || streaming}
+            disabled={!usbReady || flashLocked || streaming}
             onClick={handleFlashBlink}
             title={
-              !uploadReady && readinessIssues.length > 0
+              overNetwork ? USB_ONLY_NOTE : !uploadReady && readinessIssues.length > 0
                 ? readinessIssues.join('\n')
                 : `Flash a sketch that only blinks the board’s built-in LED and counts on the serial port (${BLINK_SERIAL_BAUD} baud). It uses no library, no wiring and nothing from the project, so it shows whether the build tools, cable, port and board work. It replaces what the board is running until the next upload.`
             }
@@ -1144,10 +1144,10 @@ export default function MatrixOutputDeployPopup({
 
           <button
             className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
-            disabled={!outputNode || !uploadReady || blockingErrors.length > 0 || flashLocked}
+            disabled={!outputNode || !usbReady || blockingErrors.length > 0 || flashLocked}
             onClick={handleFlashWiringTest}
             title={
-              !outputNode
+              overNetwork ? USB_ONLY_NOTE : !outputNode
                 ? 'Add an LED output to flash its wiring test'
                 : blockingErrors.length > 0
                 ? blockingErrors.join('\n')
@@ -1162,10 +1162,10 @@ export default function MatrixOutputDeployPopup({
           {isHub75 && (
             <button
               className={`${styles.wizardButtonBase} ${styles.exportBtn} ${styles.topologyBtn}`}
-              disabled={!uploadReady || flashLocked || streaming || blockingErrors.length > 0 || hub75TopologyErrors.length > 0}
+              disabled={!usbReady || flashLocked || streaming || blockingErrors.length > 0 || hub75TopologyErrors.length > 0}
               onClick={handleFlashHub75Topology}
               title={
-                hub75TopologyErrors.length > 0
+                overNetwork ? USB_ONLY_NOTE : hub75TopologyErrors.length > 0
                   ? hub75TopologyErrors.join('\n')
                   : blockingErrors.length > 0
                     ? blockingErrors.join('\n')
@@ -1198,9 +1198,9 @@ export default function MatrixOutputDeployPopup({
           <div className={styles.deployActions}>
           <button
             className={`${styles.wizardButtonBase} ${styles.exportBtn}`}
-            disabled={!outputNode || !canBuild || !uploadReady || flashLocked || streaming}
+            disabled={!outputNode || !canBuild || !usbReady || flashLocked || streaming}
             onClick={handleFlashReceiver}
-            title={!outputNode
+            title={overNetwork ? USB_ONLY_NOTE : !outputNode
               ? 'Add an LED output to use live frame streaming'
               : readinessIssues.length > 0
                 ? readinessIssues.join('\n')
@@ -1211,7 +1211,7 @@ export default function MatrixOutputDeployPopup({
 
           <button
             className={`${styles.wizardButtonBase} ${styles.exportBtn} ${streaming ? styles.streamBtnActive : ''}`}
-            disabled={!outputNode || !canBuild || busy || (checkingCapacity && !streaming) || streamStarting || !helperReady || !portDetected || (!streaming && !receiverReady)}
+            disabled={!outputNode || !canBuild || busy || (checkingCapacity && !streaming) || streamStarting || !helperReady || !portDetected || (!streaming && (overNetwork || !receiverReady))}
             onClick={handleToggleStream}
             title={
               !outputNode
@@ -1220,6 +1220,8 @@ export default function MatrixOutputDeployPopup({
                 ? 'Stop pushing live preview frames to the board'
                 : !helperReady
                   ? 'Start the build tools to enable live streaming'
+                  : overNetwork
+                    ? USB_ONLY_NOTE
                   : !portDetected
                     ? port.detail
                     : !receiverReady

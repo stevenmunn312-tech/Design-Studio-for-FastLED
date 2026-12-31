@@ -7,6 +7,7 @@
 import { splitSketchBundle } from '../codegen/sketchBundle'
 import type { SavedPattern } from '../state/patterns/patternLibrary'
 import type { SavedProject } from '../state/projectStore'
+import type { WirelessTarget } from '../state/peripherals/wirelessUpdates'
 import { withSaveFormat } from '../state/saveFormat'
 import { EMBEDDED } from './embedMode'
 import { HelperRefusedError } from './helperRefusedError'
@@ -493,11 +494,13 @@ export async function uploadSketch(
   flashMb?: number,
   usbCdcOnBoot?: boolean,
   reuseCompiled?: boolean,
+  /** Send the program over the network instead of through `port`. */
+  network?: WirelessTarget,
 ): Promise<void> {
   const res = await helperRequest(`/api/upload`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...sketchBody(code), fqbn, port, flashMb, usbCdcOnBoot, reuseCompiled }),
+    body: JSON.stringify({ ...sketchBody(code), fqbn, port, flashMb, usbCdcOnBoot, reuseCompiled, network }),
     signal,
   })
   await pipeStream(res, onLog)
@@ -641,6 +644,8 @@ export async function uploadShow(
   opts: {
     fqbn: string
     port: string
+    /** Send the player over the network instead of through `port`. */
+    network?: WirelessTarget
     player: string
     files: ShowUploadFile[]
     flashMb?: number
@@ -653,6 +658,7 @@ export async function uploadShow(
   form.append('meta', JSON.stringify({
     fqbn: opts.fqbn,
     port: opts.port,
+    network: opts.network,
     paths: opts.files.map((f) => f.path),
     flashMb: opts.flashMb,
     usbCdcOnBoot: opts.usbCdcOnBoot,

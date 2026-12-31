@@ -31,6 +31,14 @@ share link, migrating it where a shape has changed.
   as the show moves on. The broker's address and login are kept on this computer
   with the Wi-Fi, never in the project or a share link. The link to the broker is
   unencrypted, and the light has no colour control.
+- **Wireless updates** (experimental) upload to an ESP32 or ESP8266 over your own
+  network, for a board that is awkward to reach with a cable. Turn it on in the
+  Board's Network settings, upload once over USB, then choose **Over the network**
+  as the port. Normal sketches, slideshows and the Music Player all take updates,
+  the LEDs go dark while one arrives, and a failed transfer keeps the old program.
+  It is off by default and has its own password, kept on this computer and never
+  in the project. The program crosses the network unencrypted with the Wi-Fi
+  password inside it, so use it only on a network you trust.
 - The Stereo VU Meter's **Enabled** and **Brightness** can be wired, so a Toggle
   switches the rails and a knob dims them, in the preview and on the board.
 - **Export PlatformIO** (experimental), on the Upload tab beside Export .ino,
@@ -165,6 +173,12 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- An Internet Radio Music Player with no stations on the node, taking them from the
+  card or the phone page, now compiles. The sketch stopped at `RADIO_BUILTIN`.
+- Export Binary with fbuild could hand out an older build, or fail, on a PC with
+  Windows long paths off, which is the default.
+- Uploading to an ESP32 DOIT DevKit V1 with Arduino CLI no longer stops with
+  "invalid option 'PartitionScheme'".
 - A starter opened as a new project takes pins for the board that project
   opens on. Parts such as a screen were given an ESP32-S3's pins while the
   project opened on the classic ESP32, which blocked the upload, and the

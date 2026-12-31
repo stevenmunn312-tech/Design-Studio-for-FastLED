@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { WIRELESS_UPDATE_MARKER } from '../../peripherals/wirelessUpdateCpp'
 import { BUILD_BOARDS, type PlatformioBoard } from '../platformioBoards'
 import {
   FASTLED, FASTLED_BUILD_FLAGS, LIBRARY_RULES, LVGL_CONF_FLAG, libraryArchiveUrl,
 } from '../platformioLibraries'
 import { LVGL_FONT_SIZES, LVGL_INCLUDE, LVGL_WIDGET_MODULES, LV_CONF_TEXT } from '../lvglConfig'
-import { ESP32_PLATFORM, platformioProject } from '../platformioProject'
+import { ESP32_PLATFORM, OTA_PARTITIONS, platformioProject } from '../platformioProject'
 
 /**
  * An exported PlatformIO project repeats what the helper builds with: the
@@ -81,12 +82,13 @@ function mirrored(fqbn: string, meta: PythonDict): PlatformioBoard {
   // The `arduino_*` keys are arduino-cli menu options and never reach PlatformIO.
   onlyKeys(meta, [
     'platform', 'board', 'usb_cdc', 'build_flags', 'flash_variants', 'psram_memory_type',
-    'arduino_board', 'arduino_huge_app', 'arduino_options',
+    'arduino_board', 'arduino_huge_app', 'arduino_options', 'arduino_ota_scheme', 'flash_size',
   ], fqbn)
   return {
     platform: meta.platform as string,
     board: meta.board as string,
     ...(meta.usb_cdc ? { usbCdc: true } : {}),
+    ...(meta.flash_size ? { flashSize: meta.flash_size as string } : {}),
     ...(meta.build_flags ? { buildFlags: meta.build_flags as string[] } : {}),
     ...(meta.flash_variants ? {
       flashVariants: mapValues(meta.flash_variants, (flash, key) => {
@@ -131,6 +133,23 @@ describe('the board table and the helper', () => {
     expect(ESP32_PLATFORM).toBe(pinned)
     // The flag an ESP32 environment gets beside the platform.
     expect(toolchain).toContain('"-DCORE_DEBUG_LEVEL=0"')
+  })
+
+  it('gives a sketch that takes wireless updates two program slots', () => {
+    expect(OTA_PARTITIONS).toEqual(JSON.parse(
+      sourceBlock(/^_OTA_PARTITIONS = (\{[^}\n]*\})$/m, '_OTA_PARTITIONS'),
+    ))
+    expect(WIRELESS_UPDATE_MARKER.startsWith(constant('_WIRELESS_MARKER'))).toBe(true)
+    const partitions = (code: string, fqbn: string, flashMb?: number) => /partitions = (.*)/.exec(
+      platformioProject({ code, fqbn, flashMb, appVersion: '0.0.0' })!.files['platformio.ini'],
+    )?.[1]
+    const wireless = `${WIRELESS_UPDATE_MARKER}\n${SKETCH}`
+    expect(partitions(SKETCH, 'esp32:esp32:esp32')).toBe('huge_app.csv')
+    expect(partitions(wireless, 'esp32:esp32:esp32')).toBe('min_spiffs.csv')
+    expect(partitions(wireless, 'esp32:esp32:esp32s3', 16)).toBe('default_16MB.csv')
+    expect(partitions(wireless, 'esp32:esp32:esp32s3:PSRAM=opi')).toBe('default_16MB.csv')
+    expect(partitions(wireless, 'esp32:esp32:adafruit_feather_esp32_v2')).toBe('default_8MB.csv')
+    expect(partitions(wireless, 'esp8266:esp8266:d1_mini')).toBeUndefined()
   })
 
   it('reads the PSRAM menu option of an FQBN as the helper does', () => {

@@ -459,6 +459,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     staticGateway: 'gateway',
     staticSubnet: 'subnet mask',
     staticDns: 'DNS',
+    wirelessUpdates: 'wireless updates',
   },
   SliceTiling: {
     bits: 'pattern A',

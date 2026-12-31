@@ -1491,6 +1491,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     staticGateway: 'Router address on the same network, for example 192.168.1.1.',
     staticSubnet: 'Network mask, almost always 255.255.255.0.',
     staticDns: 'Name server address; leave empty to use the gateway.',
+    wirelessUpdates: 'Lets this board take new sketches over the network, after one more upload over USB. The sketch then joins the network even when nothing else in it does, and an ESP32 is laid out for two programs, so each has less room. Offered for ESP32 and ESP8266 boards with Wi-Fi.',
   },
   I2cMultiplexer: {
     partId: 'Which multiplexer board this is. Its chip decides how many channels it has.',

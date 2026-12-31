@@ -683,8 +683,12 @@ _PIO_BOARDS: dict[str, dict] = {
     # 30-pin DOIT DevKit v1 (ESP32-WROOM-32D, silk "ESP-32D"). Same classic
     # ESP32 silicon as `esp32dev` above, but PlatformIO ships a dedicated board
     # definition for it, so use that rather than aliasing to the generic one.
-    # No PSRAM: WROOM-32D modules carry none.
-    "esp32:esp32:esp32doit-devkit-v1": {"platform": "espressif32", "board": "esp32doit-devkit-v1"},
+    # No PSRAM: WROOM-32D modules carry none. The Arduino core's own entry has no
+    # partition menu, so arduino-cli refused every build for it; the generic
+    # classic ESP32 is the same module and has one.
+    "esp32:esp32:esp32doit-devkit-v1": {
+        "platform": "espressif32", "board": "esp32doit-devkit-v1", "arduino_board": "esp32:esp32:esp32",
+    },
     # Wireless-Tag WT32-ETH01: classic ESP32 with a LAN8720A on its EMAC.
     # The core's board definition and PlatformIO's both carry the 4 MB flash.
     "esp32:esp32:wt32-eth01": {"platform": "espressif32", "board": "wt32-eth01"},
@@ -703,7 +707,7 @@ _PIO_BOARDS: dict[str, dict] = {
     # numbering (and its PlatformIO equivalent). Its partition menu has no
     # huge_app, so keep the board's own 16MB table.
     "esp32:esp32:nano_nora": {
-        "platform": "espressif32", "board": "arduino_nano_esp32",
+        "platform": "espressif32", "board": "arduino_nano_esp32", "flash_size": "16MB",
         "build_flags": ["-DBOARD_USES_HW_GPIO_NUMBERS"],
         "arduino_options": {"PinNumbers": "byGPIONumber", "PartitionScheme": "default"},
     },
@@ -759,17 +763,18 @@ _PIO_BOARDS: dict[str, dict] = {
     # needs a variant here. The UNO R4 Minima stays on arduino-cli: a FastLED
     # sketch still compiles the core's WiFiS3 on 2.5.61 (runbook §18).
     "esp32:esp32:XIAO_ESP32C3": {"platform": "espressif32", "board": "seeed_xiao_esp32c3"},
-    "esp32:esp32:XIAO_ESP32C6": {"platform": "espressif32", "board": "seeed_xiao_esp32c6"},
+    "esp32:esp32:XIAO_ESP32C6": {"platform": "espressif32", "board": "seeed_xiao_esp32c6", "arduino_ota_scheme": "default"},
     # The Arduino core gives these two boards no "Huge APP" partition menu entry.
     "esp32:esp32:adafruit_feather_esp32_v2": {
         "platform": "espressif32", "board": "adafruit_feather_esp32_v2", "arduino_huge_app": False,
+        "flash_size": "8MB",
     },
     "esp32:esp32:adafruit_feather_esp32s2": {"platform": "espressif32", "board": "adafruit_feather_esp32s2"},
     "esp32:esp32:adafruit_feather_esp32s3": {"platform": "espressif32", "board": "adafruit_feather_esp32s3"},
     "esp32:esp32:adafruit_qtpy_esp32s2": {"platform": "espressif32", "board": "adafruit_qtpy_esp32s2"},
-    "esp32:esp32:lolin_c3_mini": {"platform": "espressif32", "board": "lolin_c3_mini"},
-    "esp32:esp32:lolin_s2_mini": {"platform": "espressif32", "board": "lolin_s2_mini"},
-    "esp32:esp32:lolin_s3": {"platform": "espressif32", "board": "lolin_s3", "arduino_huge_app": False},
+    "esp32:esp32:lolin_c3_mini": {"platform": "espressif32", "board": "lolin_c3_mini", "arduino_ota_scheme": "default"},
+    "esp32:esp32:lolin_s2_mini": {"platform": "espressif32", "board": "lolin_s2_mini", "arduino_ota_scheme": "default"},
+    "esp32:esp32:lolin_s3": {"platform": "espressif32", "board": "lolin_s3", "arduino_huge_app": False, "flash_size": "16MB"},
     "esp8266:esp8266:d1": {"platform": "espressif8266", "board": "d1"},
     "esp8266:esp8266:huzzah": {"platform": "espressif8266", "board": "huzzah"},
     "rp2040:rp2040:rpipico2w": {"platform": "raspberrypi", "board": "rpipico2w"},
@@ -792,6 +797,28 @@ _PIO_BOARDS: dict[str, dict] = {
 
 # arduino-cli's FQBN "menu option" suffix (e.g. `PSRAM=opi`) -> our PSRAM id.
 _FQBN_PSRAM_VALUES = {"opi": "opi", "enabled": "qspi"}
+
+# ── Wireless updates ──────────────────────────────────────────────────────────
+# A sketch that takes new programs over the network needs a flash layout with
+# two program slots. The sketch says so itself, with the port it listens on
+# (`WIRELESS_UPDATE_MARKER`, src/codegen/peripherals/wirelessUpdateCpp.ts), so a
+# capacity check, an upload and an export all pick the same layout.
+_WIRELESS_MARKER = "#define FLS_WIRELESS_UPDATE_PORT "
+
+# The two-slot table for each flash size; a 4 MB module, or one whose size
+# nobody recorded, gets the first. An ESP8266 needs none: its core puts the new
+# program in whatever flash is free.
+_OTA_PARTITIONS = {"4MB": "min_spiffs.csv", "8MB": "default_8MB.csv", "16MB": "default_16MB.csv"}
+
+
+def _takes_wireless_updates(ino: str) -> bool:
+    return _WIRELESS_MARKER in ino
+
+
+def _wireless_env(env: str | None, ino: str) -> str | None:
+    """The fbuild env for this sketch: the board's own, or its two-slot twin."""
+    return f"{env}_ota" if env and env.startswith("esp32_") and _takes_wireless_updates(ino) else env
+
 
 _fbuild_project_ready = False
 
@@ -1013,7 +1040,7 @@ def _usb_cdc_from(payload: dict) -> bool:
 
 
 def _arduino_fqbn(
-    fqbn: str, flash_mb: int | None = None, usb_cdc: bool = False,
+    fqbn: str, flash_mb: int | None = None, usb_cdc: bool = False, wireless: bool = False,
 ) -> str:
     """Resolve the physical ESP32 module into Arduino menu options.
 
@@ -1027,6 +1054,9 @@ def _arduino_fqbn(
     A board whose arduino-cli id differs from the app's (``arduino_board``)
     is renamed here, with the menu values that select it (``arduino_options``),
     such as the ``pnum`` STM32duino needs to know the chip.
+
+    ``wireless`` asks for two program slots (`_takes_wireless_updates`). Every
+    scheme a board or module names for itself already has two.
     """
     base, psram_id = _parse_fqbn(fqbn)
     meta = _PIO_BOARDS.get(base)
@@ -1036,7 +1066,7 @@ def _arduino_fqbn(
     parts = fqbn.split(":", 3)
     options = parts[3].split(",") if len(parts) == 4 and parts[3] else []
 
-    # The Player is intentionally a USB-flashed, non-OTA image. Match fbuild's
+    # A sketch without wireless updates is flashed over USB alone. Match fbuild's
     # huge_app.csv default so audio-heavy ESP32 sketches are not constrained by
     # Arduino's 1.31 MB dual-OTA slot. A physical flash/PSRAM variant below may
     # replace this with the board core's size-specific menu choice.
@@ -1049,7 +1079,7 @@ def _arduino_fqbn(
             meta["flash_variants"][flash_mb].get("arduino_options", {}))
     if (meta.get("platform") == "espressif32" and "PartitionScheme" not in resolved
             and meta.get("arduino_huge_app", True)):
-        resolved["PartitionScheme"] = "huge_app"
+        resolved["PartitionScheme"] = meta.get("arduino_ota_scheme", "min_spiffs") if wireless else "huge_app"
     if usb_cdc and meta.get("usb_cdc"):
         resolved["CDCOnBoot"] = "cdc"
 
@@ -1158,8 +1188,8 @@ def _write_fbuild_ini() -> None:
         # music-sync Player sketch (ESP32-audioI2S's codec support pushes it well
         # past 1.7MB) doesn't fit, and esptool writes the oversized image anyway —
         # the failure only shows up as a bootloader "Image length ... doesn't fit
-        # in partition length 1310720" boot loop, with no build-time error. This
-        # app always flashes fresh over USB (no OTA), so trade the second OTA
+        # in partition length 1310720" boot loop, with no build-time error. A
+        # sketch without wireless updates needs one slot, so trade the second OTA
         # slot and some of the unused SPIFFS region for one ~3MB app partition
         # (`huge_app.csv`, the same table Arduino IDE's "Huge APP" option uses)
         # instead. PSRAM variants below already set their own larger table.
@@ -1173,36 +1203,39 @@ def _write_fbuild_ini() -> None:
         # and flash variants rather than multiplying them out by hand.
         cdc_choices = (False, True) if meta.get("usb_cdc") else (False,)
 
-        def env_block(psram_id, flash_mb, extra_flags=(), extra_lines=()):
+        def env_block(psram_id, flash_mb, partitions, flash_size=None, extra_flags=(), extra_lines=()):
             block = []
+            ota_table = _OTA_PARTITIONS[flash_size or meta.get("flash_size", "4MB")]
             for cdc in cdc_choices:
                 flags = [*base_flags, *extra_flags,
                          *(["-DARDUINO_USB_CDC_ON_BOOT=1"] if cdc else [])]
-                block += [
-                    f"[env:{_env_id(base_fqbn, psram_id, flash_mb, cdc)}]",
-                    f"platform = {_FBUILD_ESP32_PLATFORM if is_esp32 else meta['platform']}",
-                    f"board = {meta['board']}",
-                    "framework = arduino",
-                    *([f"build_flags = {' '.join(flags)}"] if flags else []),
-                    *extra_lines, "",
-                ]
+                for wireless in (False, True) if is_esp32 else (False,):
+                    block += [
+                        f"[env:{_env_id(base_fqbn, psram_id, flash_mb, cdc)}{'_ota' if wireless else ''}]",
+                        f"platform = {_FBUILD_ESP32_PLATFORM if is_esp32 else meta['platform']}",
+                        f"board = {meta['board']}",
+                        "framework = arduino",
+                        *([f"build_flags = {' '.join(flags)}"] if flags else []),
+                        *extra_lines,
+                        *([f"board_build.partitions = {ota_table if wireless else partitions}"] if is_esp32 else []),
+                        "",
+                    ]
             return block
 
         lines += env_block(
-            None, None,
-            extra_lines=["board_build.partitions = huge_app.csv"] if is_esp32 else [],
+            None, None, "huge_app.csv",
         )
         # One env per flash size the board is actually sold in, so a bigger
         # module is measured and partitioned against its own flash rather than
         # the stock board id's. Declared per board (see `flash_variants`) rather
         # than assumed for every size: the manifest has to match the part.
         for flash_mb, flash_meta in meta.get("flash_variants", {}).items():
-            lines += env_block(None, flash_mb, extra_lines=[
+            lines += env_block(None, flash_mb, flash_meta["partitions"], flash_meta["flash_size"], extra_lines=[
                 f"board_upload.flash_size = {flash_meta['flash_size']}",
-                f"board_build.partitions = {flash_meta['partitions']}",
             ])
         for psram_id, psram_meta in meta.get("psram_memory_type", {}).items():
-            lines += env_block(psram_id, None, extra_flags=["-DBOARD_HAS_PSRAM"], extra_lines=[
+            lines += env_block(psram_id, None, psram_meta["partitions"], psram_meta["flash_size"],
+                               extra_flags=["-DBOARD_HAS_PSRAM"], extra_lines=[
                 # Use the common PlatformIO/fbuild override, not the older
                 # Arduino-nested spelling. PlatformIO accepts both, but fbuild
                 # 2.5.18 strips `board_build.arduino.memory_type` to the
@@ -1223,7 +1256,6 @@ def _write_fbuild_ini() -> None:
                 *([f"board_build.flash_mode = {psram_meta['flash_mode']}",
                    f"board_build.f_flash = {psram_meta['f_flash']}"]
                   if psram_meta.get("flash_mode") else []),
-                f"board_build.partitions = {psram_meta['partitions']}",
             ])
     _FBUILD_INI_PATH.write_text("\n".join(lines), encoding="utf-8")
 

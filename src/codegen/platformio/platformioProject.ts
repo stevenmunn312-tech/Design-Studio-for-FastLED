@@ -1,4 +1,5 @@
 import { splitSketchBundle } from '../sketchBundle'
+import { WIRELESS_UPDATE_MARKER } from '../peripherals/wirelessUpdateCpp'
 import { PLATFORM_RELEASES, baseFqbn, platformioBoard, type PlatformioBoard } from './platformioBoards'
 import { FASTLED_BUILD_FLAGS, libraryArchiveUrl, sketchLibraries, type PinnedLibrary } from './platformioLibraries'
 import { LVGL_INCLUDE, lvConfForSketch } from './lvglConfig'
@@ -106,6 +107,13 @@ interface ModuleChoice {
   psramId?: string
   flashMb?: number
   usbCdc: boolean
+  /** The sketch takes new programs over the network, so it needs two program slots. */
+  wireless: boolean
+}
+
+/** The two-slot table for each flash size, as the helper picks it (`_OTA_PARTITIONS`). */
+export const OTA_PARTITIONS: Record<string, string> = {
+  '4MB': 'min_spiffs.csv', '8MB': 'default_8MB.csv', '16MB': 'default_16MB.csv',
 }
 
 /**
@@ -116,10 +124,11 @@ interface ModuleChoice {
  */
 function moduleChoice(board: PlatformioBoard, request: PlatformioProjectRequest): ModuleChoice {
   const usbCdc = request.usbCdcOnBoot === true && board.usbCdc === true
+  const wireless = request.code.includes(WIRELESS_UPDATE_MARKER)
   const psramId = fqbnPsramId(request.fqbn)
-  if (psramId && board.psram?.[psramId]) return { psramId, usbCdc }
-  if (request.flashMb && board.flashVariants?.[request.flashMb]) return { flashMb: request.flashMb, usbCdc }
-  return { usbCdc }
+  if (psramId && board.psram?.[psramId]) return { psramId, usbCdc, wireless }
+  if (request.flashMb && board.flashVariants?.[request.flashMb]) return { flashMb: request.flashMb, usbCdc, wireless }
+  return { usbCdc, wireless }
 }
 
 /**
@@ -131,26 +140,31 @@ function moduleChoice(board: PlatformioBoard, request: PlatformioProjectRequest)
  * module then starts with no PSRAM. A build with the plain key alone was
  * seen to compile against `dio_qspi` in PlatformIO.
  */
-function psramLines(board: PlatformioBoard, psramId: string): string[] {
+function psramLines(board: PlatformioBoard, psramId: string, wireless: boolean): string[] {
   const psram = board.psram![psramId]
   return [
     `board_build.arduino.memory_type = ${psram.memoryType}`,
     `board_build.memory_type = ${psram.memoryType}`,
     `board_upload.flash_size = ${psram.flashSize}`,
     ...(psram.flashMode ? [`board_build.flash_mode = ${psram.flashMode}`, `board_build.f_flash = ${psram.fFlash}`] : []),
-    `board_build.partitions = ${psram.partitions}`,
+    `board_build.partitions = ${wireless ? OTA_PARTITIONS[psram.flashSize] : psram.partitions}`,
   ]
 }
 
 function boardLines(board: PlatformioBoard, choice: ModuleChoice): string[] {
-  if (choice.psramId) return psramLines(board, choice.psramId)
+  if (choice.psramId) return psramLines(board, choice.psramId, choice.wireless)
   if (choice.flashMb) {
     const flash = board.flashVariants![choice.flashMb]
-    return [`board_upload.flash_size = ${flash.flashSize}`, `board_build.partitions = ${flash.partitions}`]
+    return [
+      `board_upload.flash_size = ${flash.flashSize}`,
+      `board_build.partitions = ${choice.wireless ? OTA_PARTITIONS[flash.flashSize] : flash.partitions}`,
+    ]
   }
+  if (board.platform !== 'espressif32') return []
   // One 3 MB application slot instead of the stock table's two 1.3 MB OTA
-  // slots: a project built this way is flashed over USB.
-  return board.platform === 'espressif32' ? ['board_build.partitions = huge_app.csv'] : []
+  // slots, unless the sketch takes updates over the network.
+  const partitions = choice.wireless ? OTA_PARTITIONS[board.flashSize ?? '4MB'] : 'huge_app.csv'
+  return [`board_build.partitions = ${partitions}`]
 }
 
 /**
