@@ -63,14 +63,35 @@ export function webRemotePageRevision(html: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0')
 }
 
+/**
+ * The page's background and screens as markup. `image` answers for each pack
+ * image drawn, in the order the page first draws it.
+ */
+export function drawPhonePage(
+  design: DisplayDocument,
+  controls: readonly WebRemoteControl[],
+  image: PhonePageDrawing['image'],
+) {
+  // Theme colours are written into the style, so they are made colours again
+  // here however the document arrived.
+  const document = { ...design, theme: normalizeDisplayTheme(design.theme) }
+  const parts = new Set<PhonePagePart>()
+  const page: PhonePageDrawing = { document, controls, parts, image }
+  const { background } = document.theme
+  const backdrop = background.kind === 'image' ? image(background.assetId) : null
+  const screens = displayScreens(document).map((screen, index) => (
+    `<section aria-label="${escapeHtml(screen.name)}" tabindex="-1"${index > 0 ? ' hidden' : ''}>\n`
+    + screenWidgets(document, screen.id).map((widget) => phoneWidgetHtml(widget, page)).filter(Boolean).join('\n')
+    + '\n</section>'
+  ))
+  return { document, parts, backdrop, screens }
+}
+
 export function phonePageHtml(
   title: unknown,
   controls: readonly WebRemoteControl[],
   { document: design, art }: PhonePageDesign,
 ): string {
-  // Theme colours are written into the style, so they are made colours again
-  // here however the document arrived.
-  const document = { ...design, theme: normalizeDisplayTheme(design.theme) }
   const images: string[] = []
   const names = new Map<string, string>()
   const image = (assetId: unknown): string | null => {
@@ -82,15 +103,7 @@ export function phonePageHtml(
     images.push(svgDataUri(art[assetId]))
     return name
   }
-  const parts = new Set<PhonePagePart>()
-  const page: PhonePageDrawing = { document, controls, parts, image }
-  const { background } = document.theme
-  const backdrop = background.kind === 'image' ? image(background.assetId) : null
-  const screens = displayScreens(document).map((screen, index) => (
-    `<section aria-label="${escapeHtml(screen.name)}" tabindex="-1"${index > 0 ? ' hidden' : ''}>\n`
-    + screenWidgets(document, screen.id).map((widget) => phoneWidgetHtml(widget, page)).filter(Boolean).join('\n')
-    + '\n</section>'
-  ))
+  const { document, parts, backdrop, screens } = drawPhonePage(design, controls, image)
   const height = phoneCanvasHeight(document.designSize.height)
   const html = [
     '<!doctype html>',

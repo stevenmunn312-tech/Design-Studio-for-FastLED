@@ -1,11 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearPatternContentTrustForTests } from '../../state/patterns/patternTrust'
 import { useCustomDisplayAssets } from '../useCustomDisplayAssets'
 import { useGraphStore, type StudioNode, type StudioEdge } from '../../state/graphStore'
 import { createDisplayDocument } from '../../state/displays/displayEditor'
 import { bakeCustomDisplayAssets, type BakedCustomDisplayAssets } from '../../utils/bakeCustomDisplayAssets'
 import { customDisplayAssetRequests, type BakedCustomDisplayAsset } from '../../state/displays/customDisplayResources'
+import { createPhoneDocument } from '../../state/displays/phoneDocument'
 
 vi.mock('../../utils/bakeCustomDisplayAssets', () => ({ bakeCustomDisplayAssets: vi.fn() }))
 
@@ -193,5 +194,77 @@ describe('firmware display asset preparation', () => {
     await waitFor(() => expect(result.current.pending).toBe(false))
     expect(result.current.errors).toEqual([])
     expect(bakeCustomDisplayAssets).toHaveBeenCalledTimes(1)
+  })
+
+  describe('a Web Remote page design', () => {
+    const remote = (displayId: string) => ({ ...screenNode, id: 'remote', data: { ...screenNode.data,
+      nodeType: 'WebRemoteInput', label: 'Web Remote', properties: { displayId } } }) as StudioNode
+    const remoteNodes = [remote('page')]
+    const SVG = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+    const page = (assetId = 'icon:power') => {
+      const document = createPhoneDocument('page', [])
+      document.widgets = assetId ? [{ id: 'art', type: 'Image/Icon', label: 'Art',
+        bounds: { x: 0, y: 0, width: 48, height: 48 }, properties: { assetId } }] : []
+      return document
+    }
+    const serve = (body: string) => {
+      const fetchMock = vi.fn(async () => new Response(body))
+      vi.stubGlobal('fetch', fetchMock)
+      return fetchMock
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('loads its art as SVG text, not through the panel raster path', async () => {
+      serve(SVG)
+      useGraphStore.setState({ displayDocuments: { page: page(), unused: { ...page(), displayId: 'unused' } } })
+      const { result, rerender } = renderHook(() => useCustomDisplayAssets(remoteNodes, true, edges))
+      expect(result.current.pending).toBe(true)
+      expect(result.current.phoneArt).toEqual({})
+      await waitFor(() => expect(result.current.pending).toBe(false))
+      expect(result.current.phoneArt).toEqual({ page: { 'icon:power': SVG } })
+      expect(result.current.assets).toEqual({})
+      expect(bakeCustomDisplayAssets).not.toHaveBeenCalled()
+      const art = result.current.phoneArt
+      rerender()
+      expect(result.current.phoneArt).toBe(art)
+    })
+
+    it('holds a build on art that did not load, and retries it', async () => {
+      serve('<!doctype html>')
+      useGraphStore.setState({ displayDocuments: { page: page() } })
+      const { result } = renderHook(() => useCustomDisplayAssets(remoteNodes, true, edges))
+      await waitFor(() => expect(result.current.pending).toBe(false))
+      expect(result.current.errors).toEqual(['Web Remote: Could not load Power: the file is not an SVG image'])
+      expect(result.current.phoneArt).toEqual({})
+      serve(SVG)
+      act(() => result.current.retry())
+      await waitFor(() => expect(result.current.phoneArt).toEqual({ page: { 'icon:power': SVG } }))
+      expect(result.current.errors).toEqual([])
+    })
+
+    it('waits for trust once for panels and pages alike', () => {
+      const fetchMock = serve(SVG)
+      clearPatternContentTrustForTests()
+      useGraphStore.setState({ displayDocuments: { document: documentWithArt(), page: page() },
+        trusted: false, nodes: [{ id: 'untrusted-code', type: 'studioNode', position: { x: 0, y: 0 }, data: { label: 'Code', nodeType: 'Code', category: 'logic', properties: { code: 'from elsewhere' }, inputs: [], outputs: [] } }] as never })
+      const both = [...nodes, ...remoteNodes]
+      const { result } = renderHook(() => useCustomDisplayAssets(both, true, edges))
+      expect(result.current.errors).toEqual(['Display images are waiting until you trust this project.'])
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('is ready at once without art, and fetches nothing when not building', () => {
+      const fetchMock = serve(SVG)
+      useGraphStore.setState({ displayDocuments: { page: page('') } })
+      const bare = renderHook(() => useCustomDisplayAssets(remoteNodes, true, edges))
+      expect(bare.result.current.pending).toBe(false)
+      expect(bare.result.current.phoneArt).toEqual({ page: {} })
+      bare.unmount()
+      useGraphStore.setState({ displayDocuments: { page: page() } })
+      const off = renderHook(() => useCustomDisplayAssets(remoteNodes, false, edges))
+      expect(off.result.current.pending).toBe(false)
+      expect(off.result.current.phoneArt).toEqual({})
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
   })
 })
