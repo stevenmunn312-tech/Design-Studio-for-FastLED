@@ -27,8 +27,9 @@ import {
   webRemoteStateRange,
   webRemoteTitle,
 } from './webRemote'
+import { WEB_REMOTE_DIAL_JS, WEB_REMOTE_DIAL_STYLE, webRemoteDialSvg } from './webRemoteDialJs'
 import { displayPickerTone } from '../displays/displayRegistry'
-import { logTravelPosition, RANGE_SCALE_LOG_JS, RANGE_TRAVEL_STEPS } from '../rangeScale'
+import { logTravelPosition, rangePosition, RANGE_SCALE_LOG_JS, RANGE_TRAVEL_STEPS } from '../rangeScale'
 
 /** HTML text or a double-quoted attribute value. */
 export function escapeHtml(value: unknown): string {
@@ -86,6 +87,13 @@ function controlHtml(control: WebRemoteControl, index: number): string {
         return `${head} data-ui="step"><span class="l">${label}</span>${value}`
           + `<span class="s"><button class="m" type="button" data-d="-1" aria-label="Decrease ${label}">&minus;</button>`
           + `<button class="m" type="button" data-d="1" aria-label="Increase ${label}">+</button></span></section>`
+      }
+      // A Dial is a ring with its number inside, a slider to a screen reader.
+      if (control.type === 'Dial') {
+        return `${head} data-ui="dial"${range.scale === 'log' ? ' data-g="1"' : ''}><span class="l" id="${id}l">${label}</span>`
+          + `<div class="dl" id="${id}" role="slider" tabindex="0" aria-labelledby="${id}l"`
+          + ` aria-valuemin="${num(range.min)}" aria-valuemax="${num(range.max)}" aria-valuenow="${num(start)}">`
+          + `${webRemoteDialSvg(rangePosition(start, range.min, range.max, range.scale))}${value}</div></section>`
       }
       // A log slider's input is its travel, not its value: the script turns
       // a place along it into a value with `lv` and back with `lp`.
@@ -154,18 +162,26 @@ const STYLE = [
  * A page with a log-scale slider (`data-g`) also carries `RANGE_SCALE_LOG_JS`:
  * its input holds a place along the travel, read into a value with `rv` and
  * set from one with `lp`. A page without one carries neither, as the board
- * serves it from flash.
+ * serves it from flash. A Dial's script (`webRemoteDialJs.ts`) is carried
+ * the same way, only by a page with a Dial.
  */
-function pageScript(log: boolean): string {
-  const read = log ? 'rv(c,r)' : 'r.value'
-  const place = log ? `c.dataset.g?Math.round(lp(c,x)*${RANGE_TRAVEL_STEPS}):x` : 'x'
+function pageScript(controls: readonly WebRemoteControl[]): string {
+  const dial = controls.some((control) => control.type === 'Dial')
+  const isLog = (control: WebRemoteControl) => webRemoteStateRange(control).scale === 'log'
+  const log = controls.some(isLog)
+  // A Dial has no range input, so only a log slider reads its input as travel.
+  const logInput = controls.some((control) => control.type !== 'Dial' && isLog(control))
+  const read = logInput ? 'rv(c,r)' : 'r.value'
+  const place = logInput ? `c.dataset.g?Math.round(lp(c,x)*${RANGE_TRAVEL_STEPS}):x` : 'x'
   return [
     '(function(){',
     "var E=location.protocol==='about:',st=document.getElementById('st'),",
     "cs=[].slice.call(document.querySelectorAll('.c')),busy={},beat={};",
     'function q(c,x){var lo=+c.dataset.min,hi=+c.dataset.max,s=+c.dataset.step;x=+x;if(!isFinite(x))x=lo;',
     'x=Math.min(hi,Math.max(lo,x));if(s>0)x=lo+Math.round((x-lo)/s)*s;return Math.min(hi,Math.max(lo,Math.round(x*1e6)/1e6));}',
-    ...(log ? [RANGE_SCALE_LOG_JS, `function rv(c,r){return c.dataset.g?lv(c,r.value/${RANGE_TRAVEL_STEPS}):r.value;}`] : []),
+    ...(log ? [RANGE_SCALE_LOG_JS] : []),
+    ...(logInput ? [`function rv(c,r){return c.dataset.g?lv(c,r.value/${RANGE_TRAVEL_STEPS}):r.value;}`] : []),
+    ...(dial ? [WEB_REMOTE_DIAL_JS] : []),
     'function fmt(c,x){return (+x).toFixed(+c.dataset.d);}',
     'function hsv(h,s,v){h=((h%360)+360)%360/60;v=Math.min(1,Math.max(0,v));var k=v*Math.min(1,Math.max(0,s)),',
     'x=k*(1-Math.abs(h%2-1)),i=Math.floor(h),r=[[k,x,0],[x,k,0],[0,k,x],[0,x,k],[x,0,k],[k,0,x]][i]||[k,0,x],m=v-k;',
@@ -176,7 +192,8 @@ function pageScript(log: boolean): string {
     "else if(k==='latch'){el=c.querySelector('button');el.setAttribute('aria-pressed',x>=0.5);el.textContent=x>=0.5?c.dataset.on:c.dataset.off;}",
     "else if(k==='choice'){c.querySelectorAll('.h').forEach(function(b){b.classList.toggle('a',+b.dataset.o===Math.round(x));});}",
     `else{el=c.querySelector('input');if(el)el.value=${place};el=c.querySelector('.o');if(el)el.textContent=fmt(c,x);`,
-    "el=c.querySelector('.w');if(el)el.style.background=hsv(x,+c.dataset.sat,+c.dataset.bri);}}",
+    "el=c.querySelector('.w');if(el)el.style.background=hsv(x,+c.dataset.sat,+c.dataset.bri);"
+      + (dial ? "if(c.dataset.ui==='dial')ddraw(c,x);" : '') + '}}',
     "function live(ok){st.textContent=ok?'live':'offline';st.className='st '+(ok?'on':'off');}",
     'function apply(v){if(!Array.isArray(v))return;live(true);cs.forEach(function(c){var i=+c.dataset.i;',
     "if(!busy[i]&&(typeof v[i]==='number'||typeof v[i]==='string'))show(c,v[i]);});}",
@@ -203,6 +220,7 @@ function pageScript(log: boolean): string {
     "else if(k==='choice'){c.querySelectorAll('.h').forEach(function(h){h.addEventListener('click',function(){var x=q(c,h.dataset.o);show(c,x);send(i,x);});});}",
     "else if(c.dataset.ui==='step'){c.querySelectorAll('.m').forEach(function(m){m.addEventListener('click',function(){",
     'var x=q(c,+c.dataset.v+(+m.dataset.d)*(+c.dataset.step));show(c,x);send(i,x);});});}',
+    ...(dial ? ["else if(c.dataset.ui==='dial')dial(c,i,c.querySelector('.dl'));"] : []),
     "else if(r){r.addEventListener('pointerdown',function(){busy[i]=1;});",
     // A press that moves nothing fires no change, so the release frees it.
     "['pointerup','pointercancel','blur'].forEach(function(n){r.addEventListener(n,function(){delete busy[i];});});",
@@ -229,13 +247,13 @@ export function webRemotePageHtml(title: unknown, controls: readonly WebRemoteCo
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">',
     `<title>${heading}</title>`,
-    `<style>${STYLE}</style>`,
+    `<style>${STYLE}${controls.some((control) => control.type === 'Dial') ? WEB_REMOTE_DIAL_STYLE : ''}</style>`,
     '</head><body>',
     `<header><h1>${heading}</h1><span id="st" class="st" role="status">connecting</span></header>`,
     '<main>',
     body,
     '</main>',
-    `<script>${pageScript(controls.some((control) => webRemoteStateRange(control).scale === 'log'))}</script>`,
+    `<script>${pageScript(controls)}</script>`,
     '</body></html>',
   ].join('\n')
 }

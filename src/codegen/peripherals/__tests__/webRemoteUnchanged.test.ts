@@ -37,11 +37,11 @@ describe('a Web Remote without a design or a Dial', () => {
       properties: index === 0 ? { min: 1, max: 100, step: 1, initial: 10, scale: 'log' } : {},
     })))
 
-    expect(empty.page).toMatchInlineSnapshot(`"eb8e04b17d64f9e5fd0250ab42e89521e38222ced9ab29f975576bb484eba546"`)
-    expect(empty.sketch).toMatchInlineSnapshot(`"50cf83b72bea15cb948715a17b07e693cb7c073fa83296746d775c662155e470"`)
-    expect(each.page).toMatchInlineSnapshot(`"9f5b6bcd69f4ab1d000e752f9baff3e14e689be5f6eb0585d72e300decc2bd1c"`)
-    expect(each.sketch).toMatchInlineSnapshot(`"50ab1da0a1cf9b2bee6afbd0997a1fb54f04c43300a77d2cc33b0e63db451a83"`)
-    expect(sliders.page).toMatchInlineSnapshot(`"892850b8dbde5282bad5d379fe5192412ac27cd1d07ba388ebf2ac20c6a71bc3"`)
-    expect(sliders.sketch).toMatchInlineSnapshot(`"a9dc4dd2c8c52e450dd6ab06bfc3e2aefbe25ac6ed351063724da53fecce6574"`)
+    expect(empty.page).toBe('eb8e04b17d64f9e5fd0250ab42e89521e38222ced9ab29f975576bb484eba546')
+    expect(empty.sketch).toBe('50cf83b72bea15cb948715a17b07e693cb7c073fa83296746d775c662155e470')
+    expect(each.page).toBe('9f5b6bcd69f4ab1d000e752f9baff3e14e689be5f6eb0585d72e300decc2bd1c')
+    expect(each.sketch).toBe('50ab1da0a1cf9b2bee6afbd0997a1fb54f04c43300a77d2cc33b0e63db451a83')
+    expect(sliders.page).toBe('892850b8dbde5282bad5d379fe5192412ac27cd1d07ba388ebf2ac20c6a71bc3')
+    expect(sliders.sketch).toBe('a9dc4dd2c8c52e450dd6ab06bfc3e2aefbe25ac6ed351063724da53fecce6574')
   })
 })
