@@ -364,7 +364,12 @@ export function unwiresPanel(nodes: readonly StudioNode[], removed: readonly Stu
 /** Rebase one graph projection while keeping Display node ports derived from
  * `documents`. Ordinary edges come from `content`; edges incident to the
  * selected Display nodes come from `displayEdgeSource`, so the caller can
- * choose whether graph history or display history owns that part of a step. */
+ * choose whether graph history or display history owns that part of a step.
+ *
+ * A Web Remote's wires are drawn on the canvas like any other node's, so they
+ * come from `content` too. Only a step of its own page's history
+ * (`displayId`) brings wires from `displayEdgeSource`: those of the controls
+ * it brings back. An input takes one wire, and `content`'s is the one kept. */
 export function syncDisplayProjection(
   content: GraphContent,
   documents: DisplayDocumentRegistry,
@@ -372,17 +377,22 @@ export function syncDisplayProjection(
   displayId?: string,
 ): GraphContent {
   // The panel carrying this design, plus the Touch node that publishes that
-  // panel's widget controls, or the Web Remote whose page it is: their
-  // document-derived ports and cables are what a display-history step owns.
-  // A remote without a page design keeps its own.
+  // panel's widget controls: their document-derived ports and cables are what
+  // a display-history step owns.
   const displayNodeIds = new Set(content.nodes
-    .filter((node) => (node.data.nodeType === 'TransportDisplay' || namedDesign(node, documents) !== undefined)
+    .filter((node) => node.data.nodeType === 'TransportDisplay'
       && (displayId === undefined || namedDesignId(node) === displayId))
     .map((node) => node.id))
   for (const node of content.nodes) {
     if (node.data.nodeType !== 'TouchInput') continue
     if (displayNodeIds.has(String(node.data.properties.panelId ?? ''))) displayNodeIds.add(node.id)
   }
+  const remotePorts = new Map(content.nodes
+    .filter((node) => displayId !== undefined && node.data.nodeType === WEB_REMOTE_NODE_TYPE
+      && namedDesignId(node) === displayId)
+    .map((node) => [node.id, new Set(((node.data.outputs as NodePort[] | undefined) ?? []).map((port) => port.id))]))
+  const leavesReturnedControl = (edge: StudioEdge) => (
+    remotePorts.has(edge.source) && !remotePorts.get(edge.source)!.has(edge.sourceHandle ?? ''))
   const contentNodeIds = new Set(content.nodes.map((node) => node.id))
   const contentEdgeIds = new Set(content.edges.map((edge) => edge.id))
   const touchesDisplay = (edge: StudioEdge) => (
@@ -392,12 +402,16 @@ export function syncDisplayProjection(
     contentEdgeIds.has(edge.id)
       || (contentNodeIds.has(edge.source) && contentNodeIds.has(edge.target))
   )
+  const own = content.edges.filter((edge) => !touchesDisplay(edge))
+  const inputOf = (edge: StudioEdge) => `${edge.target}\n${edge.targetHandle ?? ''}`
+  const taken = new Set(own.map(inputOf))
   return syncDisplayNodesInContent(
     {
       nodes: content.nodes,
       edges: [
-        ...content.edges.filter((edge) => !touchesDisplay(edge)),
-        ...displayEdgeSource.edges.filter((edge) => touchesDisplay(edge) && belongsToContent(edge)),
+        ...own,
+        ...displayEdgeSource.edges.filter((edge) => (touchesDisplay(edge) || leavesReturnedControl(edge))
+          && belongsToContent(edge) && !taken.has(inputOf(edge))),
       ],
     },
     documents,
@@ -407,8 +421,9 @@ export function syncDisplayProjection(
 /** Display documents are the persisted payload of physical Display parts and
  * of Web Remotes with a page design. A loaded workspace may predate that
  * ownership rule or contain a partially exported part, so discard registry
- * entries that no root-scoped node of either kind can resolve. Live creation deliberately does not use this helper: adding a
- * part and its initial document spans two store actions. */
+ * entries that no root-scoped node of either kind can resolve. Live creation
+ * deliberately does not use this helper: adding a part and its initial
+ * document spans two store actions. */
 export function pruneOrphanDisplayDocuments(
   documents: DisplayDocumentRegistry,
   rootNodes: StudioNode[],
@@ -446,6 +461,8 @@ export function duplicateNodeDocument(
   node: StudioNode,
   newId: string,
   documents: DisplayDocumentRegistry,
+  /** False when the project has no room for another page: a remote is then copied as a list. */
+  pageRoom = true,
 ): { node: StudioNode; document?: DisplayDocument } {
   // Duplicating a panel duplicates the screen drawn on it: the design belongs
   // to the panel, so a copy of the panel is a copy of the screen, with widgets
@@ -453,7 +470,7 @@ export function duplicateNodeDocument(
   // a Web Remote and its page.
   const isRemote = node.data.nodeType === WEB_REMOTE_NODE_TYPE
   if (isRemote ? !namedDesignId(node) : node.data.nodeType !== 'TransportDisplay') return { node: { ...node, id: newId } }
-  const source = namedDesign(node, documents)
+  const source = isRemote && !pageRoom ? undefined : namedDesign(node, documents)
   const document = source ? { ...structuredClone(source), displayId: newId } : undefined
   if (isRemote) {
     // With no page to copy, the controls come along as a list.

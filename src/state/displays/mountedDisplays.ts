@@ -16,7 +16,7 @@ import { nodeDisplayLabel, tftControllerForProps } from '../nodeLibrary'
 import { asTftRotation, tftRotatedSize, type TftController, type TftRotation } from './tftSurface'
 import { shownDesignId } from './transportDisplay'
 import { WEB_REMOTE_NODE_TYPE } from '../peripherals/webRemote'
-import type { DisplayDocument, DisplayDocumentRegistry } from './displayDocument'
+import { normalizeDisplayDocuments, type DisplayDocument, type DisplayDocumentRegistry } from './displayDocument'
 
 export interface MountedPanelGeometry {
   controller: TftController
@@ -180,6 +180,17 @@ export function namedDesign(
   const displayId = node ? namedDesignId(node) : ''
   const document = displayId ? documents[displayId] : undefined
   return node && document && takesDesign(node, document) ? document : undefined
+}
+
+/** A save's designs, held to the limit with those its main-graph nodes name first. */
+export function savedDisplayDocuments(value: unknown, rootNodes: readonly StudioNode[]): DisplayDocumentRegistry {
+  return normalizeDisplayDocuments(value, new Set(
+    rootNodes.filter((node) => node.data?.properties).map(namedDesignId).filter(Boolean)))
+}
+
+/** How many designs the project has: those a main-graph node names. */
+export function namedDesignCount(rootNodes: readonly StudioNode[], documents: DisplayDocumentRegistry): number {
+  return new Set(rootNodes.filter((node) => namedDesign(node, documents)).map(namedDesignId)).size
 }
 
 /** The Web Remote whose page this is. */

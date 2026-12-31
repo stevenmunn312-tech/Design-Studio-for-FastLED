@@ -25,6 +25,7 @@ import { NODE_LIBRARY, libraryDefaults } from '../nodeLibrary'
 import { normalizeWebRemoteControls } from '../peripherals/webRemote'
 import { useUiStore } from '../uiStore'
 import { captureWorkspace } from '../workspacePersistence'
+import { buildProjectSnapshot, parseProjectFile, serializeProject } from '../../utils/projectFileIO'
 
 type Workspace = ReturnType<typeof captureWorkspace>
 
@@ -78,6 +79,48 @@ function load(nodes: StudioNode[], edges: StudioEdge[] = [], displayDocuments = 
   store().loadGraph(nodes, edges, { displayDocuments } as never)
   useGraphStore.temporal.getState().clear()
 }
+
+/** Panels each naming a design of their own. */
+function panelDesigns(count: number) {
+  const ids = Array.from({ length: count }, (_, i) => `d${i}`)
+  return {
+    nodes: ids.map((id) => node(id, 'TransportDisplay', { partId: PANEL_PART, displayId: id })),
+    documents: Object.fromEntries(ids.map((id) => [id, createDisplayDocument(id, 240, 320)])),
+  }
+}
+
+/** No node names a design that is gone, and no phone page is left unnamed. */
+function expectWhole() {
+  const named = store().nodes.map((entry) => String(entry.data.properties.displayId ?? '')).filter(Boolean)
+  expect(Object.keys(documents()).sort()).toEqual([...named].sort())
+  for (const entry of store().nodes) {
+    const page = documents()[String(entry.data.properties.displayId ?? '')]
+    if (entry.data.nodeType === 'WebRemoteInput' && page) expect(controls(entry.id)).toEqual(phoneDocumentControls(page))
+  }
+  const inputs = store().edges.map((entry) => `${entry.target}:${entry.targetHandle}`)
+  expect(new Set(inputs).size).toBe(inputs.length)
+}
+
+const visits: [string, () => Promise<void>][] = [
+  ['a designer', async () => {
+    enterDisplayHistoryScope('elsewhere')
+    leaveDisplayHistoryScope('elsewhere')
+  }],
+  ['a group', async () => {
+    const temporal = useGraphStore.temporal.getState()
+    settle()
+    temporal.pause()
+    useGraphStore.setState((s) => ({
+      graphs: { ...s.graphs, g: { id: 'g', name: 'G' } }, graphData: { ...s.graphData, g: { nodes: [], edges: [] } },
+    }))
+    temporal.resume()
+    store().enterGraph('g')
+    await Promise.resolve()
+    store().enterGraph(ROOT_GRAPH_ID)
+    await Promise.resolve()
+    expect(store().activeGraphId).toBe(ROOT_GRAPH_ID)
+  }],
+]
 
 let before: ReturnType<typeof wires>
 
@@ -181,7 +224,7 @@ describe('a Web Remote page design', () => {
   it('keeps a wired start through the next projection, on connect and on load', () => {
     createPhoneDesign('r')
     store().onConnect({ source: 'r', sourceHandle: 'remote:on', target: 'lit', targetHandle: 'enabled' })
-    setDisplayDocument(doc())
+    setDisplayDocument(patchPhoneControl(doc(), 'level', { label: 'Glow' }))
     expect(control('on').properties.initial).toBe(true)
 
     const saved = save()
@@ -190,7 +233,7 @@ describe('a Web Remote page design', () => {
       Reflect.deleteProperty(entry.properties, 'initial')
     }
     expect(reload(saved).control('on').properties.initial).toBe(true)
-    setDisplayDocument(doc())
+    setDisplayDocument(patchPhoneControl(doc(), 'level', { label: 'Shine' }))
     expect(control('on').properties.initial).toBe(true)
   })
 
@@ -319,11 +362,11 @@ describe('a Web Remote page design', () => {
   })
 
   it('makes no ninth design and says why, nor one for a remote in a group', async () => {
-    const others = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`d${i}`, createDisplayDocument(`d${i}`, 240, 320)]))
-    useGraphStore.setState({ displayDocuments: others })
+    const others = panelDesigns(8)
+    useGraphStore.setState((s) => ({ nodes: [...s.nodes, ...others.nodes], displayDocuments: others.documents }))
     const setStatus = vi.spyOn(useUiStore.getState(), 'setStatus')
     createPhoneDesign('r')
-    expect(documents()).toBe(others)
+    expect(documents()).toBe(others.documents)
     expect(remote()).not.toHaveProperty('displayId')
     await Promise.resolve()
     expect(setStatus).toHaveBeenCalledWith(expect.stringContaining('8 screen designs'), 'info')
@@ -343,5 +386,219 @@ describe('a Web Remote page design', () => {
     setDisplayDocument({ ...documents().tft, gridSize: 4 })
     expect(nodeOf('r')).toBe(held)
     expect(wires()).toEqual(before)
+  })
+
+  describe.each(visits)('after a visit to %s', (_where, visit) => {
+    const potWire = ['correct', 'frame', 'out', 'brightness']
+
+    it('undoes a wire that replaced another without leaving both', async () => {
+      load(store().nodes, [edge('correct', 'frame', 'out', 'brightness')])
+      createPhoneDesign('r')
+      settle()
+      store().onConnect({ source: 'r', sourceHandle: 'remote:level', target: 'out', targetHandle: 'brightness' })
+      expect(wires()).toEqual(before)
+      await visit()
+      undo()
+      expect(wires()).toEqual([potWire])
+      expectWhole()
+      redo()
+      expect(wires()).toEqual(before)
+      expectWhole()
+    })
+
+    it('undoes a deleted wire', async () => {
+      createPhoneDesign('r')
+      settle()
+      store().onEdgesChange([{ type: 'remove', id: store().edges[0].id }])
+      expect(wires()).toEqual([])
+      await visit()
+      undo()
+      expect(wires()).toEqual(before)
+      redo()
+      expect(wires()).toEqual([])
+      expectWhole()
+    })
+
+    it.each([
+      ['removing a page', () => removePhoneDesign('r')],
+      ['deleting a designed remote', () => store().deleteNode('r')],
+    ])('undoes and redoes %s', async (_what, remove) => {
+      createPhoneDesign('r')
+      updateWebRemoteControl('r', 'level', { label: 'Glow' })
+      const page = doc()
+      settle()
+      remove()
+      await visit()
+      undo()
+      expect(remote().displayId).toBe('r')
+      expect(doc()).toEqual(page)
+      expect(wires()).toEqual(before)
+      expectWhole()
+      await visit()
+      redo()
+      expect(documents()).toEqual({})
+      expectWhole()
+      undo()
+      expect(doc()).toEqual(page)
+      expectWhole()
+    })
+
+    it('undoes making a page, and brings back each of two pages', async () => {
+      createPhoneDesign('r')
+      updateWebRemoteControl('r', 'level', { label: 'First' })
+      settle()
+      removePhoneDesign('r')
+      settle()
+      updateWebRemoteControl('r', 'level', { label: 'List' })
+      settle()
+      createPhoneDesign('r')
+      settle()
+      updateWebRemoteControl('r', 'level', { label: 'Second' })
+      await visit()
+      undo()
+      expectWhole()
+      undo()
+      expect(remote()).not.toHaveProperty('displayId')
+      expect(controls()[0].label).toBe('List')
+      expectWhole()
+      undo()
+      undo()
+      expect(doc().widgets[0].label).toBe('First')
+      expect(wires()).toEqual(before)
+      expectWhole()
+    })
+  })
+
+  it('undoes making a page after its designer changed it, with the list and wires it had', () => {
+    createPhoneDesign('r')
+    enterDisplayHistoryScope('r')
+    setDisplayDocument(removeDisplayWidget(doc(), 'level'))
+    leaveDisplayHistoryScope('r')
+    expect(wires()).toEqual([])
+    undo()
+    expect(remote()).not.toHaveProperty('displayId')
+    expect(controls().map((entry) => entry.id)).toEqual(['level', 'on'])
+    expect(wires()).toEqual(before)
+    expectWhole()
+    redo()
+    expect(controls().map((entry) => entry.id)).toEqual(['on'])
+    expect(wires()).toEqual([])
+    expectWhole()
+  })
+
+  it('keeps wires drawn between two designer visits when the designer undoes', () => {
+    createPhoneDesign('r')
+    enterDisplayHistoryScope('r')
+    setDisplayDocument(removeDisplayWidget(doc(), 'level'))
+    leaveDisplayHistoryScope('r')
+    store().onConnect({ source: 'correct', sourceHandle: 'frame', target: 'out', targetHandle: 'brightness' })
+    store().onConnect({ source: 'r', sourceHandle: 'remote:on', target: 'lit', targetHandle: 'enabled' })
+    const drawn = wires()
+    enterDisplayHistoryScope('r')
+    undo()
+    expect(controls()).toHaveLength(2)
+    expect(wires()).toEqual(drawn)
+    leaveDisplayHistoryScope('r')
+  })
+
+  it('adds no undo step for a document written unchanged, and still writes a new one', () => {
+    createPhoneDesign('r')
+    const count = steps()
+    const held = documents()
+    setDisplayDocument(structuredClone(doc()))
+    expect(documents()).toBe(held)
+    expect(steps()).toBe(count)
+    setDisplayDocument(createDisplayDocument('new', 240, 320))
+    expect(documents()).toHaveProperty('new')
+    expect(steps()).toBe(count + 1)
+    const panel = documents().new
+    setDisplayDocument(structuredClone(panel))
+    expect(documents().new).toBe(panel)
+    expect(steps()).toBe(count + 1)
+  })
+
+  it('copies a remote without its page once a project has eight designs, and says so', async () => {
+    const others = panelDesigns(6)
+    load([...store().nodes, ...others.nodes], store().edges, others.documents)
+    createPhoneDesign('r')
+    const setStatus = vi.spyOn(useUiStore.getState(), 'setStatus')
+    const remotes = () => store().nodes.filter((entry) => entry.data.nodeType === 'WebRemoteInput' && entry.id !== 'r')
+
+    // Room for one more: the first copy takes it, the rest are lists.
+    store().duplicateNode('r')
+    await Promise.resolve()
+    expect(setStatus).not.toHaveBeenCalled()
+    const copyId = copy().id
+    store().duplicateNode('r')
+    await Promise.resolve()
+    expect(setStatus).toHaveBeenCalledWith(expect.stringContaining('8 screen designs'), 'info')
+    expect(Object.keys(documents())).toHaveLength(8)
+    const list = remotes().find((entry) => entry.id !== copyId)!
+    expect(list.data.properties).not.toHaveProperty('displayId')
+    expect(controls(list.id)).toEqual(controls())
+    const kept = documents()
+    expect(reload(save()).documents()).toEqual(kept)
+
+    // Within one paste and one selection as well.
+    store().removeNodeCompletely(copyId)
+    store().removeNodeCompletely(list.id)
+    useGraphStore.setState((s) => ({
+      nodes: [...s.nodes, node('r2', 'WebRemoteInput', { controls: [LEVEL], displayId: 'r' })]
+        .map((entry) => ({ ...entry, selected: entry.data.nodeType === 'WebRemoteInput' })),
+    }))
+    const base = Object.keys(documents()).length
+    store().copySelection()
+    store().pasteNode({ x: 0, y: 0 })
+    expect(Object.keys(documents())).toHaveLength(base + 1)
+    const pasted = store().nodes.filter((entry) => entry.selected).map((entry) => entry.id)
+    expect(pasted).toHaveLength(2)
+    pasted.forEach((id) => store().removeNodeCompletely(id))
+    useGraphStore.setState((s) => ({
+      nodes: s.nodes.map((entry) => ({ ...entry, selected: entry.data.nodeType === 'WebRemoteInput' })),
+    }))
+    store().duplicateSelection()
+    expect(Object.keys(documents())).toHaveLength(base + 1)
+
+    // A panel in the selection keeps its design as before, so the remote waits.
+    store().nodes.filter((entry) => entry.selected).forEach((entry) => store().removeNodeCompletely(entry.id))
+    await Promise.resolve()
+    setStatus.mockClear()
+    useGraphStore.setState((s) => ({
+      nodes: s.nodes.map((entry) => ({ ...entry, selected: entry.id === 'r' || entry.id === 'd0' })),
+    }))
+    store().copySelection()
+    expect(store().clipboard!.nodes).toHaveLength(2)
+    store().pasteNode({ x: 0, y: 0 })
+    await Promise.resolve()
+    expect(Object.keys(documents())).toHaveLength(8)
+    expect(setStatus).toHaveBeenCalledTimes(1)
+    setStatus.mockRestore()
+  })
+
+  it('counts only designs a node names, when making one and when loading', () => {
+    const unnamed = Object.fromEntries(panelDesigns(8).nodes.map(({ id }) => [id, createDisplayDocument(id, 240, 320)]))
+    useGraphStore.setState({ displayDocuments: unnamed })
+    createPhoneDesign('r')
+    expect(remote().displayId).toBe('r')
+
+    const saved = save()
+    saved.displayDocuments = { ...unnamed, r: saved.displayDocuments!.r }
+    // An opened file is held to the limit once before the load is.
+    const imported = parseProjectFile(serializeProject(buildProjectSnapshot(saved, { name: 'Pages' })), 'Pages')
+    expect(Object.keys(imported.project.workspace.displayDocuments!)).toContain('r')
+    expect(Object.keys(reload(saved).documents())).toEqual(['r'])
+    expect(remote().displayId).toBe('r')
+  })
+
+  it('believes the document when a save disagrees with it', () => {
+    createPhoneDesign('r')
+    const saved = save()
+    saved.displayDocuments!.r = patchPhoneControl(removeDisplayWidget(doc(), 'level'), 'on', { label: 'Power' })
+    saved.edges.push(edge('r', 'remote:on', 'lit', 'enabled'))
+    reload(saved)
+    expect(controls()).toEqual(phoneDocumentControls(doc()))
+    expect(controls()).toMatchObject([{ id: 'on', label: 'Power', properties: { initial: true } }])
+    expect(ports().map((port) => port.id)).not.toContain('remote:level')
+    expect(wires()).toEqual([['r', 'remote:on', 'lit', 'enabled']])
   })
 })

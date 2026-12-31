@@ -510,13 +510,27 @@ export function normalizeDisplayDocument(value: unknown): DisplayDocument | null
   }
 }
 
+/** Whether two designs hold the same thing. Normalised first: a design just
+ * created lists its fields in another order. */
+export function sameDisplayDocument(a: DisplayDocument, b: DisplayDocument): boolean {
+  return a === b || JSON.stringify(normalizeDisplayDocument(a)) === JSON.stringify(normalizeDisplayDocument(b))
+}
+
 /** Normalize an optional workspace field. Invalid entries are dropped rather
- * than retained for a later renderer or emitter to interpret. */
-export function normalizeDisplayDocuments(value: unknown): DisplayDocumentRegistry {
+ * than retained for a later renderer or emitter to interpret. The designs in
+ * `named` are read first, so one that nothing names never takes the place of
+ * one in use. */
+export function normalizeDisplayDocuments(
+  value: unknown,
+  named?: ReadonlySet<string>,
+): DisplayDocumentRegistry {
   const source = record(value)
   if (!source) return {}
   const result: DisplayDocumentRegistry = {}
-  for (const raw of Object.values(source).slice(0, DISPLAY_DOCUMENT_LIMITS.documents)) {
+  const entries = Object.values(source)
+  const inUse = (raw: unknown) => named?.has(normalizedId(record(raw)?.displayId) ?? '') === true
+  const ordered = named ? [...entries.filter(inUse), ...entries.filter((raw) => !inUse(raw))] : entries
+  for (const raw of ordered.slice(0, DISPLAY_DOCUMENT_LIMITS.documents)) {
     const document = normalizeDisplayDocument(raw)
     if (document && !result[document.displayId]) result[document.displayId] = document
   }

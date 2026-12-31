@@ -63,6 +63,8 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   projects in the same `set` (`editWebRemoteIn`); a write to `controls` alone
   is lost at the next projection, so a start read off a wire goes through
   `withRemoteStartsInDocuments`. A remote without a page is returned untouched.
+  Its wires are graph history, unlike a Touch node's: a designer undo returns
+  only those of the controls it brings back (`syncDisplayProjection`).
 - **Geometry and Enabled** belong to the owning panel.
   `mountedDisplays.ts` answers the mounted size; Enabled is one signal (see
   [displays](../../design/displays.md#panel-ownership)).

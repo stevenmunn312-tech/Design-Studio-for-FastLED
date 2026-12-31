@@ -63,7 +63,7 @@ import {
   DISPLAY_DOCUMENT_LIMITS,
   isPlacedWidget,
   normalizeDisplayDocument,
-  normalizeDisplayDocuments,
+  sameDisplayDocument,
   type DisplayDocument,
   type DisplayDocumentRegistry,
   type DisplayWidgetProperty,
@@ -91,9 +91,11 @@ import {
   displayRuntimeId,
   mountedPanelGeometry,
   namedDesign,
+  namedDesignCount,
   namedDesignId,
   panelsNamingDocument,
   panelsShowingDocument,
+  savedDisplayDocuments,
   takesDesign,
 } from './displays/mountedDisplays'
 import { useDisplayRuntimeStore } from './displays/displayRuntimeStore'
@@ -330,6 +332,53 @@ function carryChangesSince<T extends StudioNode | StudioEdge>(
 }
 
 /**
+ * The main graph as a visit left it, less what a page design did to its own
+ * Web Remote meanwhile. That is the page's change, and each snapshot takes it
+ * from the page it has: carried over as an edit of the node, it would put the
+ * page on snapshots from before there was one, and take the wires of a control
+ * removed in the designer off a snapshot whose list still has it.
+ */
+function withoutPageEdits(
+  left: GraphContent, now: GraphContent, documents: DisplayDocumentRegistry,
+): GraphContent {
+  const leftById = new Map(left.nodes.map((node) => [node.id, node]))
+  const ports = new Map<string, Set<string>>()
+  const nodes = now.nodes.map((node) => {
+    const was = leftById.get(node.id)
+    if (!was || was === node || node.data.nodeType !== WEB_REMOTE_NODE_TYPE
+      || !namedDesign(node, documents) || namedDesignId(was) !== namedDesignId(node)) return node
+    ports.set(node.id, new Set((node.data.outputs as { id: string }[]).map((port) => port.id)))
+    const { controls } = was.data.properties
+    return { ...node, data: { ...node.data, properties: { ...node.data.properties, controls }, outputs: was.data.outputs } }
+  })
+  if (ports.size === 0) return now
+  const wired = new Set(now.edges.map((edge) => `${edge.target}\n${edge.targetHandle}`))
+  const lost = left.edges.filter((edge) => ports.has(edge.source)
+    && !ports.get(edge.source)!.has(edge.sourceHandle ?? '') && !wired.has(`${edge.target}\n${edge.targetHandle}`))
+  return { nodes, edges: lost.length > 0 ? [...now.edges, ...lost] : now.edges }
+}
+
+/**
+ * The screen and page designs for each of a run of rebased snapshots, asked
+ * nearest the present first. A design still in the project is given as it is
+ * now. One that a step between then and now removed is the snapshot's own,
+ * even when another has since been made under its id. One that no node of the
+ * snapshot names is left out.
+ */
+function rebasedDocuments(current: DisplayDocumentRegistry) {
+  const lasting = new Set(Object.keys(current))
+  return (nodes: readonly StudioNode[], own: DisplayDocumentRegistry = {}): DisplayDocumentRegistry => {
+    const named = new Set(nodes.map(namedDesignId))
+    const kept = Object.entries(current).filter(([id]) => lasting.has(id) && named.has(id))
+    const restored = Object.entries(own).filter(([id]) => !lasting.has(id) && named.has(id))
+    for (const id of lasting) if (!named.has(id)) lasting.delete(id)
+    return restored.length === 0 && kept.length === Object.keys(current).length
+      ? current
+      : Object.fromEntries([...kept, ...restored])
+  }
+}
+
+/**
  * A stashed snapshot remembers every *other* graph as it stood when this graph
  * was last active, and those graphs can have moved on since — the user stepped
  * out, edited the parent, and came back. Restoring such a snapshot verbatim
@@ -341,7 +390,8 @@ function carryChangesSince<T extends StudioNode | StudioEdge>(
  *
  * The exception is a group a step brings back. Ungrouping drops its subgraph,
  * so the current `graphData` no longer holds it and the snapshot's copy is the
- * only one left.
+ * only one left. A screen or page design a step brings back is the same
+ * (`rebasedDocuments`).
  *
  * The bench and the Performance Deck can be edited from inside a group too, and
  * they live in the main graph and beside it. What changed there since these
@@ -356,25 +406,26 @@ function restoreStashedHistory(graphId: string): void {
   const scope = { nodes, edges, graphData, activeGraphId }
   const currentRoot = { nodes: rootGraphNodes(scope), edges: rootGraphEdges(scope) }
   const left = stacks?.left
+  const visited = left ? withoutPageEdits(left, currentRoot, displayDocuments) : currentRoot
   const deck = left && left.performanceDeck !== performanceDeck ? { performanceDeck } : {}
   const withRestoredGroups = (snapshot: Partial<HistorySlice>, restored: StudioNode[]) => {
     const needed = reachableGroupRegistry(restored, { ...snapshot.graphData, ...graphData })
     const dropped = Object.entries(needed).filter(([id]) => !(id in graphData) && id !== activeGraphId)
     return dropped.length === 0 ? graphData : { ...graphData, ...Object.fromEntries(dropped) }
   }
-  const rebase = (snapshots: Partial<HistorySlice>[]) => snapshots.map((snapshot) => {
+  const rebaseOne = (snapshot: Partial<HistorySlice>, documentsFor: ReturnType<typeof rebasedDocuments>) => {
     if (snapshot.musicLibrary !== undefined) return snapshot
     if (graphId !== ROOT_GRAPH_ID) {
       return { ...snapshot, ...deck, graphData: withRestoredGroups(snapshot, snapshot.nodes ?? nodes), displayDocuments }
     }
     const snapshotNodes = snapshot.nodes ?? currentRoot.nodes
     const snapshotEdges = snapshot.edges ?? currentRoot.edges
-    const historicNodes = left ? carryChangesSince(snapshotNodes, left.nodes, currentRoot.nodes) : snapshotNodes
+    const historicNodes = left ? carryChangesSince(snapshotNodes, left.nodes, visited.nodes) : snapshotNodes
     const nodeIds = new Set(historicNodes.map((node) => node.id))
     const historicRoot = {
       nodes: historicNodes,
       edges: left
-        ? carryChangesSince(snapshotEdges, left.edges, currentRoot.edges)
+        ? carryChangesSince(snapshotEdges, left.edges, visited.edges)
           .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
         : snapshotEdges,
     }
@@ -383,16 +434,23 @@ function restoreStashedHistory(graphId: string): void {
     // both halves together: rebasing only `displayDocuments` pairs the current
     // document with stale node metadata and can resurrect invalid widget edges
     // on the next graph undo.
+    const documents = documentsFor(historicNodes, snapshot.displayDocuments)
     const root = syncDisplayProjection(
       historicRoot,
-      displayDocuments,
+      documents,
       currentRoot,
     )
     return {
       ...snapshot, ...deck, nodes: root.nodes, edges: root.edges,
-      graphData: withRestoredGroups(snapshot, root.nodes), displayDocuments,
+      graphData: withRestoredGroups(snapshot, root.nodes), displayDocuments: documents,
     }
-  })
+  }
+  // The end of each stack is the step nearest the present.
+  const rebase = (snapshots: Partial<HistorySlice>[]) => {
+    const documentsFor = rebasedDocuments(displayDocuments)
+    return snapshots.reduceRight<Partial<HistorySlice>[]>(
+      (rebased, snapshot) => [rebaseOne(snapshot, documentsFor), ...rebased], [])
+  }
   useGraphStore.temporal.setState({
     pastStates: rebase(stacks?.pastStates ?? []),
     futureStates: rebase(stacks?.futureStates ?? []),
@@ -471,6 +529,32 @@ function deletedFromCanvas(s: GraphState, ids: ReadonlySet<string>): Partial<Gra
     }
   }
   return unwiresPanel(s.nodes, s.edges.filter((edge) => !kept.includes(edge))) ? withDisplaysResynced(s, next) : next
+}
+
+function reportNoPageRoom(): void {
+  queueMicrotask(() => useUiStore.getState().setStatus(
+    `No room for another page design: a project keeps at most ${DISPLAY_DOCUMENT_LIMITS.documents} screen designs. `
+      + 'Remove one to add a page.',
+    'info',
+  ))
+}
+
+/**
+ * Copies nodes with their designs, while the project has room for the pages of
+ * the Web Remotes among them. The rest are copied with their controls and no
+ * page. Panels keep theirs, so what they bring is counted first.
+ */
+function designCopier(
+  s: GraphState,
+  copies: readonly StudioNode[],
+  sources: DisplayDocumentRegistry,
+): (node: StudioNode, newId: string) => ReturnType<typeof duplicateNodeDocument> {
+  const isPage = (node: StudioNode) => (
+    node.data.nodeType === WEB_REMOTE_NODE_TYPE && namedDesign(node, sources) !== undefined)
+  const panels = copies.filter((node) => !isPage(node) && namedDesign(node, sources)).length
+  let room = DISPLAY_DOCUMENT_LIMITS.documents - namedDesignCount(rootGraphNodes(s), s.displayDocuments) - panels
+  if (copies.filter(isPage).length > Math.max(0, room)) reportNoPageRoom()
+  return (node, newId) => duplicateNodeDocument(node, newId, sources, !isPage(node) || room-- > 0)
 }
 
 /** Drop a drawing once no panel or Web Remote names it. A shared drawing stays. */
@@ -840,6 +924,8 @@ export const useGraphStore = create<GraphState>()(
       setDisplayDocument: (document) => set((s) => {
         const normalized = normalizeDisplayDocument(document)
         if (!normalized) return {}
+        const stored = s.displayDocuments[normalized.displayId]
+        if (stored && sameDisplayDocument(stored, normalized)) return s
         const displayDocuments = { ...s.displayDocuments, [normalized.displayId]: normalized }
         const root = syncDisplayNodesInContent(
           { nodes: rootGraphNodes(s), edges: rootGraphEdges(s) },
@@ -960,13 +1046,8 @@ export const useGraphStore = create<GraphState>()(
         const documentId = panelsNamingDocument(nodeId, nodes).some((node) => node.id !== nodeId)
           ? freshDocumentId(nodeId, s.displayDocuments, nodes)
           : nodeId
-        const others = Object.keys(s.displayDocuments).filter((id) => id !== documentId)
-        if (others.length >= DISPLAY_DOCUMENT_LIMITS.documents) {
-          queueMicrotask(() => useUiStore.getState().setStatus(
-            `This project already has ${DISPLAY_DOCUMENT_LIMITS.documents} screen designs, the most it can hold. `
-              + 'Remove one to design this page.',
-            'info',
-          ))
+        if (namedDesignCount(nodes, s.displayDocuments) >= DISPLAY_DOCUMENT_LIMITS.documents) {
+          reportNoPageRoom()
           return {}
         }
         stashedDisplayHistory.delete(documentId)
@@ -1493,10 +1574,11 @@ export const useGraphStore = create<GraphState>()(
           const used = new Set(s.nodes.map((n) => n.id))
           const idMap = new Map<string, string>()
           const displayDocuments = { ...s.displayDocuments }
+          const copyWithDesign = designCopier(s, pastable, sourceDocuments)
           const newNodes = pastable.map((n) => {
             const newId = uniqueId(`${n.data.nodeType}-${Date.now()}`, used)
             idMap.set(n.id, newId)
-            const duplicated = duplicateNodeDocument(n, newId, sourceDocuments)
+            const duplicated = copyWithDesign(n, newId)
             if (duplicated.document) displayDocuments[newId] = duplicated.document
             return {
               ...duplicated.node,
@@ -1906,10 +1988,10 @@ export const useGraphStore = create<GraphState>()(
             )
             const loadedGraphData = pruned?.graphData ?? graphData
             const buildProfile = normalizeBuildProfile(workspace?.buildProfile)
-            let displayDocuments = normalizeDisplayDocuments(workspace?.displayDocuments)
             const loadedRoot = activeGraphId === ROOT_GRAPH_ID
               ? { nodes: active.nodes, edges: active.edges }
               : loadedGraphData[ROOT_GRAPH_ID] ?? { nodes: [], edges: [] }
+            let displayDocuments = savedDisplayDocuments(workspace?.displayDocuments, loadedRoot.nodes)
             const designedNodes = withoutUnusableDesigns(loadedRoot.nodes, displayDocuments)
             // The starts the load just read off the wires, before projecting.
             displayDocuments = withRemoteStartsInDocuments(designedNodes, displayDocuments)
@@ -1963,7 +2045,7 @@ export const useGraphStore = create<GraphState>()(
           const node = withPanicRestored(s).nodes.find((n) => n.id === id)
           if (!node || !isCanvasCopyable(node) || !canAddNodeType(s.nodes, node.data.nodeType)) return s
           const newId = uniqueId(`${node.data.nodeType}-${Date.now()}`, new Set(s.nodes.map((n) => n.id)))
-          const duplicated = duplicateNodeDocument(node, newId, s.displayDocuments)
+          const duplicated = designCopier(s, [node], s.displayDocuments)(node, newId)
           return {
             nodes: [
               ...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)),
@@ -2003,10 +2085,11 @@ export const useGraphStore = create<GraphState>()(
           const sourceIds = new Set(duplicable.map((n) => n.id))
           const idMap = new Map<string, string>()
           const displayDocuments = { ...s.displayDocuments }
+          const copyWithDesign = designCopier(s, duplicable, s.displayDocuments)
           const newNodes = duplicable.map((node) => {
             const newId = uniqueId(`${node.data.nodeType}-${Date.now()}`, used)
             idMap.set(node.id, newId)
-            const duplicated = duplicateNodeDocument(node, newId, s.displayDocuments)
+            const duplicated = copyWithDesign(node, newId)
             if (duplicated.document) displayDocuments[newId] = duplicated.document
             return {
               ...duplicated.node,
@@ -3722,7 +3805,7 @@ export function updateWebRemoteControl(
     (page) => {
       // A patch always returns a new page, so what it holds is compared.
       const next = patchPhoneControl(page, controlId, patch)
-      return JSON.stringify(next) === JSON.stringify(normalizeDisplayDocument(page)) ? page : next
+      return sameDisplayDocument(next, page) ? page : next
     },
     (controls) => patchWebRemoteControl(controls, controlId, patch),
   ))

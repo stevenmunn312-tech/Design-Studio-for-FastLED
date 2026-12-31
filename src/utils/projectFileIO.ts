@@ -1,7 +1,8 @@
 import type { SavedProject } from '../state/projectStore'
 import type { PersistedWorkspace } from '../state/workspacePersistence'
 import { cloneWorkspace } from '../state/workspacePersistence'
-import { normalizeDisplayDocuments } from '../state/displays/displayDocument'
+import { savedDisplayDocuments } from '../state/displays/mountedDisplays'
+import { ROOT_GRAPH_ID } from '../state/graphStoreTypes'
 import { normalizeProjectUploadTargets } from '../state/uploadTargets'
 import { isWorkspacePayload, sanitizeWorkspacePayload } from './workspacePayload'
 import { stripRuntimeFields } from '../state/runtimeFields'
@@ -66,7 +67,11 @@ function normalizeImportedWorkspace(workspace: PersistedWorkspace): PersistedWor
   return {
     ...cloneWorkspace(workspace),
     trusted: false,
-    displayDocuments: normalizeDisplayDocuments(workspace.displayDocuments),
+    displayDocuments: savedDisplayDocuments(
+      workspace.displayDocuments,
+      (workspace.activeGraphId ?? ROOT_GRAPH_ID) === ROOT_GRAPH_ID
+        ? workspace.nodes
+        : workspace.graphData?.[ROOT_GRAPH_ID]?.nodes ?? []),
   }
 }
 
