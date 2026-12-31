@@ -16,6 +16,9 @@ import {
   webRemotePortId,
   webRemoteQuantize,
   webRemoteStartState,
+  webRemoteControlKind,
+  webRemoteStateRange,
+  nextWebRemoteControlId,
 } from '../webRemote'
 import {
   readWebRemoteControl,
@@ -70,6 +73,23 @@ describe('normalizeWebRemoteControls', () => {
     ])
     expect(slider.properties).toEqual({ min: -1000000, max: 2, step: 0.1 })
     expect(choice.properties).toEqual({ options: 'Calm, Lively, Peak', initial: 5 })
+  })
+
+  it('takes a Dial as a ranged control with the Slider\'s log scale', () => {
+    const [dial] = normalizeWebRemoteControls([{ id: 'd', type: 'Dial', label: 'D',
+      properties: { min: 1, max: 100, step: 1, initial: 10, scale: 'log', bogus: 1 } }])
+    expect(webRemoteControlKind('Dial')).toBe('range')
+    expect(webRemoteControlDataType('Dial')).toBe('float')
+    expect(dial.properties).toEqual({ min: 1, max: 100, step: 1, initial: 10, scale: 'log' })
+    expect(webRemoteStateRange(dial)).toEqual({ min: 1, max: 100, step: 1, scale: 'log' })
+    expect(nextWebRemoteControlId([], 'Dial')).toBe('dial')
+  })
+
+  it('holds 32 controls and offers Add control until then', () => {
+    const list = Array.from({ length: 40 }, () => ({ type: 'Slider' }))
+    expect(normalizeWebRemoteControls(list)).toHaveLength(32)
+    expect(webRemoteOutputs(list.slice(0, 31)).at(-1)?.id).toBe(TOUCH_CONTROL_ADD_HANDLE)
+    expect(webRemoteOutputs(list).some((port) => port.id === TOUCH_CONTROL_ADD_HANDLE)).toBe(false)
   })
 })
 

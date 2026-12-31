@@ -47,7 +47,7 @@ export const WEB_REMOTE_NODE_TYPE = 'WebRemoteInput'
  * learn it.
  */
 export const WEB_REMOTE_CONTROL_TYPES = [
-  'Button', 'Toggle', 'Slider', 'Step Control', 'Choice Strip', 'Colour Picker', 'Text Entry',
+  'Button', 'Toggle', 'Slider', 'Dial', 'Step Control', 'Choice Strip', 'Colour Picker', 'Text Entry',
 ] as const satisfies readonly DisplayWidgetType[]
 
 export type WebRemoteControlType = (typeof WEB_REMOTE_CONTROL_TYPES)[number]
@@ -56,7 +56,7 @@ export type WebRemoteControlType = (typeof WEB_REMOTE_CONTROL_TYPES)[number]
  * How a control behaves, which is all the page and the sketch need to know.
  *
  * `press` is momentary, `latch` a boolean, `range` a ranged number with a
- * slider or plus/minus keys, `choice` an option index, `hue` a Colour
+ * slider, dial or plus/minus keys, `choice` an option index, `hue` a Colour
  * Picker's hue in degrees, `text` a line of confirmed text.
  */
 export type WebRemoteControlKind = 'press' | 'latch' | 'range' | 'choice' | 'hue' | 'text'
@@ -65,6 +65,7 @@ const KIND: Record<WebRemoteControlType, WebRemoteControlKind> = {
   Button: 'press',
   Toggle: 'latch',
   Slider: 'range',
+  Dial: 'range',
   'Step Control': 'range',
   'Choice Strip': 'choice',
   'Colour Picker': 'hue',
@@ -76,14 +77,15 @@ const KEPT_PROPERTIES: Record<WebRemoteControlType, readonly string[]> = {
   Button: ['text'],
   Toggle: ['offLabel', 'onLabel'],
   Slider: ['min', 'max', 'step', 'initial', 'scale'],
+  Dial: ['min', 'max', 'step', 'initial', 'scale'],
   'Step Control': ['min', 'max', 'step', 'initial'],
   'Choice Strip': ['options', 'initial'],
   'Colour Picker': ['initial', 'saturation', 'brightness'],
   'Text Entry': ['text', 'placeholder', 'maxLength'],
 }
 
-/** Sixteen rows fit a phone without scrolling past the useful part. */
-export const MAX_WEB_REMOTE_CONTROLS = 16
+/** The most controls one phone page holds. */
+export const MAX_WEB_REMOTE_CONTROLS = 32
 export const WEB_REMOTE_LABEL_MAX = 40
 const PROPERTY_TEXT_MAX = 120
 
@@ -113,7 +115,7 @@ export function webRemoteControlDataType(type: WebRemoteControlType): 'bool' | '
   return dataType === 'bool' || dataType === 'color' || dataType === 'string' ? dataType : 'float'
 }
 
-function safeControlId(value: unknown): string {
+export function safeControlId(value: unknown): string {
   return String(value ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '').slice(0, 32)
 }
 
@@ -121,13 +123,14 @@ const ID_STEM: Record<WebRemoteControlType, string> = {
   Button: 'button',
   Toggle: 'toggle',
   Slider: 'slider',
+  Dial: 'dial',
   'Step Control': 'step',
   'Choice Strip': 'choice',
   'Colour Picker': 'colour',
   'Text Entry': 'text',
 }
 
-function cleanLabel(value: unknown, fallback: string): string {
+export function cleanWebRemoteLabel(value: unknown, fallback: string): string {
   // Control characters would survive HTML escaping as invisible junk.
   const text = [...String(value ?? '')]
     .map((char) => (char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f ? ' ' : char))
@@ -151,7 +154,7 @@ function keptProperties(type: WebRemoteControlType, raw: unknown): Record<string
 }
 
 /**
- * The saved control list, made safe: at most sixteen, each a known type with
+ * The saved control list, made safe: at most `MAX_WEB_REMOTE_CONTROLS`, each a known type with
  * a unique id and a bounded label, and only the properties its widget type
  * declares, each bounded by the widget's own inspector range.
  */
@@ -173,7 +176,7 @@ export function normalizeWebRemoteControls(value: unknown): WebRemoteControl[] {
     controls.push({
       id,
       type: raw.type,
-      label: cleanLabel(raw.label, fallback),
+      label: cleanWebRemoteLabel(raw.label, fallback),
       properties: keptProperties(raw.type, raw.properties),
     })
   }
@@ -254,7 +257,7 @@ export function patchWebRemoteControl(
 
 /**
  * The range a control's state moves in: its widget's, a hue's 0-360, or 0/1.
- * `scale` is how its slider travels it; only a Slider's can be log.
+ * `scale` is how its control travels it; only a Slider's or a Dial's can be log.
  */
 export function webRemoteStateRange(
   control: Pick<WebRemoteControl, 'type' | 'properties'>,
@@ -334,7 +337,7 @@ export function webRemoteMdnsName(hostname: unknown): string {
 
 /** The page's heading, bounded like a label. */
 export function webRemoteTitle(value: unknown): string {
-  return cleanLabel(value, 'LED Remote')
+  return cleanWebRemoteLabel(value, 'LED Remote')
 }
 
 /**
