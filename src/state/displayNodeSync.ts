@@ -168,6 +168,38 @@ export function withoutUnusableDesigns(nodes: StudioNode[], documents: DisplayDo
   })
 }
 
+/** What ties a Web Remote to this project's designs and graph. */
+const PHONE_DESIGN_PROPERTIES = ['displayId', 'phoneLive', 'widgetSources'] as const
+
+/**
+ * A Web Remote as it goes where designs cannot: into a group or a shared
+ * pattern. It keeps its controls and serves its list page. Returns `node`
+ * itself when there is nothing to take off.
+ */
+export function withoutPhoneDesign(node: StudioNode): StudioNode {
+  if (node.data?.nodeType !== WEB_REMOTE_NODE_TYPE) return node
+  const held = node.data.properties as Record<string, unknown> | undefined
+  if (!held || !PHONE_DESIGN_PROPERTIES.some((key) => key in held)) return node
+  const properties = { ...held }
+  for (const key of PHONE_DESIGN_PROPERTIES) delete properties[key]
+  const inputs = [...(LIBRARY_DEF.get(WEB_REMOTE_NODE_TYPE)?.inputs ?? [])]
+  return { ...node, data: { ...node.data, properties, inputs } }
+}
+
+/** `withoutPhoneDesign` over a graph, dropping the wires into the inputs that
+ *  go with it. */
+export function withoutPhoneDesigns(content: GraphContent): GraphContent {
+  const nodes = content.nodes.map(withoutPhoneDesign)
+  const inputs = new Map(nodes
+    .filter((node, index) => node !== content.nodes[index])
+    .map((node) => [node.id, new Set((node.data.inputs as NodePort[]).map((port) => port.id))]))
+  if (inputs.size === 0) return content
+  return {
+    nodes,
+    edges: content.edges.filter((edge) => inputs.get(edge.target)?.has(edge.targetHandle ?? '') ?? true),
+  }
+}
+
 /** Keep a panel's React Flow port metadata and cables derived
  * from its document. A document edit and any cable cleanup must land in the
  * same store write so undo can never restore one without the other. */

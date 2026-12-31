@@ -173,6 +173,7 @@ import {
   syncDisplayProjection,
   unwiresPanel,
   withDisplaysResynced,
+  withoutPhoneDesigns,
   withoutUnusableDesigns,
   withRemoteStartsInDocuments,
 } from './displayNodeSync'
@@ -1607,11 +1608,15 @@ export const useGraphStore = create<GraphState>()(
           const dx = position.x - cx
           const dy = position.y - cy
 
+          // A Web Remote pasted into a group brings its controls and no design.
+          const picked = { nodes: pastable, edges: copiedEdges }
+          const arriving = inRootGraph ? picked : withoutPhoneDesigns(picked)
+
           const used = new Set(s.nodes.map((n) => n.id))
           const idMap = new Map<string, string>()
           const displayDocuments = { ...s.displayDocuments }
-          const copyWithDesign = designCopier(s, pastable, sourceDocuments)
-          const newNodes = pastable.map((n) => {
+          const copyWithDesign = designCopier(s, arriving.nodes, sourceDocuments)
+          const newNodes = arriving.nodes.map((n) => {
             const newId = uniqueId(`${n.data.nodeType}-${Date.now()}`, used)
             idMap.set(n.id, newId)
             const duplicated = copyWithDesign(n, newId)
@@ -1623,7 +1628,7 @@ export const useGraphStore = create<GraphState>()(
             }
           })
           const newGroups = reachableGroupRegistry(newNodes, groups)
-          const newEdges = copiedEdges
+          const newEdges = arriving.edges
             .filter((e) => pastableIds.has(e.source!) && pastableIds.has(e.target!))
             .map((e) => ({
               ...e,
@@ -2295,9 +2300,11 @@ export const useGraphStore = create<GraphState>()(
           // surfaced as an exposed Group input (an incoming edge). This keeps the
           // "make pattern → group → repeat" loop's sources/output in place for
           // the next pattern, and keeps hardware where hardware lives. Inside a
-          // group, its own ports stay too.
+          // group, its own ports stay too. A Web Remote with a page design stays
+          // as hardware does: designs belong to the main graph.
           for (const n of s.nodes)
-            if (idSet.has(n.id) && (isGroupExcludedNodeType(studioNodeType(n)) || isGroupBoundaryNodeType(studioNodeType(n))))
+            if (idSet.has(n.id) && (isGroupExcludedNodeType(studioNodeType(n)) || isGroupBoundaryNodeType(studioNodeType(n))
+              || namedDesign(n, s.displayDocuments)))
               idSet.delete(n.id)
           const selected = s.nodes.filter((n) => idSet.has(n.id))
           if (selected.length === 0) return s
@@ -2684,7 +2691,7 @@ export const useGraphStore = create<GraphState>()(
           const groupId = uniqueId(`group-${Date.now()}`, new Set(Object.keys(s.graphs)))
           // Clone the saved subgraph so two instances of the same pattern don't
           // share node/edge objects (editing one would otherwise touch both).
-          const sub = structuredClone(saved.subgraph)
+          const sub = withoutPhoneDesigns(structuredClone(saved.subgraph))
           const nodeId = uniqueId(`groupnode-${groupId}`, new Set(s.nodes.map((n) => n.id)))
           if (centreOnDrop) pendingCentreY.set(nodeId, position.y)
           const groupNode: StudioNode = {
@@ -2730,7 +2737,7 @@ export const useGraphStore = create<GraphState>()(
 
           savedPatterns.forEach((saved, index) => {
             const groupId = uniqueId(`group-${stamp + index}`, usedGraphIds)
-            const sub = structuredClone(saved.subgraph)
+            const sub = withoutPhoneDesigns(structuredClone(saved.subgraph))
             patternIds.push(groupId)
             graphs[groupId] = { id: groupId, name: saved.name, sourcePatternId: saved.id }
             graphData[groupId] = { nodes: sub.nodes, edges: sub.edges }
@@ -2785,7 +2792,7 @@ export const useGraphStore = create<GraphState>()(
           if (!collection) return s
           const usedGraphIds = new Set(Object.keys(s.graphs))
           const groupId = uniqueId(`group-${Date.now()}`, usedGraphIds)
-          const sub = structuredClone(saved.subgraph)
+          const sub = withoutPhoneDesigns(structuredClone(saved.subgraph))
           const nodes = s.nodes.map((n) => {
             if (n.id !== collectionNodeId) return n
             const ids = ((n.data.properties as { patternIds?: string[] }).patternIds) ?? []
@@ -2812,7 +2819,7 @@ export const useGraphStore = create<GraphState>()(
 
           savedPatterns.forEach((saved, index) => {
             const groupId = uniqueId(`group-${stamp + index}`, usedGraphIds)
-            const sub = structuredClone(saved.subgraph)
+            const sub = withoutPhoneDesigns(structuredClone(saved.subgraph))
             patternIds.push(groupId)
             graphs[groupId] = { id: groupId, name: saved.name, sourcePatternId: saved.id }
             graphData[groupId] = { nodes: sub.nodes, edges: sub.edges }
@@ -2837,7 +2844,7 @@ export const useGraphStore = create<GraphState>()(
           const collection = s.nodes.find((n) => n.id === collectionNodeId)
           const ids = ((collection?.data.properties as { patternIds?: string[] } | undefined)?.patternIds) ?? []
           if (!ids.includes(groupId) || !s.graphs[groupId]) return s
-          const sub = structuredClone(saved.subgraph)
+          const sub = withoutPhoneDesigns(structuredClone(saved.subgraph))
           return {
             graphs: { ...s.graphs, [groupId]: { ...s.graphs[groupId], name: saved.name, sourcePatternId: saved.id } },
             graphData: { ...s.graphData, [groupId]: { nodes: sub.nodes, edges: sub.edges } },

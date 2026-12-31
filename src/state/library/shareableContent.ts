@@ -2,6 +2,7 @@
 // one person's network or bench, and no sign-ins (shareCredentials.ts). Saves
 // on this machine do not use this.
 
+import { withoutPhoneDesigns } from '../displayNodeSync'
 import { isGroupExcludedNodeType, reachableGroupRegistry } from '../graphGroups'
 import type { GraphContent, StudioEdge, StudioNode } from '../graphStoreTypes'
 import { NODE_LIBRARY } from '../nodeLibrary'
@@ -33,14 +34,14 @@ function patternContent(content: GraphContent): GraphContent {
   const dropped = new Set(content.nodes
     .filter((node) => isGroupExcludedNodeType(String(node.data?.nodeType ?? '')))
     .map((node) => node.id))
-  return scrubCredentials({
+  return scrubCredentials(withoutPhoneDesigns({
     nodes: content.nodes.filter((node) => !dropped.has(node.id)).map(withDefaultTargets),
     edges: content.edges.filter((edge: StudioEdge) => !dropped.has(edge.source) && !dropped.has(edge.target)),
-  })
+  }))
 }
 
-/** A pattern as it is shared: its nodes and wires without bench parts or scene
- *  sources, and the same for every group it reaches. */
+/** A pattern as it is shared: its nodes and wires without bench parts, scene
+ *  sources or phone page designs, and the same for every group it reaches. */
 export function shareablePattern(
   content: GraphContent,
   registry: Record<string, GraphContent>,

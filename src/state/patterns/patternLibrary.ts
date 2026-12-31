@@ -9,6 +9,7 @@ import { create } from 'zustand'
 import { isGroupExcludedNodeType, reachableGroupRegistry, useGraphStore } from '../graphStore'
 import type { GraphContent, StudioNode, StudioEdge } from '../graphStore'
 import { withPanicRestored } from '../panicValues'
+import { withoutPhoneDesigns } from '../displayNodeSync'
 import { remapGroupRefs, uniqueGroupId } from '../graphGroups'
 import type { GroupRegistry } from '../graphEvaluator'
 import { listPatterns, savePatternToDisk, deletePatternFromDisk } from '../../utils/backendClient'
@@ -563,14 +564,16 @@ export function saveGroupToLibrary(
 }
 
 /** Drop bench parts and scene-level sources from a subgraph about to be saved
- *  as a library pattern, along with every edge that touched one.
+ *  as a library pattern, along with every edge that touched one, and take any
+ *  Web Remote's page design off it.
  *
  *  `createGroup` already leaves these behind, so a group made today cannot
  *  contain one. A group made before that rule existed can, and so can a group
  *  restored from an older workspace — and a pattern is the one artefact that
  *  travels to a bench with different parts on it. Stripping here rather than
  *  refusing the save keeps the useful half of the pattern. */
-function stripUnsharablePartsFromSubgraph(sub: { nodes: StudioNode[]; edges: StudioEdge[] }) {
+function stripUnsharablePartsFromSubgraph(content: { nodes: StudioNode[]; edges: StudioEdge[] }) {
+  const sub = withoutPhoneDesigns(content)
   const excluded = new Set(
     sub.nodes.filter((n) => isGroupExcludedNodeType(String(n.data.nodeType ?? ''))).map((n) => n.id),
   )
@@ -785,7 +788,7 @@ export function withRegisteredGroups(saved: SavedPattern): SavedPattern {
   const graphs = { ...s.graphs }
   for (const [id, content] of Object.entries(groups)) {
     const nextId = idMap.get(id)!
-    graphData[nextId] = remapGroupRefs(structuredClone(content), idMap)
+    graphData[nextId] = remapGroupRefs(withoutPhoneDesigns(structuredClone(content)), idMap)
     graphs[nextId] = { id: nextId, name: names.get(id) ?? 'Group' }
   }
   useGraphStore.setState({

@@ -68,6 +68,12 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   step keeps the page it recorded across a visit to a designer or group. When
   the visit changed the page, its layout and edits stay and the step only adds
   or removes controls (`rebasedDocuments`, `carryPhoneControls`).
+- **Page designs stay in the main graph.** `createGroup` leaves a designed
+  remote behind as it leaves hardware, and `splitGroupSelection` reports it.
+  Anything putting nodes into a group or a shared pattern (paste, pattern
+  drop and collections, library save, share, export, import) runs them through
+  `withoutPhoneDesigns`, so the remote keeps its controls and serves its list.
+  A new route into a group must do the same.
 - **Geometry and Enabled** belong to the owning panel.
   `mountedDisplays.ts` answers the mounted size; Enabled is one signal (see
   [displays](../../design/displays.md#panel-ownership)).

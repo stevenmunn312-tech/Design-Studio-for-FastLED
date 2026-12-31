@@ -11,6 +11,7 @@ import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from
 import { useGraphStore } from '../graphStore'
 import { scrubCredentials } from './shareCredentials'
 import { shareablePattern } from './shareableContent'
+import { withoutPhoneDesigns } from '../displayNodeSync'
 import type { GraphContent, StudioNode } from '../graphStore'
 import { withPanicRestored } from '../panicValues'
 import type { GroupRegistry } from '../graphEvaluator'
@@ -128,10 +129,11 @@ function cleanContent(subgraph: unknown, groups: unknown): { subgraph: GraphCont
   if (!sanitized) return null
   const cleanedGroups: GroupRegistry = {}
   for (const [id, content] of Object.entries(sanitized.workspace.graphData ?? {})) {
-    cleanedGroups[id] = scrubCredentials(content)
+    cleanedGroups[id] = scrubCredentials(withoutPhoneDesigns(content))
   }
   return {
-    subgraph: scrubCredentials({ nodes: sanitized.workspace.nodes, edges: sanitized.workspace.edges }),
+    subgraph: scrubCredentials(withoutPhoneDesigns(
+      { nodes: sanitized.workspace.nodes, edges: sanitized.workspace.edges })),
     ...(Object.keys(cleanedGroups).length ? { groups: cleanedGroups } : {}),
   }
 }
