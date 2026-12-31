@@ -44,10 +44,13 @@ export const WEB_REMOTE_DIAL_JS = [
   "c.querySelector('[role=slider]').setAttribute('aria-valuenow',(+x).toFixed(+c.dataset.d));}",
   'function dial(c,i,el){var d=null;',
   "el.addEventListener('pointerdown',function(e){if(d||e.button)return;el.setPointerCapture(e.pointerId);",
-  'busy[i]=1;d={id:e.pointerId,y:e.clientY,p:dpos(c,+c.dataset.v)};});',
-  `el.addEventListener('pointermove',function(e){if(d&&e.pointerId===d.id)slide(c,i,dval(c,d.p-(e.clientY-d.y)/${TRAVEL_PX}));});`,
+  'busy[i]=1;d={id:e.pointerId,y:e.clientY,p:dpos(c,+c.dataset.v),v:q(c,c.dataset.v),moved:false};});',
+  // A tap or sideways jitter writes nothing: it would put a value the board
+  // has since changed back again.
+  "el.addEventListener('pointermove',function(e){if(!d||e.pointerId!==d.id)return;",
+  `var x=q(c,dval(c,d.p-(e.clientY-d.y)/${TRAVEL_PX}));if(x!==d.v)d.moved=true;if(d.moved)slide(c,i,x);});`,
   "['pointerup','pointercancel','lostpointercapture'].forEach(function(n){el.addEventListener(n,function(e){",
-  'if(!d||e.pointerId!==d.id)return;d=null;delete busy[i];send(i,+c.dataset.v);});});',
+  'if(!d||e.pointerId!==d.id)return;var moved=d.moved;d=null;delete busy[i];if(moved)send(i,+c.dataset.v);});});',
   "el.addEventListener('keydown',function(e){var k=e.key,x=+c.dataset.v,s=+c.dataset.step;",
   "if(k==='ArrowUp'||k==='ArrowRight')x+=s;else if(k==='ArrowDown'||k==='ArrowLeft')x-=s;",
   "else if(k==='Home')x=+c.dataset.min;else if(k==='End')x=+c.dataset.max;else return;",

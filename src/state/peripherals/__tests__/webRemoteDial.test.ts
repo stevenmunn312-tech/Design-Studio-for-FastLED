@@ -139,6 +139,37 @@ describe('a Dial on the phone page', () => {
     },
   )
 
+  it('writes nothing for a plain tap, and follows the board afterwards', async () => {
+    const page = await dialOnPage({ min: 0, max: 120, step: 1, start: 0 })
+    await page.pointer('pointerdown', 200)
+    await page.poll(7)
+    await page.pointer('pointerup', 200)
+    await page.pointer('lostpointercapture', 200)
+    expect(page.board.sent).toEqual([])
+    await page.poll(7)
+    expect(page.shown().now).toBe('7')
+  })
+
+  // 12 is off the step, as a value from the board may be.
+  it.each([60, 12])('writes nothing for a press that only moves sideways, at %s', async (held) => {
+    const page = await dialOnPage({ min: 0, max: 120, step: 5, start: 0 })
+    await page.poll(held)
+    await page.pointer('pointerdown', 200)
+    await page.pointer('pointermove', 200)
+    await page.pointer('pointerup', 200)
+    expect(page.board.sent).toEqual([])
+  })
+
+  it('sends the final value of a drag that leaves its start and returns', async () => {
+    const page = await dialOnPage({ min: 0, max: 120, step: 1, start: 30 })
+    await page.pointer('pointerdown', 200)
+    await page.pointer('pointermove', 140)
+    await page.pointer('pointermove', 200)
+    await page.pointer('pointerup', 200)
+    expect(page.board.sent[0]).toBe(90)
+    expect(page.board.sent.at(-1)).toBe(30)
+  })
+
   it('leaves a drag to the finger that began it', async () => {
     const page = await dialOnPage({ min: 0, max: 120, step: 1, start: 0 })
     await page.pointer('pointerdown', 200, 1)
