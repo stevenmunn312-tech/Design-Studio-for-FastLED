@@ -20,7 +20,7 @@ import { tftControllerForProps } from './nodeLibrary'
 import { resizeDisplayDocument } from './displays/displayEditor'
 import { mountedPanelGeometry, namedDesign, namedDesignId, panelsNamingDocument } from './displays/mountedDisplays'
 import { patchPhoneControl, phoneDocumentControls } from './displays/phoneDocument'
-import { phoneLiveInputs, phoneLiveItems, phoneLiveSources, phoneWireRefusal } from './displays/phoneLive'
+import { PHONE_LIVE_LIMITS, phoneLiveInputs, phoneLiveItems, phoneLiveSources, phoneWireRefusal } from './displays/phoneLive'
 import { normalizeWebRemoteControls, WEB_REMOTE_NODE_TYPE, webRemoteOutputs } from './peripherals/webRemote'
 import { orderPorts } from '../utils/portOrder'
 import { displayHasTouch } from '../build/parts/partCatalogue'
@@ -470,7 +470,8 @@ export function withRewiredDisplays(s: GraphState, next: Partial<GraphState>): P
  * A Web Remote's wires are drawn on the canvas like any other node's, so they
  * come from `content` too. Only a step of its own page's history
  * (`displayId`) brings wires from `displayEdgeSource`: those of the controls
- * and live items it brings back. An input takes one wire, and `content`'s is the one kept. */
+ * and live items it brings back. An input takes one wire, and `content`'s is the
+ * one kept. A wire the page has no room for is left out (`withinLiveLimit`). */
 export function syncDisplayProjection(
   content: GraphContent,
   documents: DisplayDocumentRegistry,
@@ -508,17 +509,52 @@ export function syncDisplayProjection(
   const own = content.edges.filter((edge) => !touchesDisplay(edge))
   const inputOf = (edge: StudioEdge) => `${edge.target}\n${edge.targetHandle ?? ''}`
   const taken = new Set(own.map(inputOf))
+  const edges = [
+    ...own,
+    ...displayEdgeSource.edges.filter((edge) => (touchesDisplay(edge) || usesReturnedPort(edge))
+      && belongsToContent(edge) && !taken.has(inputOf(edge))),
+  ]
+  // A graph step is laid over the present, a display step under it.
+  const present = displayId === undefined ? displayEdgeSource : content
   return syncDisplayNodesInContent(
-    {
-      nodes: content.nodes,
-      edges: [
-        ...own,
-        ...displayEdgeSource.edges.filter((edge) => (touchesDisplay(edge) || usesReturnedPort(edge))
-          && belongsToContent(edge) && !taken.has(inputOf(edge))),
-      ],
-    },
-    documents,
-  )
+    { nodes: content.nodes, edges: withinLiveLimit(content, displayEdgeSource, edges, documents, present.edges) }, documents)
+}
+
+/**
+ * `edges` for a step that pairs one side's wires with the other's page, less
+ * those that would put a page past its live items: a Text wired on one side
+ * and a widget added on the other can each fit alone. A wire the step brings
+ * back goes before one in the `present`, the last drawn first. A page either
+ * side already had past the limit, as an edited file may be, keeps its own count.
+ */
+function withinLiveLimit(
+  content: GraphContent,
+  other: GraphContent,
+  edges: StudioEdge[],
+  documents: DisplayDocumentRegistry,
+  present: readonly StudioEdge[],
+): StudioEdge[] {
+  const presentIds = new Set(present.map((edge) => edge.id))
+  const heldBy = (node: StudioNode | undefined) => (
+    (node?.data.properties.phoneLive as readonly unknown[] | undefined)?.length ?? 0)
+  let kept = edges
+  for (const node of content.nodes) {
+    const document = node.data.nodeType === WEB_REMOTE_NODE_TYPE ? namedDesign(node, documents) : undefined
+    if (!document) continue
+    const limit = Math.max(PHONE_LIVE_LIMITS.items, heldBy(node), heldBy(other.nodes.find(({ id }) => id === node.id)))
+    const count = (wires: readonly StudioEdge[]) => phoneLiveItems(document, wiredInputs(node.id, wires)).length
+    const into = kept.filter((edge) => edge.target === node.id).reverse()
+    const leaving = [
+      ...into.filter((edge) => !presentIds.has(edge.id)), ...into.filter((edge) => presentIds.has(edge.id))]
+    for (const edge of leaving) {
+      const held = count(kept)
+      if (held <= limit) break
+      const without = kept.filter((wire) => wire !== edge)
+      // A wire into any other widget frees nothing.
+      if (count(without) < held) kept = without
+    }
+  }
+  return kept
 }
 
 /** Display documents are the persisted payload of physical Display parts and

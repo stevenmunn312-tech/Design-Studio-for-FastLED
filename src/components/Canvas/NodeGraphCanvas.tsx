@@ -701,12 +701,14 @@ function NodeGraphCanvasInner() {
     window.setTimeout(() => { clickConnecting.current = false }, 0)
     const socket = event.target instanceof Element ? event.target.closest('.react-flow__handle') : null
     const nodeId = socket?.getAttribute('data-nodeid')
-    if (!socket || !nodeId || !clickedFrom.current) return
-    setStatus(droppedRefusal(clickedFrom.current, {
-      nodeId,
-      id: socket.getAttribute('data-handleid'),
-      type: socket.classList.contains('target') ? 'target' : 'source',
-    }), 'error')
+    const from = clickedFrom.current
+    if (!socket || !nodeId || !from) return
+    const to: DroppedEnd = {
+      nodeId, id: socket.getAttribute('data-handleid'), type: socket.classList.contains('target') ? 'target' : 'source',
+    }
+    // The same socket again cancels.
+    if (to.nodeId === from.nodeId && to.id === (from.id ?? null) && to.type === from.type) return
+    setStatus(droppedRefusal(from, to), 'error')
   }, [droppedRefusal, setStatus])
 
   const announceDeletion: OnDelete = useCallback(({ nodes: removedNodes, edges: removedEdges }) => {
@@ -725,6 +727,9 @@ function NodeGraphCanvasInner() {
 
   const handleConnect: OnConnect = useCallback(
     (connection) => {
+      // Answered here, whatever comes of it, so `onClickConnectEnd` adds nothing.
+      const announce = clickConnecting.current
+      clickConnecting.current = false
       // Dropping a Group on a Pattern Collection absorbs it instead of wiring.
       if (absorbIntoCollection(connection)) return
       const growsButtonBank = connection.sourceHandle === BUTTON_BANK_ADD_HANDLE
@@ -752,8 +757,6 @@ function NodeGraphCanvasInner() {
         sourceHandle: connection.sourceHandle ?? null,
         targetHandle: connection.targetHandle ?? null,
       } as StudioEdge])[0]
-      const announce = clickConnecting.current
-      clickConnecting.current = false
       if (hint) setStatus(hint, 'info')
       else if (announce) setStatus(`Connected ${spokenPort(connection.source, connection.sourceHandle, 'source')} to ${spokenPort(connection.target, connection.targetHandle, 'target')}`, 'info')
     },
@@ -963,10 +966,12 @@ function NodeGraphCanvasInner() {
           onReconnect(edge, connection)
         }
       }
-      // A page with no room for the noodle leaves it where it was.
+      // A page with no room for the noodle leaves it where it was. One of the
+      // wrong type is unplugged there as anywhere else.
       const full = !reconnectLanded.current && fixedEnd === 'source' && state?.toHandle?.type === 'target'
         ? pageRefusal({ target: state.toHandle.nodeId, targetHandle: state.toHandle.id ?? null }) : null
-      if (full) {
+      if (full && state?.toHandle && full === droppedRefusal(
+        { nodeId: edge.source, id: edge.sourceHandle, type: 'source' }, state.toHandle)) {
         setStatus(full, 'error')
       } else if (!reconnectLanded.current) {
         removeEdge(edge.id)
@@ -977,7 +982,7 @@ function NodeGraphCanvasInner() {
       movingEdgeId.current = undefined
       setConnectionDrag(null)
     },
-    [removeEdge, setStatus, setConnectionDrag, setNodeInputExposed, onReconnect, isValidConnection, pageRefusal]
+    [removeEdge, setStatus, setConnectionDrag, setNodeInputExposed, onReconnect, isValidConnection, pageRefusal, droppedRefusal]
   )
 
   const onNodeClick: NodeMouseHandler = useCallback(

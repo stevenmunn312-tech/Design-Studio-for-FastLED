@@ -1017,6 +1017,24 @@ describe('live wires into a designed remote', () => {
     expect(into()).toEqual([VALUE, WORDS])
   })
 
+  it('stops counting a Text whose wire an ungrouping drops', () => {
+    // A group with nothing behind the output that feeds the Text.
+    const bare = (id: string, nodeType: string, properties = {}) => ({
+      id, type: 'studioNode', position: { x: 0, y: 0 },
+      data: { label: nodeType, nodeType, category: 'composite', properties, inputs: [], outputs: [] },
+    }) as unknown as StudioNode
+    useGraphStore.setState((s) => ({
+      graphs: { ...s.graphs, g: { id: 'g', name: 'G' } },
+      graphData: { ...s.graphData, g: { nodes: [bare('out-g', 'GroupOutput')], edges: [] } },
+      nodes: [...s.nodes, bare('group', 'Group', { groupId: 'g' })],
+      edges: [...s.edges.filter((e) => e.targetHandle !== WORDS), edge('group', 'text', 'r', WORDS)],
+    }))
+    settle()
+    expect(store().ungroupNode('group')).toBe(true)
+    expect(into()).toEqual([VALUE])
+    expect(live()).toEqual(['numeric-readout', 'status-indicator'])
+  })
+
   it('counts a Text wired from another view, and one whose wire was moved', () => {
     store().removeEdge(store().edges.find((e) => e.targetHandle === WORDS)!.id)
     store().connectRoot({ source: 'more', sourceHandle: 'text', target: 'r', targetHandle: WORDS })
@@ -1197,6 +1215,102 @@ describe('live wires into a designed remote', () => {
       store().reconnectNoodle(wire, { source: 'more', sourceHandle: 'text', target: 'r', targetHandle: 'widget:marquee:value' })
       expect(into()).toEqual(['widget:arc-gauge:value', 'widget:marquee:value', VALUE])
       expect(live()).toHaveLength(16)
+    })
+
+    const unwireText = () => {
+      store().removeEdge(store().edges.find((e) => e.targetHandle === WORDS)!.id)
+      settle()
+    }
+
+    it('leaves out the wire a graph undo has no room for, and restores the rest', () => {
+      unwireText()
+      store().updateNodeProperty('math', 'a', 7)
+      settle()
+      design((page) => addDisplayWidget(page, 'Progress'))
+      expect(live()).toHaveLength(16)
+      undo()
+      expect(propsOf('math').a).not.toBe(7)
+      undo()
+      expect(live()).toHaveLength(16)
+      expect(live()).toContain('progress')
+      expect(into()).toEqual([VALUE])
+      redo()
+      redo()
+      expect(propsOf('math').a).toBe(7)
+      expect(live()).toHaveLength(16)
+      expect(into()).toEqual([VALUE])
+    })
+
+    it('keeps the wire that is there when an undo brings back another', () => {
+      design((page) => removeDisplayWidget(page, 'arc-gauge'))
+      connect('more', 'text', 'r', 'widget:marquee:value')
+      settle()
+      unwireText()
+      design((page) => addDisplayWidget(page, 'Progress'))
+      undo()
+      expect(into()).toEqual(['widget:marquee:value', VALUE])
+      expect(live()).toHaveLength(16)
+    })
+
+    it('leaves out a wire a graph redo has no room for', () => {
+      unwireText()
+      connect('words', 'text', 'r', WORDS)
+      undo()
+      design((page) => addDisplayWidget(page, 'Progress'))
+      redo()
+      expect(live()).toHaveLength(16)
+      expect(into()).toEqual([VALUE])
+    })
+
+    it.each(['undo', 'redo'] as const)('leaves out the wire a designer %s has no room for', (step) => {
+      unwireText()
+      design((page) => (step === 'redo' ? addDisplayWidget(page, 'Progress') : removeDisplayWidget(page, 'arc-gauge')))
+      if (step === 'redo') {
+        enterDisplayHistoryScope('r')
+        undo()
+        leaveDisplayHistoryScope('r')
+      } else {
+        design((page) => addDisplayWidget(page, 'Progress'))
+        design((page) => addDisplayWidget(page, 'Chart'))
+        design((page) => removeDisplayWidget(page, 'chart'))
+      }
+      connect('words', 'text', 'r', WORDS)
+      expect(live()).toHaveLength(16)
+      enterDisplayHistoryScope('r')
+      if (step === 'undo') undo()
+      else redo()
+      leaveDisplayHistoryScope('r')
+      expect(live()).toHaveLength(16)
+      expect(live()).toContain(step === 'undo' ? 'chart' : 'progress')
+      expect(into()).toEqual([VALUE])
+    })
+
+    it('never brings back a second Spectrum', () => {
+      design((page) => addDisplayWidget(removeDisplayWidget(page, 'arc-gauge'), 'Spectrum'))
+      store().updateNodeProperty('math', 'a', 7)
+      settle()
+      design((page) => addDisplayWidget(addDisplayWidget(removeDisplayWidget(page, 'spectrum'), 'Container'), 'Spectrum'))
+      const spectrums = () => doc().widgets.filter(({ type }) => type === 'Spectrum').length
+      undo()
+      expect(spectrums()).toBe(1)
+      enterDisplayHistoryScope('r')
+      undo()
+      expect(spectrums()).toBe(1)
+      redo()
+      expect(spectrums()).toBe(1)
+      leaveDisplayHistoryScope('r')
+    })
+
+    it('undoes a deleted wire on a file already past the limit, across a visit', () => {
+      const saved = save()
+      saved.displayDocuments!.r.widgets.push({ id: 'extra', type: 'Chart', label: 'Extra', properties: {} })
+      reload(saved)
+      expect(live()).toHaveLength(17)
+      unwireText()
+      design((page) => ({ ...page, gridSize: 4 }))
+      undo()
+      expect(into()).toEqual([VALUE, WORDS])
+      expect(live()).toHaveLength(17)
     })
 
     it('loads an edited file past the limits whole, and edits it', () => {

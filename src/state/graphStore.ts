@@ -2682,7 +2682,8 @@ export const useGraphStore = create<GraphState>()(
             return nodeId ? { nodeId, propertyKey: edge.targetHandle! } : undefined
           })
           ungrouped = true
-          return {
+          // An output with nothing behind it leaves what it fed unwired.
+          return withRewiredDisplays(s, {
             performanceDeck: withoutPinsOn(performanceDeck, new Set([...folded.keys()]
               .filter((mulId) => !nextNodes.some((n) => n.id === mulId) && !(groupId in graphData)))),
             nodes: nextNodes,
@@ -2690,7 +2691,7 @@ export const useGraphStore = create<GraphState>()(
             graphData,
             graphs,
             selectedNodeId: s.selectedNodeId === id ? null : s.selectedNodeId,
-          }
+          })
         }))
         return ungrouped
       },

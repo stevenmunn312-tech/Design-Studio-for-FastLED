@@ -293,6 +293,52 @@ describe('NodeGraphCanvas start screen', () => {
     useGraphStore.setState({ activeGraphId: ROOT_GRAPH_ID, savedGraphs: {} } as never)
   })
 
+  describe('a connection made with two clicks', () => {
+    const socketOf = (nodeId: string, id: string, side: string) => {
+      const socket = document.createElement('div')
+      socket.className = `react-flow__handle ${side}`
+      socket.setAttribute('data-nodeid', nodeId)
+      socket.setAttribute('data-handleid', id)
+      return socket
+    }
+    const start = (nodeId: string, handleId: string) => (
+      reactFlowProps.onClickConnectStart as (event: object, params: object) => void)({}, { nodeId, handleId, handleType: 'source' })
+    const end = (target: Element) => (reactFlowProps.onClickConnectEnd as (event: object) => void)({ target })
+    const status = () => useUiStore.getState().statusText
+
+    it.each([
+      ['Group', { groupId: 'g' }],
+      ['Juggle', {}],
+    ])('keeps what a Pattern Collection said about a %s', (nodeType, properties) => {
+      const node = (id: string, type: string, props: object) => ({
+        id, type: 'studioNode', position: { x: 0, y: 0 },
+        data: { nodeType: type, label: type, category: 'pattern', properties: props, inputs: [], outputs: [] },
+      })
+      useGraphStore.setState({
+        nodes: [node('from', nodeType, properties), node('all', 'PatternCollection', { patterns: [] })],
+        edges: [], graphs: { g: { id: 'g', name: 'Mine' } }, graphData: { g: { nodes: [], edges: [] } },
+      } as never)
+      render(<NodeGraphCanvas />)
+      act(() => {
+        start('from', 'frame')
+        ;(reactFlowProps.onConnect as (connection: object) => void)(
+          { source: 'from', sourceHandle: 'frame', target: 'all', targetHandle: 'pattern' })
+      })
+      const said = status()
+      expect(said).not.toMatch(/^Choose/)
+      act(() => end(socketOf('all', 'pattern', 'target')))
+      expect(status()).toBe(said)
+    })
+
+    it('says nothing when the same socket is clicked again to cancel', () => {
+      render(<NodeGraphCanvas />)
+      act(() => start('from', 'frame'))
+      const said = status()
+      act(() => end(socketOf('from', 'frame', 'source')))
+      expect(status()).toBe(said)
+    })
+  })
+
   describe('live inputs of a Web Remote page', () => {
     const node = (id: string, nodeType: string, properties = {}) => ({
       id, type: 'studioNode', position: { x: 0, y: 0 },
@@ -346,6 +392,22 @@ describe('NodeGraphCanvas start screen', () => {
         {}, { nodeId: 'words', handleId: 'text', handleType: 'source' })
       ;(reactFlowProps.onClickConnectEnd as (event: object) => void)({ target: socket })
       expect(status()).toBe(FULL)
+    })
+
+    it('unplugs a noodle of the wrong type dropped on a full page, as anywhere else', () => {
+      load(16)
+      const words = useGraphStore.getState().nodes.find(({ id }) => id === 'words')!
+      ;(words.data.outputs as object[]).push({ id: 'number', label: 'Number', dataType: 'float' })
+      act(() => useGraphStore.getState().onConnect(
+        { source: 'words', sourceHandle: 'number', target: 'x', targetHandle: 'y' }))
+      const [edge] = useGraphStore.getState().edges
+      act(() => {
+        (reactFlowProps.onReconnectStart as (event: object, edge: object) => void)({}, edge)
+        ;(reactFlowProps.onReconnectEnd as (event: MouseEvent, edge: object, fixed: string, state: object) => void)(
+          new MouseEvent('mouseup'), edge, 'source', { isValid: false, toHandle: onto('widget:one:value') })
+      })
+      expect(useGraphStore.getState().edges).toEqual([])
+      expect(status()).toBe('Noodle unplugged')
     })
 
     it('lets a wired Text move its wire to another on a full page', () => {
