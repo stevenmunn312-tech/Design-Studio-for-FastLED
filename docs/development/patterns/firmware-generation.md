@@ -167,8 +167,12 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   pixels and weights from `upscaleTap` and `positionTap`; `routeFrame` and the C++ both use them, so
   change the tap in both. Half and supersampling are two values of one matrix-only Render resolution
   select (Half, Full, 2x smooth) and cannot combine; ask `renderScaleHalf` and `wantsSupersample`, not
-  the property. A slideshow applies it too: patterns, transitions and the post-chain run at
-  `WIDTH`/`HEIGHT`, and one blit reaches `ledsOut` at `PANEL_W`/`PANEL_H`. A positioned string
+  the property. A slideshow and the Music Player / Performance player apply it too: patterns,
+  transitions, the player's flash and particles, and the post-chain run at `WIDTH`/`HEIGHT`, and one
+  blit reaches `ledsOut` at `PANEL_W`/`PANEL_H`. The wiring map and the Gamma field follow the panel;
+  a screen's LED picture reads the canvas, so it takes the render size. The player's
+  `PlayerConfig.ledWidth`/`ledHeight` stay the panel's, with `renderResolution` beside them. A
+  positioned string
   bakes only fixed-point (1/256 unit) numbers into PROGMEM; the user's text is parsed in TypeScript and never interpolated into C++. The ring, corkscrew and
   position tables are one emitter, `src/codegen/output/shapeMapCpp.ts`, shared by the normal, show and
   player sketches; `ringMapFor` and `corkscrewMapFor` stay in `outputRouting.ts` because the preview

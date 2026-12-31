@@ -363,6 +363,58 @@ describe('playerSketchGenerator', () => {
       expect(sketch).toContain('(ledsOut, NUM_LEDS);')
       expect(generatePlayerSketch(withOutput({ form: 'matrix', width: 4, height: 2 }))).not.toContain('ledsOut')
     })
+
+    it('renders at the Render resolution of its LED output and resamples onto the LEDs', () => {
+      const at = (renderResolution: string, extra: Record<string, unknown> = {}) =>
+        generatePlayerSketch(withOutput({ form: 'matrix', width: 8, height: 6, serpentine: true, ...extra, renderResolution }))
+
+      const smooth = at('2x smooth')
+      expect(smooth).toContain('#define PANEL_W  8')
+      expect(smooth).toMatch(/#define WIDTH {4}16\b/)
+      expect(smooth).toMatch(/#define HEIGHT {3}12\b/)
+      expect(smooth).toContain('CRGB leds[NUM_LEDS];')
+      expect(smooth).toContain('CRGB ledsOut[PANEL_LEDS];')
+      expect(smooth).toContain('(ledsOut, PANEL_LEDS);')
+      // The wiring map covers the panel, not the canvas.
+      expect(smooth).toContain('_xytable[PANEL_LEDS]')
+      expect(smooth).toContain('(uint16_t)y * PANEL_W + x')
+      const blit = smooth.indexOf('ledsOut[XY(_x, _y)] = CRGB(_r / (SS * SS), _g / (SS * SS), _b / (SS * SS));')
+      // Transitions and the beat flash run on the canvas, before the blit.
+      expect(blit).toBeGreaterThan(smooth.indexOf('compositeTransition(transType, leds, showA, showB, tp);'))
+      expect(blit).toBeGreaterThan(smooth.indexOf('leds[i].r = qadd8('))
+      expect(blit).toBeLessThan(smooth.indexOf('FastLED.show();', blit))
+
+      const half = at('Half')
+      expect(half).toMatch(/#define WIDTH {4}4\b/)
+      expect(half).toMatch(/#define HEIGHT {3}3\b/)
+      expect(half).not.toContain('#define SS ')
+      expect(half).toContain('int _sx4 = constrain(2 * _x - 1, 0, 4 * (WIDTH - 1));')
+      expect(half).toContain('ledsOut[XY(_x, _y)] = _c;')
+      // An odd side has no exact quarter weights.
+      expect(at('Half', { width: 7 })).toContain('float _sx = constrain(')
+
+      // Row-major wiring has no table, but the LEDs still need their own array.
+      expect(at('2x smooth', { serpentine: false })).toContain('ledsOut[_y * PANEL_W + _x] = CRGB(')
+      expect(at('Half', { serpentine: false })).toContain('ledsOut[_y * PANEL_W + _x] = _c;')
+      // The Gamma field runs on the LEDs, after the blit.
+      expect(at('2x smooth', { outputGamma: 2.2 })).toContain('_gf < PANEL_LEDS;')
+      expect(at('Full')).not.toContain('PANEL_W')
+    })
+
+    it('keeps forms that do not resample at Full, whatever Render resolution says', () => {
+      const forms = [
+        { form: 'strip', ledCount: 30 },
+        { form: 'ring', ledCount: 24 },
+        { form: 'corkscrew', ledCount: 120 },
+        { form: 'hub75', chipset: 'HUB75', width: 64, height: 32 },
+      ]
+      for (const form of forms) {
+        const full = generatePlayerSketch(withOutput({ ...form, renderResolution: 'Full' }))
+        for (const renderResolution of ['Half', '2x smooth']) {
+          expect(generatePlayerSketch(withOutput({ ...form, renderResolution })), `${form.form} ${renderResolution}`).toBe(full)
+        }
+      }
+    })
   })
 
   describe('Player Controls', () => {

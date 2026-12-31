@@ -764,10 +764,10 @@ export function estimateFirmwareRam(
   const webRemoteBytes = nodes.reduce((sum, node) => (
     node.data.nodeType === WEB_REMOTE_NODE_TYPE ? sum + webRemoteRamBytes(node.data.properties) : sum), 0)
 
-  // A slideshow composes in a canvas of its own, which render resolution
+  // A show or player composes in a canvas of its own, which render resolution
   // sizes apart from the LEDs. FastLED never sends it, but it stays internal.
   const scaledOutput = outputs.length === 1 && [wantsSupersample, renderScaleHalf].some((asks) => asks(outputs[0].data.properties as Record<string, unknown>))
-  if (scaledOutput && nodes.some((node) => node.data.nodeType === 'PatternSlideshow')) statefulBytes += w * h * 3
+  if (scaledOutput && order === null) statefulBytes += w * h * 3
 
   const ledsArrayBytes = ledCount * 3
   const usesPsram = controllerSettings(nodes).usePsram

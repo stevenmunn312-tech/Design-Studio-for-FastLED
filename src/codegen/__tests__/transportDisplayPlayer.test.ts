@@ -147,6 +147,11 @@ describe('the emitted player sketch', () => {
     const src = generatePlayerSketch({}, undefined, { displays })
     expect(src).toMatch(/_tftPicture\(_tft_tft, \d+, \d+, \d+, \d+, leds, \d+, \d+\);/)
     expect(src).toContain('static void _tftPicture(')
+    // Render resolution scales the canvas, so the picture is read at its size.
+    const at = (renderResolution: 'Half' | '2x smooth') =>
+      generatePlayerSketch({ ledWidth: 16, ledHeight: 8, renderResolution }, undefined, { displays })
+    expect(at('Half')).toMatch(/_tftPicture\(.*, leds, 8, 4\);/)
+    expect(at('2x smooth')).toMatch(/_tftPicture\(.*, leds, 32, 16\);/)
     expect(src).not.toContain('_artData_')
   })
 

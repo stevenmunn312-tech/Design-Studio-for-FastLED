@@ -80,6 +80,21 @@ describe('SD player static RAM', () => {
     expect(issue(player(CLASSIC, 81, 105))).toBeNull()
   })
 
+  it('charges the canvas and buffers Render resolution scales, beside the LEDs', () => {
+    const at = (renderResolution: string) => {
+      const show = player(S3, 1, 2)
+      show.nodes.find((entry) => entry.id === 'out')!.data.properties.renderResolution = renderResolution
+      return estimateFirmwareRam(show.nodes, show.edges, undefined, show.groups)!
+    }
+    const [half, full, smooth] = [at('Half'), at('Full'), at('2x smooth')]
+    expect([half.ledsArrayBytes, full.ledsArrayBytes, smooth.ledsArrayBytes]).toEqual([768, 768, 768])
+    expect(half.frameBufferBytes * 4).toBe(full.frameBufferBytes)
+    expect(smooth.frameBufferBytes).toBe(full.frameBufferBytes * 4)
+    // Beyond those buffers, `leds` is an 8x8 or 32x32 canvas beside `ledsOut`.
+    expect(half.statefulBytes - full.statefulBytes).toBe(8 * 8 * 3)
+    expect(smooth.statefulBytes - full.statefulBytes).toBe(32 * 32 * 3)
+  })
+
   it('counts Code arrays and audio history inside groups', () => {
     const wire = (source: string, target: string, port: string, targetPort = port) =>
       ({ id: `${source}-${target}`, source, sourceHandle: port, target, targetHandle: targetPort }) as StudioEdge
