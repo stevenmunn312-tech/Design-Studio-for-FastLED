@@ -89,7 +89,8 @@ function PhoneFrame({ nodeId, page, width, height }: {
       className={styles.phone}
       style={{ width, height }}
       title="Web Remote phone page"
-      sandbox="allow-scripts"
+      // Forms, or a Text Entry's submit never fires. Never the same origin.
+      sandbox="allow-scripts allow-forms"
       srcDoc={page.html}
     />
   )

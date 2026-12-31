@@ -271,7 +271,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     steps: [
       'Add a control for each thing you want to change from the phone.',
       'With more than eight controls the node shows only the wired ones; press Show … unwired to see the rest.',
-      'To lay the page out, press Design page and place each control from Connected. A control you have not placed is not on the page. A placed control shows its name; untick Show Label to hide it. Longer page adds room, and the designer shows the page size: at most 64 KB on an ESP32 and 32 KB on an ESP8266, images included.',
+      'To lay the page out, press Design page and place each control from Connected. A control you have not placed is not on the page. A placed control shows its name above it, which unticking Show Label hides. A Button is different: its face shows its text or else its name, or only its icon if you chose an icon alone. Longer page adds room, and the designer shows the page size: at most 64 KB on an ESP32 and 32 KB on an ESP8266, images included.',
       'Enter the Wi-Fi network in the Board’s Network settings (Network settings in the body opens them) and upload to an ESP32 or ESP8266.',
       'On a phone on the same network, open the address shown at the top of the node, or the board’s IP address.',
       'With several boards, choose the board that serves the page in Runs on; its controls reach the other boards over a link.',

@@ -95,14 +95,14 @@ describe('Phone preview', () => {
     expect(screen.getByText(/Loading/)).toBeTruthy()
     await answer(0)
     expect(frame().getAttribute('srcdoc')).toBe(page(document, { 'icon:power': SVG }))
-    expect(frame().getAttribute('sandbox')).toBe('allow-scripts')
+    expect(frame().getAttribute('sandbox')).toBe('allow-scripts allow-forms')
   })
 
   it('shows the list page of a remote without a design', () => {
     load()
     render(<PhonePreview nodeId="r" onClose={() => {}} />)
     expect(frame().getAttribute('srcdoc')).toBe(webRemotePageHtml('Lounge', phoneDocumentControls(design())))
-    expect(frame().getAttribute('sandbox')).toBe('allow-scripts')
+    expect(frame().getAttribute('sandbox')).toBe('allow-scripts allow-forms')
   })
 
   it('shows the list page of a remote inside a group', () => {

@@ -308,6 +308,9 @@ most 1 when the viewport is wider than it is high.
 The page is one HTML file with the pack's SVG art inside it as data URIs, and it may be at most
 64 KB (65536 bytes) on an ESP32 and 32 KB (32768 bytes) on an ESP8266.
 
+After uploading a changed page, refresh any phone that still has the old list page open: its
+controls may otherwise drive a different control.
+
 ### Messages
 
 | Request | List page | Designed page |
