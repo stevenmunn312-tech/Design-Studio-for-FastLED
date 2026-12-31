@@ -265,11 +265,13 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     overview: [
       'Web Remote turns a phone into a control panel. The board serves a small page over Wi-Fi with a button, switch, slider, dial, step keys, a row of choices, a colour strip or a text field for each control you add, up to 32, and each control is an output of this node.',
       'Drag from Add control… onto a property row and the right control is made for it, named and ranged after the property and starting at its current value, exactly as a touch screen control is. Or pick a control type from the Add menu and wire it yourself.',
+      'The page is a plain list until you press Design page. That opens the screen designer on a phone-sized canvas: place the controls where you want them, on one or more screens, with a theme, a background, icons, text and containers. A Button set to Go to screen moves the phone to another screen. A Dial is a ring you drag up and down.',
       'In the preview, operate the controls on the node, or open Phone preview to use the very page the board will serve. Buttons are true while held; a text field sends its text only when confirmed with Enter or Send; the others keep their value until changed.',
     ],
     steps: [
       'Add a control for each thing you want to change from the phone.',
       'With more than eight controls the node shows only the wired ones; press Show … unwired to see the rest.',
+      'To lay the page out, press Design page and place each control from Connected. A control you have not placed is not on the page. Longer page adds room, and the designer shows the page size: at most 64 KB on an ESP32 and 32 KB on an ESP8266, images included.',
       'Enter the Wi-Fi network in the Board’s Network settings (Network settings in the body opens them) and upload to an ESP32 or ESP8266.',
       'On a phone on the same network, open the address shown at the top of the node, or the board’s IP address.',
       'With several boards, choose the board that serves the page in Runs on; its controls reach the other boards over a link.',
@@ -277,7 +279,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     outputs: {
       'add-control': 'Drag from here onto a property row to make a control for that property, already wired to it.',
     },
-    propertyNote: 'Press Edit on the node to rename a control, change its range or remove it; its type is fixed once added. Every control becomes an output port. The page title is the node’s own. The page is at the board’s hostname, which is set with Wi-Fi and addressing in the Board’s Network settings.',
+    propertyNote: 'Press Edit on the node to rename a control, change its range or remove it; its type is fixed once added. Every control becomes an output port. Remove page design, also in Edit, brings back the plain list and keeps the controls and their wires. The page title is the node’s own. The page is at the board’s hostname, which is set with Wi-Fi and addressing in the Board’s Network settings.',
     example: example({
       featured: 'WebRemoteInput',
       title: 'A phone that sets colour and brightness',

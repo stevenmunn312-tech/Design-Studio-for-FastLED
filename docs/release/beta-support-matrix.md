@@ -942,6 +942,14 @@ No chip has been run. Record board, FQBN, part and address for each.
   the ESP32-S3 + ST7789V row (2026-09-11); board links and the Web Remote only in
   the [board-link bench](../reports/bench/network-and-performance-bench.md#board-links-over-esp-now). The software
   clock's long-run drift is unmeasured.
+- **Designed Web Remote pages:** a phone page laid out in the screen designer, with
+  several screens, themes, pack art and the Dial, up to 32 controls and 64 KB on an
+  ESP32 or 32 KB on an ESP8266
+  ([design](../design/networking.md#designed-page)). Normal sketches and Pattern
+  Slideshows on ESP32 and ESP8266, the SD player on ESP32. The `web-remote` compile
+  fixtures generate each of these; nothing has run on a board. Graduating needs a
+  row serving a page near each size limit to two phones on an ESP32 and an ESP8266,
+  driving every control type and changing screens.
 - **WIZnet WIZ850io wired Ethernet** (`EthernetModule`): in the normal sketch it
   replaces Wi-Fi for Art-Net receive and NTP through the ESP32 core's W5500 driver.
   Sketches

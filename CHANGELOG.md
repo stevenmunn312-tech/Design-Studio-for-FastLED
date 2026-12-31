@@ -65,8 +65,13 @@ share link, migrating it where a shape has changed.
   range linearly or logarithmically.
 - A Web Remote now holds up to **32 controls** (it held 16). With more than
   eight, the node shows only the wired ones, and **Show … unwired** brings back
-  the rest. An older version of the app that opens such a project drops its
-  Dials with their wires, and any controls past 16.
+  the rest.
+- **Design page** on a Web Remote lays out its phone page in the screen designer:
+  controls placed where you want them, several screens, themes and backgrounds,
+  icons, text and containers. **Phone preview** shows the page the board will
+  serve. A page can be up to 64 KB on an ESP32 and 32 KB on an ESP8266.
+- An older version of the app that opens a project drops a Web Remote's page
+  design, keeps only its first 16 controls, and drops every Dial with its wire.
 
 ### Changed
 

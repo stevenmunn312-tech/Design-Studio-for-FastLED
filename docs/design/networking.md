@@ -245,7 +245,8 @@ radar holds) is an error naming the holders. Each has a repair line in Graph Hea
 
 A **Web Remote** node is an input whose outputs are controls on a web page the board serves over its
 network. Open `http://<hostname>.local` (or the board's IP) on a phone on the same network and each
-control is a large touch row. The rest of the graph cannot tell a phone from a pot or touch screen.
+control is a large touch row, or, once a [page is designed](#designed-page), sits where it was placed.
+The rest of the graph cannot tell a phone from a pot or touch screen.
 
 | Control | Output | Behaviour |
 | --- | --- | --- |
@@ -290,6 +291,37 @@ own `char[64]` and applies the same rule in `_wrSetText`; a request over 256 byt
 it is read. State goes out as JSON strings escaped by `_wrJsonText`, and the page writes it into the
 field's value, never markup.
 
+### Designed page
+
+**Design page** on the node opens the screen designer on a 360 x 640 canvas and creates a page
+design holding the remote's controls, none of them placed. The design then owns the controls (see
+[custom screens](../development/patterns/custom-screens.md#web-remote-phone-pages)). **Remove page
+design**, in Edit mode, brings the list page back and keeps the controls and their wires. A remote
+inside a group has no page design, and each project keeps at most 8 screen designs.
+
+A page has one or more screens, a theme, an optional pack background, and Text, Marquee, Image/Icon
+and Container widgets beside the controls. A Button's **Go to screen** moves only the phone it was
+pressed on. **Longer page** raises every screen to at most 1024 px; a guide at 568 px marks where a
+small phone starts to scroll. The canvas is scaled to the phone's width, to at most 1.5, and to at
+most 1 when the viewport is wider than it is high.
+
+The page is one HTML file with the pack's SVG art inside it as data URIs, and it may be at most
+64 KB (65536 bytes) on an ESP32 and 32 KB (32768 bytes) on an ESP8266.
+
+### Messages
+
+| Request | List page | Designed page |
+| --- | --- | --- |
+| `GET /s` | `[v0, v1, ...]` | `{"r":"<revision>","c":[v0, v1, ...]}` |
+| `POST /set`, form fields `i` (control number) and `v` | answers as `/s` | answers as `/s` |
+
+The values are in control list order: a number for each control, or a string for a Text Entry.
+`r` is eight hex digits identifying the page. Phone preview exchanges the same values with Studio
+through `postMessage`.
+
+A wired control's start value can differ between preview and board until the first reply. The page is
+drawn from the design, while a build starts a control wired to a property at that property's value.
+
 ### Wiring a control into existence
 
 Dragging Add control... onto a property row uses the touch derivation: `touchControlPlan` picks a
@@ -314,9 +346,10 @@ The node body is an operable mini remote. Values live in `webRemoteRuntime.ts`, 
 that mutates in place and notifies a per-node revision. A Button pressed and released between two
 evaluator passes stays true for exactly one sample.
 
-**Phone preview** loads the page into a sandboxed `srcdoc` frame from the same `webRemotePageHtml`
-the firmware embeds. The page recognises the frame by its `about:srcdoc` address and posts each
-change to Studio with `postMessage` instead of fetching; Studio answers with the whole state, as `/s`
+**Phone preview**, on the node and in the designer, shows the list page or the designed page at
+320 x 568, 360 x 640, 412 x 760 or turned 740 x 340. It loads the page into a sandboxed `srcdoc`
+frame from the same `webRemotePageHtml` the firmware embeds. The page recognises the frame by its
+`about:srcdoc` address and posts each change to Studio with `postMessage` instead of fetching; Studio answers with the whole state, as `/s`
 and `/set` do on the device. The frame has `allow-scripts` only and Studio accepts messages only
 from it.
 

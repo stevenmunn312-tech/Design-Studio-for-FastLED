@@ -361,7 +361,7 @@ definitions, and above `#include <FastLED.h>` for functions returning `CRGB`.
   server (`webRemoteCpp.ts`) has the same shape
   (`webRemoteControlEmission`; [networking](../../design/networking.md#web-remote)). A generator learns
   its page design from `phonePageDesigns(root nodes, displayDocuments, phonePageArt)`, asked of the
-  graph before groups are inlined, so a grouped remote serves its list page. Every caller that builds
+  graph before groups are inlined and by the remote's node id, so a grouped remote serves its list page. Every caller that builds
   a sketch passes `phonePageArt` with `customDisplayAssets`: a page missing its art still compiles,
   without its images. A validator caller without it only leaves the page size unjudged.
 - **The wireless update listener is one block for all three generators** (`wirelessUpdateCpp.ts`;

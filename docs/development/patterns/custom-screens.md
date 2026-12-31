@@ -55,60 +55,6 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   field any source offers, so moving a design keeps its binding.
   `displayTemplatesForSource` orders the shelf: a template is mapped when every
   field it binds is published; it promotes, never filters.
-- **A phone page owns its Web Remote's controls.** A document with
-  `surface: 'phone'` is named by a main-graph Web Remote's `displayId`, never
-  by a panel (`takesDesign`, `namedDesign`). `syncDisplayNodesInContent`
-  projects its controls, placed or not, onto the node's `controls` and
-  outputs, one direction only. A control edit goes to the document and
-  projects in the same `set` (`editWebRemoteIn`); a write to `controls` alone
-  is lost at the next projection, so a start read off a wire goes through
-  `withRemoteStartsInDocuments`. A remote without a page is returned untouched.
-  Its wires are graph history, unlike a Touch node's: a designer undo returns
-  only those of the controls it brings back (`syncDisplayProjection`). A graph
-  step keeps the page it recorded across a visit to a designer or group. When
-  the visit changed the page, its layout and edits stay and the step only adds
-  or removes controls (`rebasedDocuments`, `carryPhoneControls`).
-- **The designer draws both surfaces.** `DisplayEditor` reads `isPhone` off the
-  document and the page's owner from `phoneRemoteFor`. Without a mounted panel
-  the density limits, round glass, Enabled and source fields are already empty;
-  templates, orientation, Try it live, Grid, Reads and the LVGL pool warning are
-  hidden by `isPhone`. `displayLayoutIssues` drops the panel limits, round glass
-  and glyph check itself for `surface: 'phone'` and keeps the touch rules. Every
-  add asks `addRefusal` in the editor, which for a page is
-  `phoneEditRefusal`; a refused phone edit is also shown above the workbench.
-  A paste onto or from a page moves the copied group as one piece
-  (`pasteDisplayWidgets`, `fromPhone`), and drops `source` and `controlRole`
-  going onto a page and a Toggle's `initial` going onto a panel.
-  `phoneWidgetGroup` groups the palette.
-  `DisplayWidgetPreview`'s `phone` flag draws in `--font-phone` with no
-  `displayPanelText`. A page's label is stored trimmed, so its field keeps the
-  typed text until it is left.
-- **The served page is a second renderer** (`src/state/peripherals/phonePage/`),
-  HTML from the same geometry helpers as `DisplayWidgetPreview`: a change to how
-  a widget draws there needs its twin in `phoneWidgetHtml.ts`. Each builder
-  names the `PhonePagePart`s it used and the page carries style and script for
-  those only. `phonePageScript.ts` heads with its rules for sending, late
-  replies, hiding and reloading; a new control type must go through its `send`
-  and mark `busy` while held.
-- **Phone preview is one dialog** (`PhonePreview.tsx`), opened from the node and
-  the designer, for the designed page and the list page. `usePhonePage` makes the
-  page and the list of controls its numbers stand for from one design, so the
-  two cannot disagree. `PhoneFrame` is keyed by the page's revision: a changed
-  page is a new frame with a new window, because replacing `srcdoc` alone keeps
-  the window, and `event.source` could not tell the old page's messages from the
-  new one's. A designed page is answered with `phoneState`, the list page with
-  its `c` alone. The designer measures `pageBytes` from the stored design 300 ms
-  after the last edit, never from a drag; the limits are `WEB_REMOTE_PAGE_LIMIT`.
-- **Page art is SVG text** (`src/utils/phonePageArt.ts`), kept by asset id once
-  it loads, so an edit to a page is ready at once. Trust is asked before the kept
-  files. `usePhonePageArt` is not `ready` both while loading and after a failure;
-  only `issues` tells them apart, and `art` then holds what did load.
-- **Page designs stay in the main graph.** `createGroup` leaves a designed
-  remote behind as it leaves hardware, and `splitGroupSelection` reports it.
-  Anything putting nodes into a group or a shared pattern (paste, pattern
-  drop and collections, library save, share, export, import) runs them through
-  `withoutPhoneDesigns`, so the remote keeps its controls and serves its list.
-  A new route into a group must do the same.
 - **Geometry and Enabled** belong to the owning panel.
   `mountedDisplays.ts` answers the mounted size; Enabled is one signal (see
   [displays](../../design/displays.md#panel-ownership)).
@@ -328,6 +274,74 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   paste, templates and wire-first controls; a paste is all or nothing.
 - A disabled panel's flush returns at once after `lv_display_flush_ready`, so
   it sends nothing over SPI; enabling it redraws the active screen.
+
+## Web Remote phone pages
+
+Design context: [networking](../../design/networking.md#web-remote).
+
+- **Ownership and projection.** A document with `surface: 'phone'` is named by a
+  main-graph Web Remote's `displayId`, never by a panel (`takesDesign`,
+  `namedDesign`), and it owns that remote's controls. A widget's id is its
+  control's id, so ports stay `remote:<id>` and wires hold.
+  `syncDisplayNodesInContent` projects every control, placed or not, in widget
+  list order, onto the node's `controls` and outputs, one direction only; the
+  evaluator, validation and firmware keep reading the node. A control edit goes
+  to the document and projects in the same `set` (`editWebRemoteIn`). A write to
+  `controls` alone is lost at the next projection, so a start read off a wire
+  goes through `withRemoteStartsInDocuments`. A remote without a page is
+  returned untouched.
+- **Undo.** A page's wires are graph history, unlike a Touch node's: a designer
+  undo returns only those of the controls it brings back
+  (`syncDisplayProjection`). A graph step keeps the page it recorded across a
+  visit to a designer or group. When the visit changed the page, its layout and
+  edits stay and the step only adds or removes controls (`rebasedDocuments`,
+  `carryPhoneControls`).
+- **Page designs stay in the main graph.** `createGroup` leaves a designed
+  remote behind as it leaves hardware, and `splitGroupSelection` reports it.
+  Anything putting nodes into a group or a shared pattern (paste, pattern
+  drop and collections, library save, share, export, import) runs them through
+  `withoutPhoneDesigns`, so the remote keeps its controls and serves its list.
+  A new route into a group must do the same.
+  A sketch asks `phonePageDesigns` for a design by the remote's node id, so a
+  grouped or inlined remote that still names one serves its list page.
+- **The designer draws both surfaces.** `DisplayEditor` reads `isPhone` off the
+  document and the page's owner from `phoneRemoteFor`. Without a mounted panel
+  the density limits, round glass, Enabled and source fields are already empty;
+  templates, orientation, Try it live, Grid, Reads and the LVGL pool warning are
+  hidden by `isPhone`. `displayLayoutIssues` drops the panel limits, round glass
+  and glyph check itself for `surface: 'phone'` and keeps the touch rules. Every
+  add asks `addRefusal` in the editor, which for a page is
+  `phoneEditRefusal`; a refused phone edit is also shown above the workbench.
+  A paste onto or from a page moves the copied group as one piece
+  (`pasteDisplayWidgets`, `fromPhone`), and drops `source` and `controlRole`
+  going onto a page and a Toggle's `initial` going onto a panel.
+  `phoneWidgetGroup` groups the palette.
+  `DisplayWidgetPreview`'s `phone` flag draws in `--font-phone` with no
+  `displayPanelText`. A page's label is stored trimmed, so its field keeps the
+  typed text until it is left.
+- **A full page has no Add control socket.** At 64 widgets the node drops it,
+  and the canvas node and its spoken output count drop it too
+  (`webRemoteSocketPorts` in `webRemoteRows.ts`).
+- **The served page is a second renderer** (`src/state/peripherals/phonePage/`),
+  HTML from the same geometry helpers as `DisplayWidgetPreview`: a change to how
+  a widget draws there needs its twin in `phoneWidgetHtml.ts`. Each builder
+  names the `PhonePagePart`s it used and the page carries style and script for
+  those only. `phonePageScript.ts` heads with its rules for sending, late
+  replies, hiding and reloading; a new control type must go through its `send`
+  and mark `busy` while held.
+- **Phone preview is one dialog** (`PhonePreview.tsx`), opened from the node and
+  the designer, for the designed page and the list page. `usePhonePage` makes the
+  page and the list of controls its numbers stand for from one design, so the
+  two cannot disagree. `PhoneFrame` is keyed by the page's revision: a changed
+  page is a new frame with a new window, because replacing `srcdoc` alone keeps
+  the window, and `event.source` could not tell the old page's messages from the
+  new one's. A designed page is answered with `phoneState`, the list page with
+  its `c` alone. The designer measures `pageBytes` from the stored design 300 ms
+  after the last edit, never from a drag; the limits are `WEB_REMOTE_PAGE_LIMIT`.
+- **Page art is SVG text** (`src/utils/phonePageArt.ts`), kept by asset id once
+  it loads, so an edit to a page is ready at once. Trust is asked before the kept
+  files. `usePhonePageArt` is not `ready` both while loading and after a failure;
+  only `issues` tells them apart, and `art` then holds what did load.
 
 ## Assets and themes
 
