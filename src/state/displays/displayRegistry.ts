@@ -847,11 +847,14 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
 /** Space between an Arc Gauge's border and its ring: the preview widget's own padding. */
 export const DISPLAY_GAUGE_PAD_PX = 4
 
+/** How far a Dial's knob reaches past its ring on each side; inside the ring's padding, so it never leaves the box. */
+export const DISPLAY_DIAL_KNOB_PAD_PX = 2
+
 /**
- * Where an Arc Gauge's arc sits inside its box: inside the border and
+ * Where a Dial's or an Arc Gauge's arc sits inside its box: inside the border and
  * `DISPLAY_GAUGE_PAD_PX`, centred, as wide as the shorter side left, its
  * stroke a tenth of that. The arc runs 270 degrees with the gap at the
- * bottom, as a Dial's does. Both renderers draw from this — LVGL insets an
+ * bottom. Both renderers draw from this — LVGL insets an
  * arc by its padding alone, so `inset` is the padding the emitter sets — and
  * the value text sits in the ring it leaves.
  */

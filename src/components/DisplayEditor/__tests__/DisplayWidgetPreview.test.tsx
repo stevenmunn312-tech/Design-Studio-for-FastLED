@@ -121,8 +121,8 @@ describe('display widget preview ranges', () => {
     expect(fill(draw(ranged('Slider', log), 0.5))).toBe(0)
     // The same range, linear, puts 10 near the start.
     expect(fill(draw(ranged('Slider', { min: 1, max: 1000, step: 1 }), 10))).toBeCloseTo((9 / 999) * 100, 9)
-    const dial = draw(ranged('Dial', log), 100).container.querySelector('[style*="--dial-angle"]') as HTMLElement
-    expect(parseFloat(dial.style.getPropertyValue('--dial-angle'))).toBeCloseTo(-135 + (2 / 3) * 270, 9)
+    const knob = draw(ranged('Dial', log), 100).container.querySelector('[class*="dialKnob"]')!
+    expect(parseFloat(knob.getAttribute('transform')!.slice('rotate('.length))).toBeCloseTo(135 + (2 / 3) * 270, 9)
   })
 
   it('keeps a reading widget linear: only a control has a Scale', () => {

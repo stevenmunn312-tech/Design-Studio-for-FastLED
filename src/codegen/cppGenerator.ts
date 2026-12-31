@@ -1096,6 +1096,9 @@ export function generateCpp(
 
     const emitter = NODE_EMITTERS.get(type)
     if (!emitter) {
+      // Its panel declares the touch controls, because the pins are the panel's
+      // (see `orderingEdges`), so nothing is missing here.
+      if (type === 'TouchInput') return
       // A part with no ports (the Board, a supply, a card) has nothing for the
       // loop to compute, so saying it is unsupported was wrong in every sketch.
       const definition = NODE_LIBRARY.find((entry) => entry.type === type)

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import type { DisplayTheme, DisplayWidget } from '../../state/displays/displayDocument'
 import {
+  DISPLAY_DIAL_KNOB_PAD_PX,
   DISPLAY_MARQUEE_DEFAULT_SPEED,
   DISPLAY_PICKER_HUE_MAX,
   DISPLAY_PICKER_MARKER_PX,
@@ -236,6 +237,51 @@ function controlIcon(widget: DisplayWidget): { icon: ReactElement | null; showTe
   }
 }
 
+/**
+ * The ring of a Dial or an Arc Gauge, drawn in the content box's own pixels
+ * from the geometry the LVGL arc is sized by: 270 degrees from 135, clockwise,
+ * gap at the bottom. A Dial adds the knob at the end of its fill.
+ */
+function ArcRing({ widget, theme, captionSize, amount, knob = false, children }: {
+  widget: DisplayWidget
+  theme: DisplayTheme
+  captionSize: number
+  /** How far along the arc the reading is, 0 to 1. */
+  amount: number
+  knob?: boolean
+  children?: ReactNode
+}) {
+  const content = widget.bounds
+    ? displayWidgetContentBounds({ ...widget, bounds: widget.bounds }, captionSize)
+    : { width: 64, height: 64 }
+  const { size, stroke } = displayGaugeGeometry(content.width, content.height, resolveDisplayThemeTokens(theme).borderWidth)
+  const centre = size / 2
+  const radius = Math.max(0.5, (size - stroke) / 2)
+  const arc = (sweep: number) => ({
+    cx: centre, cy: centre, r: radius, fill: 'none', strokeWidth: stroke,
+    pathLength: 360, strokeDasharray: `${sweep} 360`,
+    transform: `rotate(135 ${centre} ${centre})`,
+  })
+  return (
+    <span className={styles.gauge}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} overflow="visible" aria-hidden="true">
+        <circle {...arc(270)} className={styles.gaugeTrack} />
+        {amount > 0 && <circle {...arc(270 * amount)} className={styles.gaugeFill} />}
+        {knob && (
+          <circle
+            cx={centre + radius}
+            cy={centre}
+            r={stroke / 2 + DISPLAY_DIAL_KNOB_PAD_PX}
+            className={styles.dialKnob}
+            transform={`rotate(${135 + 270 * amount} ${centre} ${centre})`}
+          />
+        )}
+      </svg>
+      {children}
+    </span>
+  )
+}
+
 export default function DisplayWidgetPreview({ widget, renderer, theme, state, value }: DisplayWidgetPreviewProps) {
   const amount = normalized(widget, value)
   const fillStyle = { '--widget-fill': `${amount * 100}%` } as CSSProperties
@@ -365,7 +411,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
     case 'slider':
       return <span className={styles.slider} style={fillStyle}><span className={styles.fill} /><span className={styles.thumb} /></span>
     case 'dial':
-      return <span className={styles.dial} style={{ '--dial-angle': `${-135 + amount * 270}deg` } as CSSProperties}><span /></span>
+      return <ArcRing widget={widget} theme={theme} captionSize={typography.fontSize} amount={amount} knob />
     case 'choice': {
       // The chosen option wears the theme's active state, as its LVGL button
       // does when checked.
@@ -426,32 +472,16 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
       )
     }
     case 'gauge': {
-      // Drawn in the content box's own pixels, from the geometry the LVGL
-      // arc is sized by: 270 degrees from 135, clockwise, gap at the bottom.
-      const content = widget.bounds
-        ? displayWidgetContentBounds({ ...widget, bounds: widget.bounds }, typography.fontSize)
-        : { width: 64, height: 64 }
-      const { size, stroke } = displayGaugeGeometry(content.width, content.height, resolveDisplayThemeTokens(theme).borderWidth)
-      const radius = Math.max(0.5, (size - stroke) / 2)
       // The same resting reading `normalized` fills the arc from.
       const reading = numericValue(value)
-      const arc = (sweep: number) => ({
-        cx: size / 2, cy: size / 2, r: radius, fill: 'none', strokeWidth: stroke,
-        pathLength: 360, strokeDasharray: `${sweep} 360`,
-        transform: `rotate(135 ${size / 2} ${size / 2})`,
-      })
       return (
-        <span className={styles.gauge}>
-          <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-            <circle {...arc(270)} className={styles.gaugeTrack} />
-            {amount > 0 && <circle {...arc(270 * amount)} className={styles.gaugeFill} />}
-          </svg>
+        <ArcRing widget={widget} theme={theme} captionSize={typography.fontSize} amount={amount}>
           {boolProperty(widget, 'showValue', true) && (
             <span className={styles.gaugeValue} style={textStyle}>
               {glass(formatNumberText(reading, normalizeNumberFormat(widget.properties)))}
             </span>
           )}
-        </span>
+        </ArcRing>
       )
     }
     // Its frame is the widget box itself; its children draw over it as

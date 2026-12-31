@@ -1,10 +1,11 @@
 import { isPropertyEnabled, nodeDisplayLabel, propertyLabel, propertyMeta } from '../nodeLibrary'
 import { controllableInputsFor, propertyInputsFor, wiredPropertyIsInert, type ExposableInput } from '../propertyInputs'
-import type {
-  DisplayDocument,
-  DisplayWidget,
-  DisplayWidgetProperty,
-  DisplayWidgetType,
+import {
+  displayWidgetGoTo,
+  type DisplayDocument,
+  type DisplayWidget,
+  type DisplayWidgetProperty,
+  type DisplayWidgetType,
 } from '../displays/displayDocument'
 import {
   defaultDisplayWidgetProperties,
@@ -660,13 +661,18 @@ export function displayControlInertReason(
   ) ? 'target-disabled' : null
 }
 
-/** `displayControlInertReason` for a control's wires: live if any one of them is. */
+/**
+ * `displayControlInertReason` for a control's wires: live if any one of them
+ * is. A placed Button that changes the screen has its job without a wire.
+ */
 export function displayControlWiresInertReason(
+  document: Pick<DisplayDocument, 'screens'>,
   widget: DisplayWidget,
   wires: readonly Pick<StudioEdge, 'target' | 'targetHandle'>[],
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[] = [],
 ): DisplayControlInertReason | null {
+  if (widget.bounds !== undefined && displayWidgetGoTo(document, widget) !== null) return null
   if (wires.length === 0) return displayControlInertReason(widget, undefined, nodes)
   const reasons = wires.map((edge) => displayControlInertReason(widget, edge, nodes, edges))
   return reasons.includes(null) ? null : reasons[0]

@@ -18,6 +18,10 @@ import {
 import { liveExampleForNode } from '../../components/HelpModal/liveExamples'
 import { NODE_LIBRARY } from '../../state/nodeLibrary'
 import { useGraphStore, type StudioEdge, type StudioNode } from '../../state/graphStore'
+import { displayWidgetGoTo } from '../../state/displays/displayDocument'
+import { displayWidgetIsControl } from '../../state/displays/displayRegistry'
+import { displayLayoutIssues } from '../../state/displays/displayEditor'
+import { customDisplayResourceIssues } from '../../state/displays/customDisplayResources'
 import { evaluateGraphFull } from '../../state/graphEvaluator'
 import { useProjectStore } from '../../state/projectStore'
 import { useUiStore } from '../../state/uiStore'
@@ -324,21 +328,31 @@ describe('startFlow', () => {
       }).status
     }
 
-    it('opens the touch screen starter with a design holding a placed control per wire', () => {
+    it('opens the touch screen starter on its three-screen design with every control wired', () => {
       const { nodes, edges, displayDocuments, byType, wires } = loaded('touch-screen-control')
       const panel = byType('TransportDisplay')
       const touch = byType('TouchInput')
       expect(touch.data.properties.panelId).toBe(panel.id)
-      expect(wires(touch)).toEqual(['MatrixOutput.brightness', 'Blobs.speed', 'Blobs.size', 'Blobs.count'])
-      const design = displayDocuments[String(panel.data.properties.displayId)]
-      expect(design.widgets.map((widget) => [widget.type, widget.label, Boolean(widget.bounds)])).toEqual([
-        ['Slider', 'Brightness', true],
-        ['Slider', 'Speed', true],
-        ['Slider', 'Size', true],
-        ['Slider', 'Count', true],
+      expect(wires(touch)).toEqual([
+        'Blobs.speed', 'Blobs.size', 'Blobs.count', 'PaletteBank.previous', 'PaletteBank.next',
+        'MatrixOutput.enabled', 'MatrixOutput.brightness',
       ])
+      const design = displayDocuments[String(panel.data.properties.displayId)]
+      expect(design.screens.map((screen) => screen.name)).toEqual(['Shape', 'Colour', 'Light'])
+      // Every wire reaches a socket the design really has, and every control
+      // is wired or moves between the screens.
+      const outputs = new Set((touch.data.outputs as { id: string }[]).map((port) => port.id))
+      const inputs = new Set((panel.data.inputs as { id: string }[]).map((port) => port.id))
+      const leaving = edges.filter((edge) => edge.source === touch.id).map((edge) => String(edge.sourceHandle))
+      expect(leaving.filter((handle) => !outputs.has(handle))).toEqual([])
+      expect(edges.filter((edge) => edge.target === panel.id && !inputs.has(String(edge.targetHandle)))).toEqual([])
+      expect(design.widgets.filter((widget) => displayWidgetIsControl(widget.type)
+        && !leaving.includes(`widget:${widget.id}:out`) && displayWidgetGoTo(design, widget) === null)).toEqual([])
+      // The app's own rules on overlap, reach, separation, legibility and characters.
+      expect(displayLayoutIssues(design)).toEqual([])
+      expect(customDisplayResourceIssues(design)).toEqual([])
       expect(validateGraph(nodes, edges).errors).toEqual([])
-      expect(buildGraphDiagnostics(nodes, edges, { selectedFqbn: 'esp32:esp32:esp32' })
+      expect(buildGraphDiagnostics(nodes, edges, { selectedFqbn: 'esp32:esp32:esp32', displayDocuments })
         .filter((diagnostic) => diagnostic.id !== 'supply-prompt')).toEqual([])
       // A control rests where its property is, so the LEDs open lit.
       expect(ledStatus(nodes, edges)).toMatchObject({ enabled: true, brightness: 1 })

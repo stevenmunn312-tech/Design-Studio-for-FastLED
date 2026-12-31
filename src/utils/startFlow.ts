@@ -1,4 +1,4 @@
-import { connectWireFirstControl, placeTouchControl, rootGraphNodes, useGraphStore } from '../state/graphStore'
+import { connectWireFirstControl, rootGraphNodes, useGraphStore } from '../state/graphStore'
 import { useAudioStore } from '../state/audio/audioStore'
 import { STARTER_TEMPLATES, buildBoardAwareStarter, type StarterTemplate } from '../state/patterns/starterTemplates'
 import { starterDemoReelPatterns, starterPlayerPatterns, starterShowPatterns, starterSlideshowPatterns } from '../state/patterns/starterShowPatterns'
@@ -188,23 +188,13 @@ function selectStartBoard(profileId: string | undefined) {
 /**
  * A control starter opens holding its controls, each made the way a user
  * makes one: a wire from the host's Add control socket to the property, so
- * the control takes the property's own label, range and value. A touch
- * screen's are drawn on a design created for its panel, in the order listed.
+ * the control takes the property's own label, range and value.
  */
 function wireStarterControls(template: StarterTemplate, ids: Record<string, string>) {
   for (const control of template.controls ?? []) {
     const hostId = ids[control.host]
     const targetId = ids[control.target]
-    const host = useGraphStore.getState().nodes.find((node) => node.id === hostId)
-    if (!host || !targetId) continue
-    const panelId = host.data.nodeType === 'TouchInput' ? String(host.data.properties.panelId ?? '') : ''
-    // A no-op once the panel has its design.
-    if (panelId) useGraphStore.getState().createScreenDesignForPanel(panelId)
-    if (!connectWireFirstControl(hostId, targetId, control.port).ok || !panelId) continue
-    const displayId = String(useGraphStore.getState().nodes
-      .find((node) => node.id === panelId)?.data.properties.displayId ?? '')
-    const unplaced = useGraphStore.getState().displayDocuments[displayId]?.widgets.filter((widget) => !widget.bounds)
-    for (const widget of unplaced ?? []) placeTouchControl(displayId, widget.id)
+    if (hostId && targetId) connectWireFirstControl(hostId, targetId, control.port)
   }
 }
 
@@ -212,12 +202,12 @@ export function startTemplate(template: StarterTemplate, options?: StartFlowOpti
   const generation = ++startFlowGeneration
   selectStartBoard(template.boardProfile)
   const graph = useGraphStore.getState()
-  const { nodes, edges, ids } = buildBoardAwareStarter(
+  const { nodes, edges, ids, displayDocuments } = buildBoardAwareStarter(
     template,
     rootGraphNodes(graph),
     useUploadStore.getState().selectedFqbn,
   )
-  useGraphStore.getState().loadGraph(nodes, edges)
+  useGraphStore.getState().loadGraph(nodes, edges, { displayDocuments })
   wireStarterControls(template, ids)
   seedCollection(template.playerPatterns ? starterPlayerPatterns
     : template.showPatterns ? starterShowPatterns

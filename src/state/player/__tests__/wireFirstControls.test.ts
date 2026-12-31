@@ -658,6 +658,25 @@ describe('displayControlEdges', () => {
     expect(inertControlIssues([custom, touch, juggle], [], { screen: document })).toHaveLength(1)
   })
 
+  it('counts a Button that changes the screen as live without a wire', () => {
+    const custom = node('panel', 'TransportDisplay', { displayId: 'screen', tftLayout: 'Custom design' })
+    const screens = [{ id: 'one', name: 'One' }, { id: 'two', name: 'Two' }]
+    const issues = (goTo?: string) => inertControlIssues([custom, touch], [], {
+      screen: {
+        id: 'screen',
+        screens,
+        widgets: [{
+          id: 'tab', type: 'Button', label: 'Two', screenId: 'one',
+          bounds: { x: 0, y: 0, width: 80, height: 40 }, properties: goTo ? { goTo } : {},
+        }],
+      },
+    } as never)
+    expect(issues('two')).toEqual([])
+    // One naming its own screen goes nowhere, so it still does nothing.
+    expect(issues('one')).toHaveLength(1)
+    expect(issues()).toHaveLength(1)
+  })
+
   it('starts a control driving two inputs at the first wire that has a value', () => {
     const driven = node('juggle', 'Juggle', { count: 4, speed: 2 })
     const two = [panel, touch, driven]

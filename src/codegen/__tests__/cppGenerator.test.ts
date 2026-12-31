@@ -6655,9 +6655,10 @@ describe('starter templates', () => {
     const { generateShowSketch, isPatternShow } = await import('../showGenerator')
     for (const template of STARTER_TEMPLATES) {
       const graph = template.build()
+      const opts = { displayDocuments: graph.displayDocuments }
       const code = isPatternShow(graph.nodes, graph.edges)
-        ? generateShowSketch(graph.nodes, graph.edges, {}, {})
-        : generateCpp(graph.nodes, graph.edges, {}, {})
+        ? generateShowSketch(graph.nodes, graph.edges, {}, opts)
+        : generateCpp(graph.nodes, graph.edges, {}, opts)
       expect(code, template.id).not.toContain('not yet supported')
     }
   })

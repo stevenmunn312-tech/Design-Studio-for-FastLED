@@ -12,7 +12,8 @@ share link, migrating it where a shape has changed.
 ### Added
 
 - Four Start Gallery starters for controlling LEDs without a wired knob:
-  **Touch Screen Control** (a custom touch screen with a slider per property),
+  **Touch Screen Control** (a three-screen touch panel with dials for a pattern's
+  shape, a palette picker, and the LEDs' power and brightness),
   **IR Remote** (the kit remote stepping patterns, dimming and blacking out),
   **Web Remote** (a phone page shaping a fire and the LEDs' brightness) and
   **ESP-NOW Dimmer** (a second board dimming the LEDs by radio). The screen and
@@ -186,6 +187,15 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A Dial on a custom screen draws its ring on the panel, with a round knob. The
+  board drew no ring, and the preview drew a smaller dial than the design's.
+- A control on a custom screen can set what feeds an LED output while that
+  output's status shows on the same screen. Some of those sketches did not
+  compile.
+- A Button that changes the screen no longer shows as "sets nothing" in Checks or
+  dimmed in the screen designer.
+- Art on a Button with no text fills the button in the preview instead of being
+  cropped, as it does on the board.
 - A Pattern Slideshow with **Audio Reactive** off no longer reacts on the board.
   The preview ignored the microphone, but the sketch's audio patterns still heard it.
 - Dragging the input end of a wire onto a setting whose socket is hidden moves the

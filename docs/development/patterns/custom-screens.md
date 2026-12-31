@@ -167,7 +167,9 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   the Dial's non-clickable `lv_arc` with `kind` 0 (`_cdSetInteger` detects it
   by `lv_obj_check_type`); its reading is child 0 (`_cdSetChildText`); the
   emitter pads it by border plus `DISPLAY_GAUGE_PAD_PX`
-  (`displayGaugeGeometry`).
+  (`displayGaugeGeometry`). Dial and Arc Gauge share one ring: `arcLines` in the
+  emitter, `ArcRing` in the preview. State the arc's width and colours, because
+  LVGL's own theme is compiled out and an unstyled `lv_arc` has width 0.
 - **Screens are a list; a widget names its own.** `screens` is never empty
   (`displayScreens`; a pre-screens document reads as one `main`). Normalise
   writes `screenId` on placed widgets and strips it from unplaced ones. Read it
@@ -320,7 +322,18 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   second one keeps a visible port. An input takes one planned wire.
   `inertControlIssues` treats role-stamped controls as live once Touch's
   `controls` output is wired, and otherwise reports them once per panel
-  (`template-controls-waiting-<panelId>`).
+  (`template-controls-waiting-<panelId>`). A placed Button whose
+  `displayWidgetGoTo` names a screen is live without a wire
+  (`displayControlWiresInertReason`).
+- **Widget wires never order the sketch.** Every widget output is declared in
+  `customDisplaySamples`, ahead of the whole evaluation, a set-aside design's
+  resting values included, and widget inputs publish after it. `orderingEdges`
+  drops both, so a panel can show an output's status and set what feeds that
+  output. Declaring a widget output anywhere else brings back use before
+  declaration (`emittedDeclarationOrder.test.ts`).
+- **A starter's screen is a document, not a template.** The Touch Screen Control
+  design is built in `src/state/patterns/starterScreens.ts` and handed to
+  `loadGraph` as `displayDocuments`; ports are minted before its wires.
 - **Level gate.** The Touch node's bundle loop (`src/nodes/input/evaluate.ts`)
   gates a `level` field on `runtime.readDisplayWidget(...)?.touchCount > 0`;
   firmware gates `hasBrightness`/`hasVolume` on the widget's LVGL `taps`

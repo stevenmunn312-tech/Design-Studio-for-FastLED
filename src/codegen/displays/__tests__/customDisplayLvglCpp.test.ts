@@ -357,6 +357,17 @@ describe('a control starts where the graph already is', () => {
     expect(cpp).not.toContain('lv_arc_set_value(_cd_panel[0].object,')
   })
 
+  // LVGL's arc width is 0 unless a theme sets it, and the theme is compiled
+  // out: a Dial that did not state its widths drew an empty box on the glass.
+  it('gives a Dial the ring the preview draws, and a round knob', () => {
+    const cpp = emitted({ id: 'panel', document: document([widget('Dial', 0)]) })
+    for (const part of ['LV_PART_MAIN', 'LV_PART_INDICATOR']) {
+      expect(cpp).toMatch(new RegExp(`lv_obj_set_style_arc_width\\(_cd_panel\\[0\\]\\.object, [1-9]\\d*, ${part}\\);`))
+      expect(cpp).toMatch(new RegExp(`lv_obj_set_style_arc_color\\(_cd_panel\\[0\\]\\.object, .*, ${part}\\);`))
+    }
+    expect(cpp).toContain('lv_obj_set_style_radius(_cd_panel[0].object, LV_RADIUS_CIRCLE, LV_PART_KNOB);')
+  })
+
   it('holds a Step Control to its range before snapping, as the preview does', () => {
     // min 0, max 10, step 3: + from 9 asks for 12. Held to 10 first it snaps
     // back to 9; snapped first it published 10 under a label still reading 9.

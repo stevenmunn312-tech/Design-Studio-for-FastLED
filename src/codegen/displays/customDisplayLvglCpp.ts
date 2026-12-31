@@ -34,6 +34,7 @@ import {
   displayControlRestValue,
   displayControlStartValue,
   displayGaugeGeometry,
+  DISPLAY_DIAL_KNOB_PAD_PX,
   displayMarqueeSpeed,
   displayMeterZones,
   displayPickerStartHue,
@@ -492,7 +493,7 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
     lines.push(`  lv_obj_set_style_bg_opa(${obj}, LV_OPA_COVER, LV_PART_INDICATOR);`)
   }
 
-  if (widget.type === 'Toggle' || widget.type === 'Slider' || widget.type === 'Dial') {
+  if (widget.type === 'Toggle' || widget.type === 'Slider') {
     lines.push(`  lv_obj_set_style_bg_color(${obj}, lv_color_hex(${colorHex(base.trackColor)}), LV_PART_MAIN);`)
     lines.push(`  lv_obj_set_style_bg_color(${obj}, lv_color_hex(${colorHex(base.indicatorColor)}), LV_PART_INDICATOR);`)
     lines.push(`  lv_obj_set_style_bg_color(${obj}, lv_color_hex(${colorHex(base.thumbColor)}), LV_PART_KNOB);`)
@@ -544,8 +545,16 @@ function setupWidgetLines(emit: CustomDisplayLvglEmit, widget: PlacedDisplayWidg
         lines.push(`  lv_slider_set_orientation(${obj}, LV_SLIDER_ORIENTATION_VERTICAL);`)
       }
     } else {
-      lines.push(`  lv_arc_set_range(${obj}, 0, CD_VALUE_SCALE);`)
-      lines.push(`  lv_arc_set_bg_angles(${obj}, 135, 45);`)
+      lines.push(...arcLines(obj, box, theme))
+      // The knob is as wide as the ring plus this on each side, and square
+      // until it is told otherwise.
+      lines.push(
+        `  lv_obj_set_style_bg_color(${obj}, lv_color_hex(${colorHex(base.thumbColor)}), LV_PART_KNOB);`,
+        `  lv_obj_set_style_bg_opa(${obj}, LV_OPA_COVER, LV_PART_KNOB);`,
+        `  lv_obj_set_style_radius(${obj}, LV_RADIUS_CIRCLE, LV_PART_KNOB);`,
+        `  lv_obj_set_style_pad_all(${obj}, ${DISPLAY_DIAL_KNOB_PAD_PX}, LV_PART_KNOB);`,
+        `  lv_obj_set_style_bg_color(${obj}, lv_color_hex(${colorHex(theme.states.pressed.thumbColor)}), _cdSel(LV_PART_KNOB, LV_STATE_PRESSED));`,
+      )
     }
     // The knob has to show the seeded reading too, or the glass says minimum
     // while the graph is being driven with something else.
@@ -852,6 +861,29 @@ function pickerLines(
 }
 
 /**
+ * The ring a Dial and an Arc Gauge share: 270 degrees from 135, inset by its
+ * border and the preview's padding. LVGL's arc width has no default of its
+ * own, only its theme's, and the theme is compiled out, so a ring without
+ * these widths draws nothing at all.
+ */
+function arcLines(
+  obj: string,
+  box: { width: number; height: number },
+  theme: ReturnType<typeof resolveDisplayThemeTokens>,
+): string[] {
+  const { inset, stroke } = displayGaugeGeometry(box.width, box.height, theme.borderWidth)
+  return [
+    `  lv_obj_set_style_pad_all(${obj}, ${inset}, LV_PART_MAIN);`,
+    `  lv_arc_set_range(${obj}, 0, CD_VALUE_SCALE);`,
+    `  lv_arc_set_bg_angles(${obj}, 135, 45);`,
+    `  lv_obj_set_style_arc_width(${obj}, ${stroke}, LV_PART_MAIN);`,
+    `  lv_obj_set_style_arc_width(${obj}, ${stroke}, LV_PART_INDICATOR);`,
+    `  lv_obj_set_style_arc_color(${obj}, lv_color_hex(${colorHex(theme.states.default.trackColor)}), LV_PART_MAIN);`,
+    `  lv_obj_set_style_arc_color(${obj}, lv_color_hex(${colorHex(theme.states.default.indicatorColor)}), LV_PART_INDICATOR);`,
+  ]
+}
+
+/**
  * An Arc Gauge: the arc inset by its border and the preview's padding, 270 degrees from 135
  * as a Dial draws, its knob unstyled so it does not draw, and the reading in a
  * centred label as the arc's only child.
@@ -866,16 +898,9 @@ function gaugeLines(
   const theme = resolveDisplayThemeTokens(emit.document.theme)
   const obj = object(emit, index)
   const rt = runtime(emit, index)
-  const { inset, stroke } = displayGaugeGeometry(box.width, box.height, theme.borderWidth)
   const lines = [
-    `  lv_obj_set_style_pad_all(${obj}, ${inset}, LV_PART_MAIN);`,
-    `  lv_arc_set_range(${obj}, 0, CD_VALUE_SCALE);`,
-    `  lv_arc_set_bg_angles(${obj}, 135, 45);`,
+    ...arcLines(obj, box, theme),
     `  lv_arc_set_value(${obj}, 0);`,
-    `  lv_obj_set_style_arc_width(${obj}, ${stroke}, LV_PART_MAIN);`,
-    `  lv_obj_set_style_arc_width(${obj}, ${stroke}, LV_PART_INDICATOR);`,
-    `  lv_obj_set_style_arc_color(${obj}, lv_color_hex(${colorHex(theme.states.default.trackColor)}), LV_PART_MAIN);`,
-    `  lv_obj_set_style_arc_color(${obj}, lv_color_hex(${colorHex(theme.states.default.indicatorColor)}), LV_PART_INDICATOR);`,
   ]
   if (boolProperty(widget, 'showValue', true)) {
     const label = `_cdGaugeValue_${safeId(emit.id)}_${index}`

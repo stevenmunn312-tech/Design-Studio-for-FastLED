@@ -28,11 +28,15 @@ export function topoSort(nodes: StudioNode[], edges: StudioEdge[]): StudioNode[]
 }
 
 /*
- * Widget wires are left out of the ordering; a panel's own inputs are not.
+ * Widget wires are left out of the ordering, both ways; a panel's own inputs
+ * are not.
  *
  * Custom widget outputs are sampled before evaluation and their input wires
  * publish after it, so treating both as one graph vertex invents a cycle for
- * ordinary slider -> Math -> readout/set wiring on the same panel.
+ * ordinary slider -> Math -> readout/set wiring on the same panel. With an
+ * LED output on the panel's Display input, a control that set anything feeding
+ * that output closed the same false cycle, and whichever node the sort had
+ * already entered was emitted ahead of what it reads.
  *
  * This used to drop *every* edge into a panel, on the reasoning that a
  * display has no outputs and so cannot be a cycle's source. That stopped
@@ -70,13 +74,12 @@ export function orderingEdges(nodes: StudioNode[], edges: StudioEdge[]): StudioE
       if (source?.data.nodeType !== 'TouchInput') return edge
       const panelId = String((source.data.properties as Record<string, unknown>).panelId ?? '')
       return nodeMap.has(panelId) ? { ...edge, source: panelId } : edge
-    }))
+    })
+    .filter((edge) => (
+      nodeMap.get(edge.source)?.data.nodeType !== 'TransportDisplay'
+        || !parseDisplayWidgetPortId(String(edge.sourceHandle ?? ''))
+    )))
 }
-
-/** Whether a wire leaves a custom screen's widget, which is sampled before evaluation. */
-const leavesWidget = (nodeMap: Map<string, StudioNode>, edge: StudioEdge) =>
-  nodeMap.get(edge.source)?.data.nodeType === 'TransportDisplay'
-    && parseDisplayWidgetPortId(String(edge.sourceHandle ?? '')) !== null
 
 /**
  * A touch panel can show an LED output's status and control that same output,
@@ -92,7 +95,7 @@ function statusPanelsBeforeTheirOutputs(nodeMap: Map<string, StudioNode>, edges:
   if (!edges.some(isStatusWire)) return edges
   const readers = new Map<string, string[]>()
   for (const edge of edges) {
-    if (isStatusWire(edge) || leavesWidget(nodeMap, edge)) continue
+    if (isStatusWire(edge)) continue
     readers.set(edge.source, [...(readers.get(edge.source) ?? []), edge.target])
   }
   const reaches = (from: string, to: string) => {
@@ -110,14 +113,12 @@ function statusPanelsBeforeTheirOutputs(nodeMap: Map<string, StudioNode>, edges:
 
 /**
  * Each feedback loop among `nodes`, as the nodes on it. A loop would make the
- * sketch read a variable before declaring it. Custom widget outputs are sampled
- * before evaluation, so a wire leaving one closes no loop.
+ * sketch read a variable before declaring it.
  */
 export function findSignalLoops(nodes: StudioNode[], edges: StudioEdge[]): StudioNode[][] {
   const nodeMap = new Map(nodes.map((n) => [n.id, n]))
   const parents = new Map<string, string[]>()
   for (const edge of orderingEdges(nodes, edges)) {
-    if (leavesWidget(nodeMap, edge)) continue
     if (!nodeMap.has(edge.source) || !nodeMap.has(edge.target)) continue
     parents.set(edge.target, [...(parents.get(edge.target) ?? []), edge.source])
   }

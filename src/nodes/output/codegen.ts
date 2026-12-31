@@ -500,6 +500,21 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
     // against whichever display was most recently made the default.
     const documentId = shownDesignId(p)
     const document = documentId ? opts.displayDocuments?.[documentId] : undefined
+    // Declares one widget output ahead of the whole evaluation, which is why
+    // `orderingEdges` ignores widget wires. Named for the Touch node, because
+    // that is the node a wire leaves: the panel draws the widget, but the touch
+    // surface publishes the control value.
+    const sampleWidget = (touchId: string, port: { id: string; dataType?: string }, value: (rest: string) => string) => {
+      // A Colour Picker's colour is a CRGB, as every colour wire is here; a
+      // Text Entry's text is the runtime's own bounded buffer.
+      const [cppType, rest] = port.dataType === 'bool' ? ['bool', 'false']
+        : port.dataType === 'color' ? ['CRGB', 'CRGB::Black']
+          : port.dataType === 'string' ? ['const char *', '""']
+            : ['float', '0.0f']
+      const name = `n_${safeId(touchId)}_${safeId(port.id)}`
+      if (nativeMultiRender) globalLines.push(`static ${cppType} ${name};`)
+      customDisplaySamples.push(`  ${nativeMultiRender ? '' : `${cppType} `}${name} = ${value(rest)};`)
+    }
     // Fixed layouts format their own fields. Only a screen design's Numeric
     // Readout or Arc Gauge calls the shared graph number formatter; Text and
     // Timecode use the LVGL runtime's own helpers.
@@ -632,23 +647,10 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
             ? customDisplayLvglRestExpression(custom, parsed.widgetId)
             : null)
         if (expr === null) continue
-        // A Colour Picker's colour is a CRGB, as every colour wire is here; a
-        // Text Entry's text is the runtime's own bounded buffer.
-        const cppType = port.dataType === 'bool' ? 'bool'
-          : port.dataType === 'color' ? 'CRGB'
-            : port.dataType === 'string' ? 'const char *'
-              : 'float'
         if (!touchNode) continue
-        // Named for the Touch node, because that is the node a wire leaves:
-        // the panel draws the widget, but the touch surface publishes the
-        // control value.
-        const name = `n_${safeId(touchNode.id)}_${safeId(port.id)}`
-        const rest = cppType === 'bool' ? 'false' : cppType === 'CRGB' ? 'CRGB::Black' : cppType === 'const char *' ? '""' : '0.0f'
         // A control nobody can touch reports its rest value rather than
         // the position its finger left it in.
-        const value = panel.enabledExpr === 'true' ? expr : `${gate} ? (${expr}) : ${rest}`
-        if (nativeMultiRender) globalLines.push(`static ${cppType} ${name};`)
-        customDisplaySamples.push(`  ${nativeMultiRender ? '' : `${cppType} `}${name} = ${value};`)
+        sampleWidget(touchNode.id, port, (rest) => (panel.enabledExpr === 'true' ? expr : `${gate} ? (${expr}) : ${rest}`))
       }
 
       customDisplayPanels.push(panel)
@@ -717,11 +719,7 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       for (const port of (restingTouch.data.outputs as { id: string; dataType?: string }[] | undefined) ?? []) {
         if (parseDisplayWidgetPortId(port.id)?.role !== 'out') continue
         if (!edges.some((e) => e.source === restingTouch.id && e.sourceHandle === port.id)) continue
-        ln(port.dataType === 'bool'
-          ? `  bool n_${safeId(restingTouch.id)}_${safeId(port.id)} = false;`
-          : port.dataType === 'string'
-            ? `  const char *n_${safeId(restingTouch.id)}_${safeId(port.id)} = "";`
-            : `  float n_${safeId(restingTouch.id)}_${safeId(port.id)} = 0.0f;`)
+        sampleWidget(restingTouch.id, port, (rest) => rest)
       }
     }
     const directVars: Record<string, { variable: string; dataType: 'bool' | 'float' }> = {}

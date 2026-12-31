@@ -390,7 +390,7 @@ export function inertControlIssues(
       const onBundle = displayWidgetTouchOutputPorts(widget).some((port) => carried.has(port.id))
       if (onBundle && controlsWired) continue
       const templateRole = hasRole && (onBundle || !controlsWired)
-      const reason = displayControlWiresInertReason(widget, wired.get(widget.id) ?? [], nodes)
+      const reason = displayControlWiresInertReason(document, widget, wired.get(widget.id) ?? [], nodes)
       if (reason !== 'unplaced' && reason !== 'unconnected') continue
       issues.push({
         id: `${panel.id}-${widget.id}-${reason}`,

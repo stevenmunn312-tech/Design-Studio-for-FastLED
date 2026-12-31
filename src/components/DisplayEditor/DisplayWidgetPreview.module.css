@@ -166,11 +166,15 @@
   object-fit: contain;
 }
 
+/* The art fits the whole key, as it is baked for the panel. An automatic width
+   grew it to a wide key's width and cut its top and bottom off. */
+.iconOnly {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .iconOnly .controlIcon {
-  width: auto;
+  width: 100%;
   height: 100%;
-  max-width: 100%;
-  max-height: 100%;
 }
 
 .imageAsset {
@@ -281,27 +285,6 @@
   transform: translate(-50%, -50%);
 }
 
-.dial {
-  position: relative;
-  display: block;
-  width: min(100%, 42px);
-  aspect-ratio: 1;
-  border: 4px solid var(--widget-state-border, color-mix(in srgb, var(--display-accent, var(--paint-36c8ff)) 70%, var(--display-surface, var(--paint-171d2a))));
-  border-radius: 50%;
-  background: var(--widget-state-surface, var(--display-surface, var(--paint-171d2a)));
-}
-
-.dial > span {
-  position: absolute;
-  top: 4px;
-  left: calc(50% - 1px);
-  width: 2px;
-  height: 35%;
-  transform: rotate(var(--dial-angle));
-  transform-origin: 50% calc(100% + 4px);
-  background: var(--widget-state-thumb, white);
-}
-
 /* Choice Strip: evenly divided options with a rule between neighbours, the
    split and the rule the LVGL emitter draws. The widget's own frame is the
    container's border, so neither keyed control draws a second one. */
@@ -376,8 +359,8 @@
   border-radius: 3px;
 }
 
-/* Arc Gauge: track and fill arcs in an SVG sized by displayGaugeGeometry,
-   the reading centred in the ring. */
+/* Dial and Arc Gauge: track and fill arcs in an SVG sized by
+   displayGaugeGeometry, with the Dial's knob or the gauge's reading. */
 .gauge {
   position: relative;
   display: grid;
@@ -392,6 +375,10 @@
 
 .gaugeFill {
   stroke: var(--widget-state-indicator, var(--display-accent, var(--paint-36c8ff)));
+}
+
+.dialKnob {
+  fill: var(--widget-state-thumb, white);
 }
 
 .gaugeValue {

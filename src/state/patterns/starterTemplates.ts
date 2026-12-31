@@ -10,6 +10,11 @@ import { IR_KIT_REMOTE_KEYS, irRemoteButtonHandle, irRemoteOutputs } from '../pe
 import { estimatePowerLoad } from '../../utils/validateGraph'
 import { powerSupplies } from '../peripherals/powerSupply'
 import { createRootBoardNode } from '../boardNodes'
+import { syncDisplayNodesInContent } from '../displayNodeSync'
+import type { DisplayDocument, DisplayDocumentRegistry } from '../displays/displayDocument'
+import { displayDocumentPorts } from '../displays/displayRegistry'
+import { CUSTOM_DESIGN_LAYOUT } from '../displays/transportDisplay'
+import { touchStarterScreen } from './starterScreens'
 import type { StudioNode, StudioEdge } from '../graphStore'
 
 export interface StarterTemplate {
@@ -49,21 +54,32 @@ export interface StarterTemplate {
    *  unless the open project's board is already of the same target family;
    *  any other board would open the starter on a list of blocked checks. */
   boardProfile?: string
-  /** Controls a touch screen or Web Remote opens holding, made after the
-   *  graph loads by the gesture a user would make: a wire from the host's Add
-   *  control socket to the property. A touch screen's are drawn on a screen
-   *  design made for its panel. Ids are the starter's local node ids. */
+  /** Controls a Web Remote opens holding, made after the graph loads by the
+   *  gesture a user would make: a wire from its Add control socket to the
+   *  property. Ids are the starter's local node ids. */
   controls?: StarterControl[]
   preview: {
     nodes: Array<{ id: string; label: string; category: string; col: number; row: number }>
     edges: Array<{ source: string; sourceHandle: string; target: string; targetHandle: string; color: string }>
   }
   /** `ids` maps each local node id to the id the built node carries. */
-  build: () => { nodes: StudioNode[]; edges: StudioEdge[]; ids: Record<string, string> }
+  build: () => BuiltStarter
 }
 
+export interface BuiltStarter {
+  nodes: StudioNode[]
+  edges: StudioEdge[]
+  ids: Record<string, string>
+  /** The screen designs its panels show, by document id. */
+  displayDocuments: DisplayDocumentRegistry
+}
+
+/** A design per TFT Display, by the panel's local node id, made for the document id it is given. */
+type StarterScreens = Record<string, (displayId: string) => DisplayDocument>
+
+
 export interface StarterControl {
-  /** The Touch Screen or Web Remote node the control belongs to. */
+  /** The Web Remote node the control belongs to. */
   host: string
   target: string
   /** The property or action input the control drives. */
@@ -157,11 +173,15 @@ function template(
   options: Pick<StarterTemplate, 'id' | 'name' | 'description' | 'completionSteps' | 'recommended' | 'activateMicrophone' | 'showPatterns' | 'playerPatterns' | 'slideshowPatterns' | 'demoReelPatterns' | 'demoTrack' | 'boardProfile' | 'controls'> & {
     nodeSpecs: NodeSpec[]
     edgeSpecs: EdgeSpec[]
+    screens?: StarterScreens
     level: StarterLevel
     preview: string
     before?: string[]
   },
 ): StarterTemplate {
+  // A Touch Screen's outputs come from the design its panel shows, not from the library.
+  const screenPorts = Object.entries(options.screens ?? {})
+    .flatMap(([panelId, design]) => displayDocumentPorts(design(panelId)).outputs)
   return {
     id: options.id,
     name: options.name,
@@ -208,7 +228,7 @@ function template(
       edges: [
         ...options.edgeSpecs.map((spec) => {
           const srcDef = LIBRARY_DEF.get(options.nodeSpecs.find((node) => node.id === spec.source)?.type ?? '')
-          const srcPort = srcDef?.outputs.find((port) => port.id === spec.sourceHandle)
+          const srcPort = [...(srcDef?.outputs ?? []), ...screenPorts].find((port) => port.id === spec.sourceHandle)
           return {
             source: spec.source,
             sourceHandle: spec.sourceHandle,
@@ -218,7 +238,7 @@ function template(
           }
         }),
         // The control wires the starter opens with, so the gallery's map
-        // shows what the screen or phone drives.
+        // shows what the phone drives.
         ...(options.controls ?? []).map((control) => {
           const target = LIBRARY_DEF.get(options.nodeSpecs.find((node) => node.id === control.target)?.type ?? '')
           const port = target?.inputs.find((input) => input.id === control.port)
@@ -232,7 +252,7 @@ function template(
         }),
       ],
     },
-    build: () => buildGraph(options.nodeSpecs, options.edgeSpecs),
+    build: () => buildGraph(options.nodeSpecs, options.edgeSpecs, options.screens),
   }
 }
 
@@ -247,16 +267,22 @@ function template(
  * it is stated, not inherited. Dimensions are deliberately still inherited:
  * those are a fact about the user's hardware, not about the lesson.
  */
-function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[]): { nodes: StudioNode[]; edges: StudioEdge[]; ids: Record<string, string> } {
+function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[], screens: StarterScreens = {}): BuiltStarter {
   const uid = Date.now()
   const idFor = (localId: string) => `${localId}-${uid}`
 
-  const nodes: StudioNode[] = nodeSpecs.map((spec) => {
+  // A panel's design is a document of its own, under the panel's id as
+  // `createScreenDesignForPanel` files one.
+  const displayDocuments: DisplayDocumentRegistry = Object.fromEntries(
+    Object.entries(screens).map(([panelId, design]) => [idFor(panelId), design(idFor(panelId))]))
+
+  const bareNodes: StudioNode[] = nodeSpecs.map((spec) => {
     const def = LIBRARY_DEF.get(spec.type)
     if (!def) throw new Error(`Unknown template node type: ${spec.type}`)
     const properties = Object.fromEntries(Object.entries({
       ...resolveDefaultProperties(def.type, def.defaultProperties),
       ...(spec.properties ?? {}),
+      ...(screens[spec.id] ? { displayId: idFor(spec.id), tftLayout: CUSTOM_DESIGN_LAYOUT } : {}),
     }).map(([key, value]) => [
       key,
       typeof value === 'string' && value.startsWith('$') ? idFor(value.slice(1)) : value,
@@ -286,6 +312,10 @@ function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[]): { nodes: Stud
     }
   })
 
+  // The panel and its Touch Screen take their widget sockets from the design,
+  // before the edges below look those sockets up.
+  const { nodes } = syncDisplayNodesInContent({ nodes: bareNodes, edges: [] }, displayDocuments)
+
   const nodeById = new Map(nodeSpecs.map((spec) => [spec.id, nodes.find((n) => n.id === idFor(spec.id))!]))
 
   const edges: StudioEdge[] = edgeSpecs.map((spec) => {
@@ -306,7 +336,7 @@ function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[]): { nodes: Stud
     } as StudioEdge
   })
 
-  return { nodes, edges, ids: Object.fromEntries(nodeSpecs.map((spec) => [spec.id, idFor(spec.id)])) }
+  return { nodes, edges, ids: Object.fromEntries(nodeSpecs.map((spec) => [spec.id, idFor(spec.id)])), displayDocuments }
 }
 
 function withFirstLedDataPin(nodes: StudioNode[], dataPin: number): StudioNode[] {
@@ -329,7 +359,7 @@ export function buildBoardAwareStarter(
   starter: StarterTemplate,
   currentNodes: StudioNode[],
   selectedFqbn: string,
-): { nodes: StudioNode[]; edges: StudioEdge[]; ids: Record<string, string> } {
+): BuiltStarter {
   const built = starter.build()
   // A project just created has no Board node yet; loading the graph adds the
   // default one. Plan for that board now. Planning for the upload target's
@@ -802,42 +832,46 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     level: 'Intermediate',
     preview: 'Open the screen from the TFT Display node and work its controls with the mouse.',
     name: 'Touch Screen Control',
-    description: 'A custom touch screen with sliders for a pattern and for the LEDs: draw the controls, and each one is a wire.',
+    description: 'A three-screen touch panel for a lava lamp: dials shape the blobs, buttons change the palette, and a slider dims the LEDs.',
     completionSteps: [
-      'Open the screen from the TFT Display node, then drag Speed, Size and Count and watch the blobs change.',
-      'Drag Add control on the Touch Screen node onto another property to make a control of your own.',
-      'Open the screen design to move, resize or restyle the controls.',
+      'Open the screen from the TFT Display node, drag the Speed and Size dials up and down, and watch the blobs change.',
+      'Use the tabs along the bottom: Colour steps through the palettes, and Light dims the LEDs or turns them off.',
+      'Open the screen design to move, restyle or re-theme anything, or drag Add control on the Touch Screen node onto another property.',
       'Set the screen and LED pins on the Hardware tab, check capacity, then upload and calibrate touch.',
     ],
+    screens: { panel: touchStarterScreen },
     nodeSpecs: [
-      { id: 'pattern', type: 'Blobs', col: 1, row: 0 },
+      { id: 'bank', type: 'PaletteBank', col: 1, row: 1, properties: { palettes: ['sunset', 'synthwave', 'lava', 'aurora', 'ocean', 'party'], select: 0 } },
+      { id: 'pattern', type: 'Blobs', col: 2, row: 0 },
+      // One colour travelling through the palette, for the screen's swatch.
+      { id: 'sweep', type: 'PaletteSweep', col: 2, row: 1, properties: { rate: 0.15 } },
       // Lit and undimmed, stated: a control starts where its property is, and
       // an output that has never been dialled holds no value to start from.
-      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix', ...LIT_OUTPUT }, col: 2, row: 0 },
+      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix', ...LIT_OUTPUT }, col: 3, row: 0 },
       // The panel and its glass are one module and two nodes: the display is
       // where the design is drawn, the Touch Screen where a finger comes out.
-      // LED Status until the design is made on load, so the bare build is
-      // still a panel showing its one source.
-      {
-        id: 'panel', type: 'TransportDisplay', col: 3, row: 0,
-        properties: { partId: 'ili9341-xpt2046-touch-320x240', tftLayout: 'LED Status' },
-      },
+      { id: 'panel', type: 'TransportDisplay', col: 4, row: 0, properties: { partId: 'ili9341-xpt2046-touch-320x240' } },
       { id: 'touch', type: 'TouchInput', col: 0, row: 0, properties: { panelId: '$panel' } },
       tutorialNote(
         'guide', 0, -1,
-        'TOUCH SCREEN \nEvery control on the screen is an output of the Touch Screen node, wired to the property it changes.\nDrag Add control onto any property to make another.',
+        'TOUCH SCREEN \nEvery control on the screen is an output of the Touch Screen node, wired to the property it changes.\nReadings go the other way: wired into the TFT Display, or read from the LED output it is wired to.',
         TRY_COLOR,
       ),
     ],
     edgeSpecs: [
       { source: 'pattern', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
       { source: 'out', sourceHandle: 'display', target: 'panel', targetHandle: 'display' },
-    ],
-    controls: [
-      { host: 'touch', target: 'out', port: 'brightness' },
-      { host: 'touch', target: 'pattern', port: 'speed' },
-      { host: 'touch', target: 'pattern', port: 'size' },
-      { host: 'touch', target: 'pattern', port: 'count' },
+      { source: 'touch', sourceHandle: 'widget:speed:out', target: 'pattern', targetHandle: 'speed' },
+      { source: 'touch', sourceHandle: 'widget:size:out', target: 'pattern', targetHandle: 'size' },
+      { source: 'touch', sourceHandle: 'widget:count:out', target: 'pattern', targetHandle: 'count' },
+      { source: 'touch', sourceHandle: 'widget:palette-previous:out', target: 'bank', targetHandle: 'previous' },
+      { source: 'touch', sourceHandle: 'widget:palette-next:out', target: 'bank', targetHandle: 'next' },
+      { source: 'touch', sourceHandle: 'widget:power:out', target: 'out', targetHandle: 'enabled' },
+      { source: 'touch', sourceHandle: 'widget:brightness:out', target: 'out', targetHandle: 'brightness' },
+      { source: 'bank', sourceHandle: 'palette', target: 'pattern', targetHandle: 'paletteIn' },
+      { source: 'bank', sourceHandle: 'palette', target: 'sweep', targetHandle: 'paletteIn' },
+      { source: 'bank', sourceHandle: 'name', target: 'panel', targetHandle: 'widget:palette-name:value' },
+      { source: 'sweep', sourceHandle: 'color', target: 'panel', targetHandle: 'widget:glow:value' },
     ],
   }),
   template({

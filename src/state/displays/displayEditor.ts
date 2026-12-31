@@ -622,10 +622,8 @@ function roundGlassShows(document: DisplayDocument, widget: PlacedDisplayWidget,
   }
   const content = displayWidgetContentBounds(widget, tokens.fontSize)
   if (widget.type === 'Arc Gauge' || widget.type === 'Dial') {
-    // The gauge's ring is inset by its border and padding; the Dial's arc fills its shorter side.
-    const size = widget.type === 'Arc Gauge'
-      ? displayGaugeGeometry(content.width, content.height, theme.borderWidth).size
-      : Math.min(content.width, content.height)
+    // The ring is inset by its border and padding, which a Dial's knob stays inside.
+    const { size } = displayGaugeGeometry(content.width, content.height, theme.borderWidth)
     return fromCentre(content.x + content.width / 2, content.y + content.height / 2) + size / 2 <= radius
   }
   const text = drawnText(widget, liveText, montserratFace(tokens.fontSize))

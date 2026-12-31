@@ -21,6 +21,10 @@
 
 import { describe, expect, it } from 'vitest'
 import { generateCpp } from '../cppGenerator'
+import { createDisplayDocument } from '../../state/displays/displayEditor'
+import { defaultDisplayWidgetProperties } from '../../state/displays/displayRegistry'
+import type { DisplayDocument } from '../../state/displays/displayDocument'
+import { syncDisplayNodesInContent } from '../../state/displayNodeSync'
 import { signalLoopIssues } from '../../utils/validateGraph'
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
@@ -143,5 +147,34 @@ describe('emitted declaration order', () => {
     expect(cpp).toContain('n_tft_touch_controls')
     expect(firstUseBeforeDeclaration(cpp)).toEqual([])
     expect(signalLoopIssues(nodes, edges)).toEqual([])
+  })
+
+  // The Touch Screen Control starter: a control sets what feeds the output, and
+  // the output's status shows on the same panel. The sort entered the loop
+  // wherever the canvas put its first node, so only some orders broke.
+  it.each(['Custom design', 'LED Performance'])('orders what a widget sets while the panel shows the output, %s', (tftLayout) => {
+    const parts = [
+      node('dim', 'Math', { mathOp: 'multiply', b: 0.5 }), node('blobs', 'Blobs'),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4 }),
+    ]
+    const design = createDisplayDocument('screen', 240, 320)
+    const slider = {
+      id: 'slider', type: 'Slider', label: 'Speed', screenId: design.screens[0].id,
+      bounds: { x: 10, y: 10, width: 200, height: 40 }, properties: defaultDisplayWidgetProperties('Slider'),
+    } as DisplayDocument['widgets'][number]
+    const displayDocuments = { screen: { ...design, widgets: [slider] } }
+    const edges = [
+      edge('tft-touch', 'widget:slider:out', 'dim', 'a'), edge('dim', 'result', 'blobs', 'speed'),
+      edge('blobs', 'frame', 'out', 'frame'), edge('out', 'display', 'tft', 'display'),
+    ]
+    const synced = syncDisplayNodesInContent({ nodes: [panel('tft', { displayId: 'screen', tftLayout }), touch()], edges: [] }, displayDocuments)
+    for (const order of [parts, [...parts].reverse(), [parts[1], parts[0], parts[2]]]) {
+      for (const nodes of [[...order, ...synced.nodes], [...synced.nodes, ...order]]) {
+        const cpp = generateCpp([node('board', 'Board'), ...nodes], edges, {}, { displayDocuments })
+        expect(cpp).toContain('n_tft_touch_widget_slider_out')
+        expect(cpp).not.toContain('not yet supported')
+        expect(firstUseBeforeDeclaration(cpp)).toEqual([])
+      }
+    }
   })
 })
