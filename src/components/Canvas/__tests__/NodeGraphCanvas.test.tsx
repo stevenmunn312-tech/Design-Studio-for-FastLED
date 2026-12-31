@@ -235,6 +235,23 @@ describe('NodeGraphCanvas start screen', () => {
     ])))
   })
 
+  it('counts only the sockets a folded Web Remote draws', async () => {
+    const outputs = [
+      ...Array.from({ length: 9 }, (_, i) => ({ id: `remote:s${i}`, label: `Level ${i}`, dataType: 'float' })),
+      { id: TOUCH_CONTROL_ADD_HANDLE, label: 'Add control…', dataType: 'newcontrol' },
+    ]
+    useGraphStore.setState({ nodes: [{
+      id: 'remote', type: 'studioNode', position: { x: 0, y: 0 },
+      data: { nodeType: 'WebRemoteInput', label: 'Web Remote', category: 'input', properties: {}, inputs: [], outputs },
+    }], edges: [] } as never)
+    render(<NodeGraphCanvas />)
+    const named = (ariaLabel: string) => expect.arrayContaining([expect.objectContaining({ id: 'remote', ariaLabel })])
+    expect(reactFlowProps.nodes).toEqual(named('Web Remote node. 0 inputs, 1 output.'))
+    act(() => useUiStore.getState().setWebRemoteUnwiredShown('remote', true))
+    await waitFor(() => expect(reactFlowProps.nodes).toEqual(named('Web Remote node. 0 inputs, 10 outputs.')))
+    act(() => useUiStore.getState().setWebRemoteUnwiredShown('remote', false))
+  })
+
   it('folds a selected microphone source into its Audio node', () => {
     useGraphStore.getState().loadGraph([
       {

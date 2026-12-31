@@ -42,6 +42,7 @@ import { NODE_LIBRARY, CATEGORY_COLOR, nodeDisplayLabel, spliceTargetPorts, wire
 import { debugConnectionVerdict, type DebugPart } from '../../state/debug/debugProfiles'
 import { exposableInputsFor, exposedNodeInputs } from '../../state/propertyInputs'
 import { drawnOutputs } from '../../state/outputFolding'
+import { drawnWebRemoteRows } from '../../state/peripherals/webRemoteRows'
 import { resolveDefaultProperties } from '../../state/nodeDefaults'
 import StudioNode from './StudioNode'
 import GlowEdge from './GlowEdge'
@@ -1317,6 +1318,7 @@ function NodeGraphCanvasInner() {
     }
     return wired
   }, [edges])
+  const webRemoteShownUnwired = useUiStore((s) => s.webRemoteShownUnwired)
   // One node's change hands React Flow a new object for that node only, so the
   // other node and edge wrappers keep their last render (see stableItems).
   const [mapNodes] = useState(() => createStableMapper<(typeof nodes)[number], (typeof nodes)[number] & { ariaLabel: string; zIndex?: number }>())
@@ -1342,8 +1344,12 @@ function NodeGraphCanvasInner() {
       : declared.filter((port) => !exposableInputs.some((exposable) => exposable.id === port.id)).length
         + exposedNodeInputs(data.nodeType ?? '', data.exposedInputs,
           wiredInputs.get(node.id) ?? EMPTY_HANDLES).length
-    const outputs = drawnOutputs(data.nodeType ?? '', data.outputs ?? [],
-      wiredOutputs.get(node.id) ?? EMPTY_HANDLES, data.showAllOutputs === true).length
+    const wired = wiredOutputs.get(node.id) ?? EMPTY_HANDLES
+    const unfolded = drawnOutputs(data.nodeType ?? '', data.outputs ?? [], wired, data.showAllOutputs === true)
+    const outputs = data.nodeType === 'WebRemoteInput'
+      ? drawnWebRemoteRows(unfolded, wired, unfolded.filter((port) => port.id !== TOUCH_CONTROL_ADD_HANDLE).length,
+        webRemoteShownUnwired[node.id] === true).drawn.length
+      : unfolded.length
     return {
       ...node,
       // `selected` is what the canvas draws as selected; `selectedNodeId` can
@@ -1363,7 +1369,7 @@ function NodeGraphCanvasInner() {
       zIndex: node.id === selectedNodeId ? 1000 : undefined,
     }
   }, (previous, next) => previous.ariaLabel === next.ariaLabel && previous.zIndex === next.zIndex),
-  [mapNodes, nodes, selectedNodeId, wiredInputs, wiredOutputs])
+  [mapNodes, nodes, selectedNodeId, wiredInputs, wiredOutputs, webRemoteShownUnwired])
   const accessibleNodeInfo = useMemo(() => new Map(nodes.map((node) => {
     const data = node.data as {
       label?: string

@@ -345,6 +345,10 @@ interface UiState {
    * one the second click would set an unchanged value and nothing would happen.
    */
   nodeFlash: { nodeId: string | null; nonce: number }
+  /** Long Web Remote nodes showing their unwired rows (`webRemoteRows.ts`).
+   *  A view choice: session-only, and outside the graph's undo history. */
+  webRemoteShownUnwired: Record<string, true>
+  setWebRemoteUnwiredShown: (nodeId: string, shown: boolean) => void
   theme: AppTheme
   reducedMotion: boolean
   highContrast: boolean
@@ -608,6 +612,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   fitViewRequest: { nonce: 0 },
   locatedEdgeIds: [],
   nodeFlash: { nodeId: null, nonce: 0 },
+  webRemoteShownUnwired: {},
   theme: loadTheme(),
   reducedMotion: load<boolean>(MOTION_KEY, false),
   highContrast: load<boolean>(CONTRAST_KEY, false),
@@ -834,6 +839,13 @@ export const useUiStore = create<UiState>((set, get) => ({
     }, NODE_FLASH_MS)
     set((state) => ({ nodeFlash: { nodeId, nonce: state.nodeFlash.nonce + 1 } }))
   },
+
+  setWebRemoteUnwiredShown: (nodeId, shown) => set((state) => {
+    const next = { ...state.webRemoteShownUnwired }
+    if (shown) next[nodeId] = true
+    else delete next[nodeId]
+    return { webRemoteShownUnwired: next }
+  }),
 
   setTheme: (theme) => {
     save(THEME_KEY, theme)

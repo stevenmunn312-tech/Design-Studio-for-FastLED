@@ -62,6 +62,7 @@ import { DEBUG_DATA_TYPE, DEBUG_NODE_TYPE, DEBUG_SOURCE_HANDLE } from '../../sta
 import { capabilityLabel, pinSupports, pinWarningForCapability } from '../../build/boards/boardGpio'
 import { buttonBankOutputs } from '../../state/player/buttonBank'
 import { webRemoteOutputs } from '../../state/peripherals/webRemote'
+import { drawnWebRemoteRows } from '../../state/peripherals/webRemoteRows'
 import { drawnOutputs, foldedOutputCount } from '../../state/outputFolding'
 import { midiChannel, midiUsesUart } from '../../state/peripherals/midiSource'
 import { keepsSavedPorts, partDerivedInputs, partDerivedOutputs } from '../../build/parts/partPorts'
@@ -1326,6 +1327,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   // drawn as its own output unless something is wired to it directly.
   const wiredOutputsKey = useGraphStore((s) => wiredOutputsKeyFor(s.edges, id))
   const showAllOutputs = d.showAllOutputs === true
+  const showUnwiredControls = useUiStore((s) => s.webRemoteShownUnwired[id] === true)
   // A part this version does not have keeps the outputs it was saved with.
   const keepsSavedOutputs = keepsSavedPorts(d.nodeType, rawProps)
   // A tall sensor folds its less common outputs (`outputFolding.ts`); a wired
@@ -1343,11 +1345,16 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
               : def?.outputs ?? d.outputs ?? [])) as PortDef[],
       savedOutputs,
     ).filter((port) => !port.carriedByControls || wiredOutputs.has(port.id))
+    const drawn = drawnOutputs(d.nodeType, all, wiredOutputs, showAllOutputs)
     return {
-      outputs: drawnOutputs(d.nodeType, all, wiredOutputs, showAllOutputs),
+      // A long Web Remote folds its unwired rows by its own rule.
+      outputs: d.nodeType === 'WebRemoteInput'
+        ? drawnWebRemoteRows(drawn, wiredOutputs,
+          drawn.filter((port) => port.id !== TOUCH_CONTROL_ADD_HANDLE).length, showUnwiredControls).drawn
+        : drawn,
       foldedOutputs: foldedOutputCount(d.nodeType, all, wiredOutputs),
     }
-  }, [d.nodeType, d.outputs, def?.outputs, rawProps.buttons, rawProps.controls, rawProps.partId, keepsSavedOutputs, savedOutputs, wiredOutputsKey, showAllOutputs])
+  }, [d.nodeType, d.outputs, def?.outputs, rawProps.buttons, rawProps.controls, rawProps.partId, keepsSavedOutputs, savedOutputs, wiredOutputsKey, showAllOutputs, showUnwiredControls])
 
   // Which of this node's input ports are wired, and to which upstream port. When
   // a port is wired the evaluator ignores the matching property, so a pot or

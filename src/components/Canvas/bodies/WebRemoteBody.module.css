@@ -267,3 +267,19 @@
   border-radius: 18px;
   background: var(--paint-0d1117);
 }
+
+/* Shows or folds a long remote's unwired rows (webRemoteRows.ts). */
+.fold {
+  align-self: flex-end;
+  margin: 0 calc(var(--space-0) * 2.5) 0 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font: var(--fs-caption) var(--font-body);
+  cursor: pointer;
+}
+
+.fold:hover {
+  color: var(--text-primary);
+}

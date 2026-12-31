@@ -60,6 +60,13 @@ share link, migrating it where a shape has changed.
   the Raspberry Pi Pico family among them; there the button says why and
   Export .ino still works.
 - The Web Remote node has a **Copy** button beside its address.
+- The Web Remote has a **Dial** control: a ring on the phone page that you drag
+  up and down or step with the arrow keys. Like a Slider, it can travel its
+  range linearly or logarithmically.
+- A Web Remote now holds up to **32 controls** (it held 16). With more than
+  eight, the node shows only the wired ones, and **Show … unwired** brings back
+  the rest. An older version of the app that opens such a project drops its
+  Dials with their wires, and any controls past 16.
 
 ### Changed
 

@@ -215,6 +215,14 @@ def wireless_update_legs() -> list[Leg]:
             for name in manifest_names(folder, "wireless-updates") if not name.endswith("-off")]
 
 
+def web_remote_legs() -> list[Leg]:
+    """A full Web Remote's phone page and control state, on ESP32 and ESP8266."""
+    folder = ROOT / "artifacts" / "web-remote-compile"
+    return [Leg("web-remote", "compile-display-smoke.py", folder / f"{name}.ino",
+                *(("esp8266:esp8266:d1_mini", "esp8266") if name.endswith("-esp8266") else (CLASSIC, "classic")))
+            for name in manifest_names(folder, "web-remote")]
+
+
 def uno_r4_wifi_legs() -> list[Leg]:
     """D-03: NTP with a time zone, and Art-Net at a static address, through WiFiS3."""
     folder = ROOT / "backend" / "sketches" / "uno-r4-wifi-fixtures"
@@ -480,7 +488,7 @@ def candidates() -> list[Leg]:
     """Every fixture leg on both engines; fbuild only for boards its scaffold declares."""
     legs = [
         *display_legs(), *custom_board_legs(), *control_graph_legs(), *ir_legs(), *ethernet_legs(),
-        *board_link_legs(), *clock_sync_legs(), *wireless_update_legs(), *uno_r4_wifi_legs(), *long_string_legs(), *v1_variant_legs(), *review_gap_legs(), *audio_source_switch_legs(), *debug_probe_legs(), *power_switch_legs(), *peripheral_legs(), *samd51_legs(), *stm32_legs(), *dmx_legs(), *family_legs(), *mapped_board_legs(), *pattern_node_legs(),
+        *board_link_legs(), *clock_sync_legs(), *wireless_update_legs(), *web_remote_legs(), *uno_r4_wifi_legs(), *long_string_legs(), *v1_variant_legs(), *review_gap_legs(), *audio_source_switch_legs(), *debug_probe_legs(), *power_switch_legs(), *peripheral_legs(), *samd51_legs(), *stm32_legs(), *dmx_legs(), *family_legs(), *mapped_board_legs(), *pattern_node_legs(),
         *corpus_legs("dead-code", "dead-code-compile"),
         *corpus_legs("pattern-collections", "pattern-collections-compile"),
         *corpus_legs("show-sequencing", "show-sequencing-compile"),
@@ -497,7 +505,7 @@ def candidates() -> list[Leg]:
 # The generator behind each family's fixtures.
 GENERATORS = {"display": "display", "custom-board": "custom-board", "control-graph": "control-graph", "ir": "ir",
               "ethernet": "ethernet", "board-links": "board-links", "power-switch": "power-switch",
-              "clock-sync": "clock-sync", "wireless-updates": "wireless-updates", "uno-r4-wifi": "uno-r4-wifi", "long-strings": "long-strings",
+              "clock-sync": "clock-sync", "wireless-updates": "wireless-updates", "web-remote": "web-remote", "uno-r4-wifi": "uno-r4-wifi", "long-strings": "long-strings",
               "v1-variants": "v1-variants", "review-gaps": "review-gaps", "audio-source-switch": "audio-source-switch",
               "debug-probes": "debug-probes",
               "pattern-node": "pattern-node", "samd51": "samd51", "stm32": "stm32", "dmx": "dmx", "families": "families", "boards": "families", "dead-code": "dead-code", "pattern-collections": "pattern-collections",

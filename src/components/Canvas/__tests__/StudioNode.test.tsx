@@ -1746,6 +1746,25 @@ describe('StudioNode', () => {
     act(() => useGraphStore.setState({ edges: [] }))
   })
 
+  // The canvas draws a minimized node's sockets itself, by the body's rule.
+  it('folds a long Web Remote\'s unwired sockets on a minimized node', () => {
+    const controls = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, type: 'Slider', label: `Level ${i}`, properties: {} }))
+    const node = { ...makeNode('WebRemoteInput', { controls }), id: 'remote-fold' }
+    node.data.minimized = true
+    const view = renderNode(node)
+    const sockets = () => [...view.container.querySelectorAll('[data-handle^="source:"]')]
+      .map((handle) => handle.getAttribute('data-handle'))
+    expect(sockets()).toEqual(['source:add-control'])
+    act(() => useGraphStore.setState({ edges: [{ id: 'e-s3', source: 'remote-fold', sourceHandle: 'remote:s3', target: 'x', targetHandle: 'value' }] }))
+    expect(sockets()).toEqual(['source:remote:s3', 'source:add-control'])
+    act(() => useUiStore.getState().setWebRemoteUnwiredShown('remote-fold', true))
+    expect(sockets()).toHaveLength(10)
+    act(() => {
+      useUiStore.getState().setWebRemoteUnwiredShown('remote-fold', false)
+      useGraphStore.setState({ edges: [] })
+    })
+  })
+
   // The readout follows the node's configured source, so an unusable Manual
   // seed reads as broken here rather than only after a flash.
   it('shows a Manual RTC seed as invalid when it is not a real date', () => {

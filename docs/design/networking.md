@@ -252,6 +252,7 @@ control is a large touch row. The rest of the graph cannot tell a phone from a p
 | Button | bool | True while held |
 | Toggle | bool | A latch |
 | Slider | float | Ranged by Minimum, Maximum, Step (a Scale of log draws the input as the travel; the page carries `RANGE_SCALE_LOG_JS` only then) |
+| Dial | float | The same range and Scale, drawn as a ring dragged up and down (`webRemoteDialJs.ts`); only a page with a Dial carries its style and script. The node's own copy is a slider |
 | Step Control | float | The same range, moved by minus and plus keys |
 | Choice Strip | float | The chosen option's index, first as 0 |
 | Colour Picker | colour | A hue at a set saturation and brightness |
@@ -266,7 +267,7 @@ the same range and report the same thing.
 ### The control list
 
 The node stores `controls: { id, type, label, properties }[]`, normalised by
-`normalizeWebRemoteControls` (`src/state/peripherals/webRemote.ts`): at most 16, each a known type,
+`normalizeWebRemoteControls` (`src/state/peripherals/webRemote.ts`): at most 32, each a known type,
 a unique id of lower-case letters, digits and hyphens, a label of at most 40 characters without
 control characters, and only the properties its widget type declares, bounded by
 `normalizeDisplayWidgetProperties`. Ports are `remote:<id>`, derived from the id and never the label,
@@ -300,6 +301,12 @@ control stays editable: `isControlDriverPort` and `writeControlDriverValue` (`wi
 write the typed value back to the control, clamped and snapped.
 
 ### Preview
+
+With more than 8 controls the node folds the rows nothing is wired to behind **Show N unwired**.
+The body, the canvas node and its accessible port count share one rule, `drawnWebRemoteRows`
+(`src/state/peripherals/webRemoteRows.ts`): a wired row and **Add control...** are always drawn, and
+Edit mode shows every row. The choice is session state in `uiStore`, outside the save and undo, and
+adding a control from the Add menu shows the unwired rows.
 
 The node body is an operable mini remote. Values live in `webRemoteRuntime.ts`, a transient store
 that mutates in place and notifies a per-node revision. A Button pressed and released between two

@@ -32,6 +32,8 @@ import {
   webRemoteRevision,
   writeWebRemoteControl,
 } from '../../../state/peripherals/webRemoteRuntime'
+import { drawnWebRemoteRows } from '../../../state/peripherals/webRemoteRows'
+import { useUiStore } from '../../../state/uiStore'
 import { webRemotePageHtml } from '../../../state/peripherals/webRemotePage'
 import { boardNetworkIdentity } from '../../../state/peripherals/boardNetwork'
 import { useNodeBoardId } from '../../Hardware/boardSelection'
@@ -297,9 +299,10 @@ function ControlSettings({ nodeId, control }: { nodeId: string; control: WebRemo
       <NumberField label="min" value={range.min} onCommit={(value) => set({ min: value })} />
       <NumberField label="max" value={range.max} onCommit={(value) => set({ max: value })} />
       <NumberField label="step" value={range.step} onCommit={(value) => set({ step: value })} />
-      {/* A slider can travel a range that spans decades logarithmically; a
-          Step Control moves a step at a time and has no travel to scale. */}
-      {control.type === 'Slider' && (
+      {/* A slider or dial can travel a range that spans decades
+          logarithmically; a Step Control moves a step at a time and has no
+          travel to scale. */}
+      {(control.type === 'Slider' || control.type === 'Dial') && (
         <label className={styles.field}>
           scale
           <select
@@ -394,7 +397,19 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
   const [editing, setEditing] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const updateNodeInternals = useUpdateNodeInternals()
-  const portKey = controls.map((control) => control.id).join('|')
+  // A long remote folds its unwired rows (`webRemoteRows.ts`). Edit shows them all.
+  const wiredKey = useGraphStore((s) => s.edges
+    .filter((edge) => edge.source === nodeId)
+    .map((edge) => edge.sourceHandle)
+    .join('|'))
+  const showUnwired = useUiStore((s) => s.webRemoteShownUnwired[nodeId] === true)
+  const setUnwiredShown = useUiStore((s) => s.setWebRemoteUnwiredShown)
+  const rows = controls.map((control) => ({ id: webRemotePortId(control.id), control }))
+  const wired = new Set(wiredKey.split('|'))
+  const foldable = editing ? 0 : drawnWebRemoteRows(rows, wired, controls.length, false).folded
+  const { drawn } = drawnWebRemoteRows(rows, wired, controls.length, editing || showUnwired)
+  // Every row drawn or folded moves sockets, and so does the fold button.
+  const portKey = `${drawn.map((row) => row.id).join('|')}::${foldable > 0}`
   useEffect(() => updateNodeInternals(nodeId), [editing, nodeId, portKey, updateNodeInternals])
 
   // The page answers to the name of the board it runs on.
@@ -417,8 +432,7 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
           Phone preview
         </button>
       </div>
-      {controls.map((control) => {
-        const port = webRemotePortId(control.id)
+      {drawn.map(({ id: port, control }) => {
         const color = portColor(webRemoteControlDataType(control.type))
         return (
           <div className={`${styles.row} ${editing ? styles.editRow : ''}`} key={control.id}>
@@ -464,6 +478,17 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
           </div>
         )
       })}
+      {foldable > 0 && (
+        <button
+          type="button"
+          className={`nodrag ${styles.fold}`}
+          aria-expanded={showUnwired}
+          onClick={() => setUnwiredShown(nodeId, !showUnwired)}
+          title={showUnwired ? 'Fold the controls nothing is wired to' : 'Show every control'}
+        >
+          {showUnwired ? 'Hide unwired' : `Show ${foldable} unwired`}
+        </button>
+      )}
       {controls.length < MAX_WEB_REMOTE_CONTROLS && (
         <div className={`${styles.row} ${styles.addRow}`}>
           <span className={styles.addLabel}>Add control…</span>
@@ -472,7 +497,10 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
             aria-label="Add a control of type"
             value=""
             onChange={(event) => {
-              if (isWebRemoteControlType(event.target.value)) addWebRemoteControl(nodeId, event.target.value)
+              // A control just added must not vanish into the fold.
+              if (isWebRemoteControlType(event.target.value) && addWebRemoteControl(nodeId, event.target.value)) {
+                setUnwiredShown(nodeId, true)
+              }
             }}
           >
             <option value="" disabled>Add…</option>
