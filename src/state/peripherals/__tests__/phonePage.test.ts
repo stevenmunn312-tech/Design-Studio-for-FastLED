@@ -282,6 +282,66 @@ describe('a designed phone page', () => {
     expect(ring.getAttribute('style')).toContain(`stroke-width:${stroke}`)
   })
 
+  it('binds the row of every live item to its box, captioned or not', () => {
+    const live = (Object.keys(DISPLAY_WIDGET_LIBRARY) as DisplayWidget['type'][]).filter((type) => (
+      phoneLiveItems(design([{ id: 'w', type, properties: type === 'Text' || type === 'Marquee' ? { source: 'title' } : {} }]), new Set()).length > 0))
+    expect(live).toHaveLength(12)
+    for (const type of live) {
+      for (const showLabel of [false, true]) {
+        const source: DisplayWidget['properties'] = type === 'Text' || type === 'Marquee' ? { source: 'title' } : {}
+        const document = design([{ id: 'w', type, bounds: at(0, 0, 200, 96), properties: { showLabel, ...source } }])
+        // One the remote does not list is drawn too, and held as well.
+        for (const items of [liveOf(document), []]) {
+          const { page } = render(document, {}, 'R', items)
+          if (items.length === 0 && 'source' in source) continue
+          const widget = page.querySelector('.w')!
+          const { gridTemplateRows, contain } = page.defaultView!.getComputedStyle(widget)
+          const own = [...page.styleSheets[0].cssRules].filter((rule) => (
+            'selectorText' in rule && widget.matches((rule as CSSStyleRule).selectorText))).map((rule) => rule.cssText).join('')
+          expect(gridTemplateRows, type).toBe(widget.classList.contains('l') ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)')
+          // Paint containment: whatever a reading does, it stays in the box.
+          expect(contain || /contain: *(\w+)/.exec(own)?.[1], type).toBe('strict')
+        }
+      }
+    }
+  })
+
+  it('keeps the tails of a caption\'s letters without moving what is under it', () => {
+    const { page, style } = render(design([{ id: 'w', type: 'Slider', bounds: at(0, 0, 200, 64), properties: { showLabel: true } }]))
+    const [, rule] = /\.t\{(.*?)\}/.exec(style)!
+    const [, below] = /padding-bottom:([\d.]+)em/.exec(rule)!
+    // Room for the tails inside the clip, taken back from the row at once.
+    expect(rule).toContain(`margin-bottom:-${below}em`)
+    expect(rule).toContain('box-sizing:content-box')
+    const { fontSize, height, gap } = displayWidgetCaptionLayout({ label: 'w', properties: { showLabel: true } }, 16)!
+    expect(page.querySelector<HTMLElement>('.t')!.style.height).toBe(`${height}px`)
+    // Segoe UI: 1.079 above the baseline, 0.251 below, a tail of 0.22.
+    const tail = height / 2 + fontSize * ((1.079 - 0.251) / 2 + 0.22)
+    expect(height + Number(below) * fontSize).toBeGreaterThanOrEqual(tail)
+    expect(Number(below) * fontSize).toBeLessThanOrEqual(gap)
+  })
+
+  it('lets live words take their own direction and keeps the design\'s alignment', () => {
+    const { page } = render(design([
+      { id: 't', type: 'Text', bounds: at(0, 0, 200, 48), properties: { source: 'title', align: 'right' } },
+      { id: 'q', type: 'Marquee', bounds: at(0, 56, 200, 48), properties: { source: 'title' } },
+      { id: 'p', type: 'Pattern Browser', bounds: at(0, 112, 200, 64) },
+      { id: 's', type: 'Status Indicator', bounds: at(0, 184, 200, 48) },
+      { id: 'own', type: 'Text', bounds: at(0, 240, 200, 48), properties: { text: 'Own' } },
+    ]))
+    expect([...page.querySelectorAll('.y')].map((words) => words.getAttribute('dir'))).toEqual(['auto', 'auto', 'auto', 'auto'])
+    expect(page.querySelectorAll('[dir]')).toHaveLength(4)
+    // `start` would follow the words, so each of these names its side.
+    expect(page.querySelector<HTMLElement>('.x')!.style.textAlign).toBe('right')
+    expect(page.defaultView!.getComputedStyle(page.querySelector('.pb')!).textAlign).toBe('left')
+  })
+
+  it('names a reversed range from its lower end', () => {
+    const { page } = render(design([{ id: 'g', type: 'Progress', bounds: at(0, 0, 200, 48), properties: { min: 10, max: 0 } }]))
+    const meter = page.querySelector('[role=meter]')!
+    expect(['min', 'max', 'now'].map((name) => meter.getAttribute(`aria-value${name}`))).toEqual(['0', '10', '0'])
+  })
+
   it('carries only what the design uses', () => {
     const marks = {
       Button: 'function down(', 'Text Entry': "'submit'", 'Choice Strip': "k==='choice'", 'Colour Picker': '.h ', Dial: 'function dial(',

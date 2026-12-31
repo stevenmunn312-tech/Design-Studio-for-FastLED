@@ -12,7 +12,8 @@
  * A chart keeps its own history in `x`, a reading for each interval of the wall
  * clock with null for a gap; `v` is the latest reading, forgotten when the board
  * or the phone is away. `tick` takes as many as the time since the last one is
- * worth, so a phone that was locked shows how long.
+ * worth, so a phone that was locked shows how long. Its timer `h` stops while the
+ * page is hidden.
  */
 
 import { DISPLAY_SWATCH_DARK_INK_LUMA } from '../../displays/displayRegistry'
@@ -28,6 +29,8 @@ const SPECTRUM_POLL_MS = 100
 
 /** The board or the phone is away: a chart has nothing to read. */
 export const FORGET_LATEST_JS = 'ls.forEach(function(e){e.v=null;});'
+/** The page is hidden: no chart wakes the phone, and none has anything to read. */
+export const STOP_CHARTS_JS = 'ls.forEach(function(e){e.v=null;clearInterval(e.h);e.h=0;});'
 /** The page is back: the time away goes into each chart before a new reading does. */
 export const CATCH_UP_JS = 'ls.forEach(function(e){if(e.t)tick(e);});'
 
@@ -60,7 +63,7 @@ export function phonePageLiveScript(parts: ReadonlySet<PhonePagePart>): string {
     ...(has('number') ? [NUMBER_JS] : []),
     ...(has('timecode') ? [TIMECODE_JS] : []),
     ...(has('bar', 'gauge') ? [
-      "function meter(c,x,t){var d=c.dataset;c.setAttribute('aria-valuenow',x===null?d.min:Math.min(d.max,Math.max(d.min,x)));c.setAttribute('aria-valuetext',x===null?'No reading':t);}",
+      "function meter(c,x,t){var a=+c.dataset.min,b=+c.dataset.max,l=Math.min(a,b);c.setAttribute('aria-valuenow',x===null?l:Math.min(Math.max(a,b),Math.max(l,x)));c.setAttribute('aria-valuetext',x===null?'No reading':t);}",
     ] : []),
 
     'function paint(e){var x=e.x,j=JSON.stringify(x),c=e.b,d=c.dataset,o=e.o,k=e.k,t=null,p;if(e.s.hidden||j===e.j)return;e.j=j;',
@@ -80,24 +83,23 @@ export function phonePageLiveScript(parts: ReadonlySet<PhonePagePart>): string {
         ? "p=x!==null&&(d.lo&&x<d.lo||d.hi&&x>d.hi);c.classList.toggle('al',!!p);meter(c,x,x+(p?', warning':''));" : "meter(c,x,x);"}}`,
     ] : []),
     ...(charts ? [
-      "if(k==='h'){t='';x.forEach(function(v,i){i+=d.n-x.length;if(v===null){p=0;return;}v=dpos(c,v);",
+      "if(k==='h'){t='';x.forEach(function(v,i){i+=d.n-x.length;if(v===null||+d.max<=+d.min){p=0;return;}v=dpos(c,v);",
       `t+=${has('columns') ? "d.b?'M'+(i+.1)+' 1v-'+v.toFixed(4)+'h.8V1z':" : ''}(p?'L':'M')+i+' '+(1-v).toFixed(4);p=1;});}`,
     ] : []),
     ...(spectrum ? ["if(k==='f')t=(x||[]).map(function(h,i){return'M'+(i+.1)+' 255v-'+h+'h.8V255z';}).join('');"] : []),
     ...(charts || spectrum ? ["if(p=c.querySelector('.ch path'))p.setAttribute('d',t);"] : []),
     'if(o&&o.textContent!==(t=t===null?e.z:t))o.textContent=t;',
     ...(has('gauge') ? [
-      "if(k==='g'){c.querySelector('.dv').setAttribute('stroke-dasharray',270*(x===null?0:dpos(c,x))+' 360');meter(c,x,o?o.parentNode.textContent:nt(x,d.d));}",
+      "if(k==='g'){c.querySelector('.dv').setAttribute('stroke-dasharray',270*(x===null?0:dpos(c,x))+' 360');meter(c,x,o.parentNode.textContent);}",
     ] : []),
     '}',
     `function draw(){ls.forEach(paint);${moving ? 'if(mv){mv=0;roll();}' : ''}}`,
 
     ...(charts ? [
-      'function tick(e){if(away)return;var t=Date.now(),d=e.b.dataset,k;',
-      'if(!e.t){setInterval(function(){tick(e);},d.t);e.t=t-d.t;}',
-      // A clock set back starts the count again from here.
-      'k=Math.round((t-e.t)/d.t);if(k<0){e.t=t;return;}e.t+=k*d.t;',
-      'for(k=Math.min(k,d.n);k--;)e.x.push(e.v);e.x=e.x.slice(-d.n);paint(e);}',
+      'function tick(e){if(away)return;var t=Date.now(),d=e.b.dataset,k=e.t?Math.round((t-e.t)/d.t):1;',
+      // The count starts here with the timer, or when the clock is set back.
+      'if(e.h&&k>=0)e.t+=k*d.t;else e.t=t;if(!e.h)e.h=setInterval(function(){tick(e);},d.t);',
+      'for(k=Math.min(k,d.n);k-->0;)e.x.push(e.v);e.x=e.x.slice(-d.n);paint(e);}',
     ] : []),
     // An answer asked for before one already shown says nothing newer.
     'function feed(v,s){if(s>=ln){ln=s;ls.forEach(function(e){var x=(v.l||[])[e.b.dataset.l];if(x===undefined)x=null;',

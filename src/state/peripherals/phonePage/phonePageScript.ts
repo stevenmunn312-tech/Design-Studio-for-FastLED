@@ -20,7 +20,8 @@
  * or three times the last answer's time when that is more, so a busy board is
  * asked less often. The answer to a change puts the poll off, being one itself,
  * except while a Spectrum shows: it carries no bars, and a drag would hold them
- * still. Changes never wait for a poll.
+ * still. Changes never wait for a poll. A screen change counts the new screen's
+ * wait from the last answer, so moving about while offline puts no retry off.
  *
  * Leaving. Hiding the page ends every gesture and sends what is left at once,
  * without waiting for replies and with `keepalive`, so nothing is left to
@@ -33,7 +34,7 @@ import { DISPLAY_MARQUEE_DEFAULT_SPEED } from '../../displays/displayRegistry'
 import { PHONE_CANVAS } from '../../displays/phoneWidgets'
 import { webRemoteDialJs, webRemotePositionJs } from '../webRemoteDialJs'
 import { WEB_REMOTE_QUANTIZE_JS } from '../webRemotePageText'
-import { CATCH_UP_JS, FORGET_LATEST_JS, phonePageLiveScript, POLL_MS } from './phonePageLiveScript'
+import { CATCH_UP_JS, FORGET_LATEST_JS, phonePageLiveScript, POLL_MS, STOP_CHARTS_JS } from './phonePageLiveScript'
 import type { PhonePagePart } from './phoneWidgetHtml'
 
 /** The most the canvas is enlarged on a wide phone. */
@@ -85,13 +86,15 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
   const live = has('live')
   const spectrum = live && has('spectrum')
   const charts = live && has('chart')
+  // Going to another screen changes how soon the next poll is due.
+  const paced = live && has('goTo')
   // The browser has moved the range all the same, so the next answer sets it back.
   const ended = live ? "{c.v='';return;}" : 'return;'
 
   return [
     '(function(){',
     "var E=location.protocol==='about:',D=document,R=D.documentElement.dataset.r,F=D.getElementById('f'),P=D.getElementById('p'),O=D.getElementById('o'),",
-    'Q=[],busy={},by={},cut={},beat={},fl={},mk={},sv={},nf=0,N=0,ok=0,ep=0,po=0,away=D.hidden,W=0,pt;',
+    `Q=[],busy={},by={},cut={},beat={},fl={},mk={},sv={},nf=0,N=0,ok=0,ep=0,po=0,away=D.hidden,W=0${paced ? ',L=0' : ''},pt;`,
     'function $(s,e){return [].slice.call((e||D).querySelectorAll(s));}',
     "var cs=$('[data-i]');",
     // The keyboard of a Text Entry makes the page short, not turned.
@@ -133,7 +136,9 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
     "o={signal:a.signal,cache:'no-store'};",
     "if(e){o.method='POST';o.keepalive=true;o.headers={'Content-Type':'application/x-www-form-urlencoded'};o.body='i='+e.i+'&v='+encodeURIComponent(e.v);}",
     'fetch(u,o).then(function(r){if(!r.ok)throw 0;return r.json();}).then(y,function(){y();});}',
-    `function next(){clearTimeout(pt);if(!po&&!away)pt=setTimeout(poll,${live ? `ok<0?${POLL_MS}:Math.max(pace(),W)` : `Math.max(${POLL_MS},W)`});}`,
+    paced
+      ? `function next(g){var w=ok<0?${POLL_MS}:Math.max(pace(),W),t=Date.now();clearTimeout(pt);if(!g)L=t;if(!po&&!away)pt=setTimeout(poll,Math.min(w,L+w-t));}`
+      : `function next(){clearTimeout(pt);if(!po&&!away)pt=setTimeout(poll,${live ? `ok<0?${POLL_MS}:Math.max(pace(),W)` : `Math.max(${POLL_MS},W)`});}`,
     `function poll(){clearTimeout(pt);if(po||away)return;if(E){parent.postMessage({fls:'wr',op:'get'${spectrum ? ',f:+fs()' : ''}},'*');next();return;}`
       + `po=1;ask('/s'${spectrum ? "+(fs()?'?f=1':'')" : ''});}`,
 
@@ -143,7 +148,7 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
     // it, once; a second look at the same one is a stale copy of this page.
     'function apply(v,s){var r=String((v||0).r);if(r!==R){lost();',
     "if(!E&&history.state!==r){history.replaceState(r,'');location.reload();}return;}",
-    'ok=1;O.hidden=true;cs.forEach(function(c){var i=+c.dataset.i,x=(v.c||[])[i];',
+    'ok=1;if(!O.hidden)O.hidden=true;cs.forEach(function(c){var i=+c.dataset.i,x=(v.c||[])[i];',
     "if(!busy[i]&&!wait(i)&&!(mk[i]>s)&&(typeof x==='number'||typeof x==='string')){delete sv[i];"
       + `${live ? "if(c.v!==''+x)" : ''}show(c,x);}});`
       + `${live ? 'feed(v,s);' : ''}pump();}`,
@@ -164,7 +169,7 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
       '});}',
     ] : []),
     ...(has('goTo') ? [
-      `function go(n){end();$('section').forEach(function(s,j){s.hidden=j!==n;if(j===n)s.focus({preventScroll:true});});${live ? 'draw();next();' : ''}${rolls ? 'roll();' : ''}}`,
+      `function go(n){end();${spectrum ? "ls.forEach(function(e){if(e.k==='f'&&e.s.hidden)e.x=null;});" : ''}$('section').forEach(function(s,j){s.hidden=j!==n;if(j===n)s.focus({preventScroll:true});});${live ? 'draw();next(1);' : ''}${rolls ? 'roll();' : ''}}`,
     ] : []),
 
     'cs.forEach(function(c){var i=+c.dataset.i,k=c.dataset.k;',
@@ -211,7 +216,7 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
     '});',
 
     // Hiding, showing, turning.
-    `function hide(){${ends ? 'end();' : ''}away=1;pump();Q=[];fl={};mk={};sv={};nf=po=ok=0;ep++;clearTimeout(pt);${charts ? FORGET_LATEST_JS : ''}}`,
+    `function hide(){${ends ? 'end();' : ''}away=1;pump();Q=[];fl={};mk={};sv={};nf=po=ok=0;ep++;clearTimeout(pt);${charts ? STOP_CHARTS_JS : ''}}`,
     `function back(){if(away&&!D.hidden){away=0;${charts ? CATCH_UP_JS : ''}poll();}}`,
     "D.addEventListener('visibilitychange',function(){if(D.hidden)hide();else back();});",
     "addEventListener('pagehide',hide);addEventListener('pageshow',back);",

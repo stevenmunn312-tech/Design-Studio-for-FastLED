@@ -83,8 +83,14 @@ export function phonePageStyle(
     '.w:not([data-i]){pointer-events:none}',
     `:focus-visible{${focus};outline-offset:-3px}`,
     has('marquee', 'step', 'choice', 'colour') ? '.f{padding:0;overflow:hidden}' : '',
+    // A reading changes several times a second, so its box is laid out on its
+    // own, never the page, and nothing in it is drawn outside. The row is bound
+    // to the box: an automatic one takes the height a plot's shape asks for.
+    has('live', 'reading') ? '.rd{contain:strict;grid-template-rows:minmax(0,1fr)}' : '',
+    // The caption's row is as low as the touch screen's, whose face has shorter
+    // tails: they get room to show, in the gap under the row.
     has('caption')
-      ? `.l{grid-template-rows:auto minmax(0,1fr);row-gap:${DISPLAY_CAPTION_GAP}px}.t{width:100%;text-align:center}` : '',
+      ? `.l{grid-template-rows:auto minmax(0,1fr);row-gap:${DISPLAY_CAPTION_GAP}px}.t{box-sizing:content-box;width:100%;padding-bottom:.15em;margin-bottom:-.15em;text-align:center}` : '',
     '.e,.t,.x,.o{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     has('text') ? '.x{width:100%}' : '',
     has('wrap') ? '.wr{display:-webkit-box;-webkit-box-orient:vertical;overflow-wrap:anywhere;white-space:normal}' : '',
@@ -141,8 +147,6 @@ export function phonePageStyle(
     has('entry')
       ? `form{display:contents}input[type=text]{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:inherit;padding:${pad}px ${pad + 6}px;`
         + `background:none;color:inherit;font:inherit;text-overflow:ellipsis;user-select:text;-webkit-user-select:text}::placeholder{color:${theme.inactiveColor};opacity:.8}` : '',
-    // A reading changes several times a second: laid out on its own, never the page.
-    has('live') ? '[data-l]{contain:size layout}' : '',
     has('bar')
       ? `.tr{width:100%;height:${DISPLAY_CONTROL_TRACK_PX}px;overflow:hidden;border-radius:3px;background:var(--tk)}`
         + '.tr i{display:block;height:100%;border-radius:inherit;background:var(--in);transform:translateX(calc(var(--p)*100% - 100%))}'
@@ -153,7 +157,7 @@ export function phonePageStyle(
     has('status')
       ? '.sl{display:flex;align-items:center;gap:6px;max-width:100%}.sl i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--in)}' : '',
     has('swatch') ? '.sq{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;text-align:center;white-space:pre-line}' : '',
-    has('browser') ? '.pb{width:100%}' : '',
+    has('browser') ? '.pb{width:100%;text-align:left}' : '',
     has('gauge')
       ? '.gv{position:absolute;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;text-align:center;font-variant-numeric:tabular-nums}' : '',
     has('chart', 'spectrum') ? '.ch{width:100%;height:100%;padding:4px;overflow:visible;fill:var(--in)}' : '',

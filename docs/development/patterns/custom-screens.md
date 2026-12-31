@@ -365,6 +365,9 @@ Design context: [networking](../../design/networking.md#web-remote).
   Every row of `phoneLiveVectors.ts` runs through the real script. `paint`
   touches the page only for a changed reading on the open screen, and the answer
   to a change must not put off a Spectrum's next poll.
+  Every live box is `.rd`, which binds its grid row and contains its paint: an
+  automatic row takes the height an SVG's `viewBox` asks for, and JSDOM has no
+  layout to show it.
 - **Phone preview is one dialog** (`PhonePreview.tsx`), opened from the node and
   the designer, for the designed page and the list page. `usePhonePage` makes the
   page and the list of controls its numbers stand for from one design, so the

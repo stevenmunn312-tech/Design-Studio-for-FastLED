@@ -9,7 +9,7 @@
  * A live item is drawn as it stands with no reading. `data-l` is its place in
  * the remote's list, `data-k` how the script draws it, and `y` marks the words
  * a reading replaces. What stood there at first is what no reading shows, so
- * the script needs no words of its own for it.
+ * the script needs no words of its own for it. `rd` holds a box to its bounds.
  */
 
 import {
@@ -60,7 +60,7 @@ export type PhonePagePart =
   | 'caption' | 'text' | 'wrap' | 'scroll' | 'marquee' | 'icon' | 'mask'
   | 'button' | 'goTo' | 'toggle' | 'slider' | 'vertical' | 'dial' | 'step' | 'choice' | 'colour' | 'entry'
   | 'logSlider' | 'logDial'
-  | 'live' | 'words' | 'movingWords' | 'number' | 'timecode' | 'bar' | 'upright' | 'zones' | 'status' | 'swatch' | 'browser'
+  | 'live' | 'reading' | 'words' | 'movingWords' | 'number' | 'timecode' | 'bar' | 'upright' | 'zones' | 'status' | 'swatch' | 'browser'
   | 'gauge' | 'chart' | 'columns' | 'spectrum'
 
 export interface PhonePageDrawing {
@@ -113,6 +113,9 @@ function readingOf(widget: PlacedDisplayWidget, page: PhonePageDrawing, kind: st
   return ` data-l="${index}" data-k="${kind}"`
 }
 
+/** Words from the graph read in their own direction, as authored ones in a `bdi` do. */
+const LIVE_WORDS = ' dir="auto"'
+
 const words = (text: string, classes = 'e') => `<bdi class="${classes}">${escapeHtml(text)}</bdi>`
 
 /** A Button's or Toggle's icon, drawn as it comes, and whether its words show. */
@@ -136,7 +139,6 @@ function textHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): string {
   if (marquee) page.parts.add('marquee')
   if (scroll) page.parts.add('scroll')
   const reading = readingOf(widget, page, 's')
-  const target = reading ? 'y' : ''
   if (reading) page.parts.add(marquee || scroll ? 'movingWords' : 'words')
   const color = typeof properties.color === 'string' && HEX.test(properties.color) ? `;color:${properties.color}` : ''
   const style = `font-size:${tokens.fontSize}px;line-height:${tokens.lineHeight}px;text-align:${tokens.align}`
@@ -146,9 +148,9 @@ function textHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): string {
   return shell(
     widget,
     page,
-    `<span class="x${tokens.wrap ? ' wr' : ''}${moves ? ' q' : target && ' y'}"${attributes} style="${style}">`
-      + `${moves ? `<span${target && ' class="y"'}>${text}</span>` : text}</span>`,
-    { classes: marquee ? 'f' : '', attributes: reading },
+    `<span class="x${tokens.wrap ? ' wr' : ''}${moves ? ' q' : reading && ' y'}"${moves ? '' : reading && LIVE_WORDS}${attributes} style="${style}">`
+      + `${moves ? `<span${reading && ` class="y"${LIVE_WORDS}`}>${text}</span>` : text}</span>`,
+    { classes: [marquee ? 'f' : '', reading && 'rd'].filter(Boolean).join(' '), attributes: reading },
   )
 }
 
@@ -329,7 +331,13 @@ function readingHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): strin
   const min = num(properties.min ?? 0)
   const max = num(properties.max ?? 1)
   const range = ` data-min="${min}" data-max="${max}"`
-  const meter = `${range} role="meter" aria-label="${label}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${min}" aria-valuetext="No reading"`
+  // A range entered the wrong way round is still named from its lower end.
+  const [low, high] = Number(min) > Number(max) ? [max, min] : [min, max]
+  const meter = `${range} role="meter" aria-label="${label}" aria-valuemin="${low}" aria-valuemax="${high}" aria-valuenow="${low}" aria-valuetext="No reading"`
+  const box = (inner: string, attributes: string, { classes = '', style = '' } = {}) => {
+    parts.add('reading')
+    return shell(widget, page, inner, { classes: `${classes && `${classes} `}rd`, attributes, style })
+  }
   const number = () => {
     parts.add('number')
     const { decimals, prefix, suffix } = normalizeNumberFormat(properties)
@@ -343,15 +351,15 @@ function readingHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): strin
     case 'Numeric Readout': {
       parts.add('text')
       const { decimals, text } = number()
-      return shell(widget, page, `<span class="x" style="${row};text-align:${tokens.align}">${text}</span>`, {
-        attributes: `${readingOf(widget, page, 'n')}${decimals}${group}`,
-      })
+      return box(
+        `<span class="x" style="${row};text-align:${tokens.align}">${text}</span>`,
+        `${readingOf(widget, page, 'n')}${decimals}${group}`)
     }
     case 'Timecode':
       parts.add('text').add('timecode')
-      return shell(widget, page, `<span class="x y" style="${row};text-align:${tokens.align}">${DISPLAY_TEXT_NO_READING}</span>`, {
-        attributes: `${readingOf(widget, page, 't')}${properties.showHours === true ? ' data-w="1"' : ''}${group}`,
-      })
+      return box(
+        `<span class="x y" style="${row};text-align:${tokens.align}">${DISPLAY_TEXT_NO_READING}</span>`,
+        `${readingOf(widget, page, 't')}${properties.showHours === true ? ' data-w="1"' : ''}${group}`)
     case 'Progress':
     case 'Value Meter': {
       parts.add('bar')
@@ -359,31 +367,31 @@ function readingHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): strin
       if (zones.low !== null || zones.high !== null) parts.add('zones')
       const upright = widget.type === 'Value Meter' && properties.orientation === 'vertical'
       if (upright) parts.add('upright')
-      return shell(widget, page, `<span class="tr${upright ? ' vt' : ''}"><i></i></span>`, {
-        classes: widget.type === 'Progress' ? 'pg' : '',
-        attributes: `${readingOf(widget, page, 'b')}${meter}`
+      return box(
+        `<span class="tr${upright ? ' vt' : ''}"><i></i></span>`,
+        `${readingOf(widget, page, 'b')}${meter}`
           + `${zones.low === null ? '' : ` data-lo="${num(zones.low)}"`}${zones.high === null ? '' : ` data-hi="${num(zones.high)}"`}`,
-        style: ';--p:0',
-      })
+        { classes: widget.type === 'Progress' ? 'pg' : '', style: ';--p:0' })
     }
     case 'Status Indicator': {
       parts.add('status')
       const { on, off } = displayToggleLabels(widget)
-      return shell(widget, page, `<span class="sl" style="${font}"><i></i><span class="e y">${escapeHtml(off)}</span></span>`, {
-        classes: 'st', attributes: `${readingOf(widget, page, 'o')} data-on="${escapeHtml(on)}"${group}`,
-      })
+      return box(
+        `<span class="sl" style="${font}"><i></i><span class="e y"${LIVE_WORDS}>${escapeHtml(off)}</span></span>`,
+        `${readingOf(widget, page, 'o')} data-on="${escapeHtml(on)}"${group}`,
+        { classes: 'st' })
     }
     case 'Colour Swatch':
       parts.add('swatch')
-      return shell(widget, page, `<span class="sq y" style="${row}"></span>`, {
-        attributes: `${readingOf(widget, page, 'c')} data-f="${displaySwatchCaptionFlags(widget)}" role="img" aria-label="${label}"`,
-      })
+      return box(
+        `<span class="sq y" style="${row}"></span>`,
+        `${readingOf(widget, page, 'c')} data-f="${displaySwatchCaptionFlags(widget)}" role="img" aria-label="${label}"`)
     case 'Pattern Browser':
       parts.add('browser')
-      return shell(widget, page, `<span class="pb" style="${row}"><span class="e y">${DISPLAY_PATTERN_BROWSER_EMPTY}</span>`
-        + `${properties.showOrdinal === false ? '' : `<span class="e">${displayPatternOrdinal(0, 0)}</span>`}</span>`, {
-        attributes: `${readingOf(widget, page, 'p')}${group}`,
-      })
+      return box(
+        `<span class="pb" style="${row}"><span class="e y"${LIVE_WORDS}>${DISPLAY_PATTERN_BROWSER_EMPTY}</span>`
+          + `${properties.showOrdinal === false ? '' : `<span class="e">${displayPatternOrdinal(0, 0)}</span>`}</span>`,
+        `${readingOf(widget, page, 'p')}${group}`)
     case 'Arc Gauge': {
       parts.add('gauge')
       const content = displayWidgetContentBounds(widget, tokens.fontSize)
@@ -392,11 +400,13 @@ function readingHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): strin
       const { decimals, text } = number()
       // The number may be wider than the ring, as wide as the box.
       const beside = (size - (content.width - 2 * inset)) / 2
-      const value = properties.showValue === false ? ''
-        : `<span class="gv" style="inset:0 ${num(beside)}px;${font}"><span class="e">${text}</span></span>`
-      return shell(widget, page, `<span class="d" style="width:${size}px;height:${size}px;stroke-width:${stroke}">${ring}${value}</span>`, {
-        classes: 'ga', attributes: `${readingOf(widget, page, 'g')}${meter}${decimals}`,
-      })
+      // A hidden one is still where the meter's own text is read from.
+      const hidden = properties.showValue === false ? ' hidden' : ''
+      return box(
+        `<span class="d" style="width:${size}px;height:${size}px;stroke-width:${stroke}">${ring}`
+          + `<span class="gv"${hidden} style="inset:0 ${num(beside)}px;${font}"><span class="e">${text}</span></span></span>`,
+        `${readingOf(widget, page, 'g')}${meter}${decimals}`,
+        { classes: 'ga' })
     }
     case 'Chart':
     case 'Spectrum': {
@@ -405,17 +415,12 @@ function readingHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): strin
       const points = displayChartPoints(widget)
       parts.add(chart ? 'chart' : 'spectrum')
       if (columns) parts.add('columns')
-      const box = chart ? `${points - (columns ? 0 : 1)} 1` : `${displaySpectrumBars(widget)} 255`
-      return shell(
-        widget,
-        page,
-        `<svg class="ch${chart && !columns ? ' ln' : ''}" viewBox="0 0 ${box}" preserveAspectRatio="none" aria-hidden="true"><path></path></svg>`,
-        {
-          attributes: `${readingOf(widget, page, chart ? 'h' : 'f')}`
-            + `${chart ? `${range} data-n="${points}" data-t="${displayChartIntervalMs(widget)}"${columns ? ' data-b="1"' : ''}` : ''}`
-            + ` role="img" aria-label="${label}, ${chart ? 'recent readings' : 'audio spectrum'}"`,
-        },
-      )
+      const view = chart ? `${points - (columns ? 0 : 1)} 1` : `${displaySpectrumBars(widget)} 255`
+      return box(
+        `<svg class="ch${chart && !columns ? ' ln' : ''}" viewBox="0 0 ${view}" preserveAspectRatio="none" aria-hidden="true"><path></path></svg>`,
+        `${readingOf(widget, page, chart ? 'h' : 'f')}`
+          + `${chart ? `${range} data-n="${points}" data-t="${displayChartIntervalMs(widget)}"${columns ? ' data-b="1"' : ''}` : ''}`
+          + ` role="img" aria-label="${label}, ${chart ? 'recent readings' : 'audio spectrum'}"`)
     }
     // The widgets `phoneWidgetHtml` draws itself.
     default: return ''

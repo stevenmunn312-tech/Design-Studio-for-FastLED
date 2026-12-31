@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 // @ts-expect-error jsdom ships no type declarations; vitest already depends on it.
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { normalizeDisplayDocument, type DisplayWidget } from '../../displays/displayDocument'
-import { displayChartPoints } from '../../displays/displayRegistry'
+import { displayChartPoints, displayChartUnit } from '../../displays/displayRegistry'
 import { createPhoneDocument, phoneDocumentControls } from '../../displays/phoneDocument'
 import { phoneLiveItems, type PhoneLiveValue } from '../../displays/phoneLive'
 import { logTravelValue, RANGE_TRAVEL_STEPS } from '../../rangeScale'
@@ -672,7 +672,9 @@ const drawn = (id: string) => {
   const { x, y } = widget.bounds!
   return [...screen.querySelectorAll<HTMLElement>('.w')].find((entry) => entry.style.left === `${x}px` && entry.style.top === `${y}px`)!
 }
-const words = (element: HTMLElement) => {
+const words = (shown: HTMLElement) => {
+  const element = shown.cloneNode(true) as HTMLElement
+  element.querySelectorAll('[hidden]').forEach((hidden) => hidden.remove())
   const lines = [...element.querySelectorAll('.pb > *')].map((line) => line.textContent)
   return lines.length > 0 ? lines.join('\n') : element.textContent
 }
@@ -776,6 +778,38 @@ describe('live readings', () => {
       expect(drawn(id).querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
     }
     expect(page.document.querySelectorAll('[aria-live],[role=status]')).toHaveLength(1)
+  })
+
+  it('names a reading in a reversed range, and a gauge\'s whole text when it is not drawn', async () => {
+    await openLive([
+      { id: 'bar', type: 'Progress', properties: { min: 10, max: 0 } },
+      { ...GAUGE, properties: { ...GAUGE.properties, prefix: 'About ', showValue: false } },
+    ], [7, 60])
+    const now = () => ['aria-valuemin', 'aria-valuemax', 'aria-valuenow'].map((name) => drawn('bar').getAttribute(name))
+    expect(now()).toEqual(['0', '10', '7'])
+    page.board.l = [50, null]
+    await advance(250)
+    expect(now()).toEqual(['0', '10', '10'])
+    page.board.l = [null, 60]
+    await advance(250)
+    expect(now()).toEqual(['0', '10', '0'])
+    expect(words(drawn('heat'))).toBe('')
+    expect(drawn('heat').getAttribute('aria-valuetext')).toBe('About 60.0 C')
+  })
+
+  it('leaves the status strip alone while it is already hidden', async () => {
+    await openLive([GAUGE], [50])
+    let writes = 0
+    const observer = new page.dom.window.MutationObserver((records: MutationRecord[]) => { writes += records.length })
+    observer.observe(strip(), { attributes: true })
+    await advance(1000)
+    expect(writes).toBe(0)
+    page.board.gone = true
+    await advance(250)
+    expect([strip().hidden, writes]).toEqual([false, 1])
+    page.board.gone = false
+    await advance(1000)
+    expect([strip().hidden, writes]).toEqual([true, 2])
   })
 
   it('touches only what changed, and nothing on another screen', async () => {
@@ -922,6 +956,33 @@ describe('polling for live readings', () => {
     expect(pollRequests().slice(after).map((request) => request.url)).toEqual(['/s'])
   })
 
+  it('does not put the next try off when the screen changes while the board is gone', async () => {
+    await openLive([NEXT, { ...GAUGE, ...second }, BACK], [50])
+    page.board.gone = true
+    await advance(1000)
+    page.board.gone = false
+    const before = polls()
+    await advance(900)
+    await tap('next')
+    expect([strip().hidden, polls()]).toEqual([false, before])
+    await advance(100)
+    expect([strip().hidden, polls()]).toEqual([true, before + 1])
+  })
+
+  it('shows no old bars on the way back to a Spectrum', async () => {
+    await openLive([NEXT, SPECTRUM, BACK], [null], [9, 9, 9, 9])
+    expect(plot('music')).toContain('v-9h')
+    await tap('next')
+    await advance(3000)
+    holdReplies()
+    page.board.f = [200, 200, 200, 200]
+    await tap('back')
+    expect(plot('music')).toBe('')
+    await replyAll()
+    await advance(1000)
+    expect(plot('music')).toContain('v-200h')
+  })
+
   it('starves neither a drag nor the Spectrum of the other', async () => {
     page = open([LEVEL, SPECTRUM])
     Object.assign(page.board, { f: [1, 2, 3, 4], replyMs: 20 })
@@ -999,6 +1060,26 @@ describe('a chart on the page', () => {
     showPage()
     await advance(600)
     expect(points()).toHaveLength(1)
+  })
+
+  it('plots nothing without a range, as the touch screen does', async () => {
+    const flat = { ...CHART, properties: { ...CHART.properties, min: 10, max: 10 } }
+    await openLive([flat, { ...flat, id: 'columns', bounds: { x: 0, y: 420, width: 200, height: 80 }, properties: { ...flat.properties, max: 0, style: 'bar' } }], [5, 5])
+    expect(displayChartUnit(5, 10, 10)).toBeNull()
+    expect([plot('trend'), plot('columns')]).toEqual(['', ''])
+  })
+
+  it('leaves no timer running while the page is hidden', async () => {
+    const others = vi.getTimerCount()
+    await openLive([CHART], [5])
+    hidePage()
+    await settle()
+    expect(vi.getTimerCount()).toBe(others)
+    showPage()
+    await advance(1100)
+    page.board.l = [10]
+    await advance(1100)
+    expect(points().at(-1)).toBe('7 0.0000')
   })
 
   it('draws no reading as a gap, and bars when asked for them', async () => {
