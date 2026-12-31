@@ -33,10 +33,14 @@ import type { PhonePagePart } from './phoneWidgetHtml'
 const MAX_SCALE = 1.5
 /** The least wait between polls while only controls are on the page. */
 const POLL_MS = 1000
+/** The most wait between polls, however slowly the board answers. */
+const MAX_POLL_WAIT_MS = 3000
 /** How long a request may go unanswered before the board counts as gone. */
 const REPLY_TIMEOUT_MS = 5000
 /** A held Button's repeat, well inside the board's 1.5 s release timeout. */
 const HOLD_REPEAT_MS = 400
+/** After a finger lifts from a drag the page ended: its last events are over. */
+const CUT_CLEAR_MS = 500
 
 /** Moving text on the screen that opens: `t` is the text, `w` its box's width. */
 function rollScript(marquee: boolean, scroll: boolean): string[] {
@@ -69,7 +73,7 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
   return [
     '(function(){',
     "var E=location.protocol==='about:',D=document,R=D.documentElement.dataset.r,F=D.getElementById('f'),P=D.getElementById('p'),O=D.getElementById('o'),",
-    'Q=[],busy={},cut={},beat={},fl={},mk={},sv={},nf=0,N=0,ok=0,ep=0,po=0,away=D.hidden,W=0,pt;',
+    'Q=[],busy={},by={},cut={},beat={},fl={},mk={},sv={},nf=0,N=0,ok=0,ep=0,po=0,away=D.hidden,W=0,pt;',
     'function $(s,e){return [].slice.call((e||D).querySelectorAll(s));}',
     "var cs=$('[data-i]');",
     // The keyboard of a Text Entry makes the page short, not turned.
@@ -104,7 +108,7 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
     // was hidden (`ep`) says nothing about now.
     'function ask(u,e){var g=ep,s=++N,t=Date.now(),a=new AbortController(),',
     `k=setTimeout(function(){a.abort();},${REPLY_TIMEOUT_MS}),y=function(v){clearTimeout(k);if(g!==ep)return;`,
-    'W=v?3*(Date.now()-t):0;if(e){nf--;fl[e.i]--;}else po=0;if(v)apply(v,s);else lost();if(e)mk[e.i]=++N;pump();next();},',
+    `W=v?Math.min(${MAX_POLL_WAIT_MS},3*(Date.now()-t)):0;if(e){nf--;fl[e.i]--;}else po=0;if(v)apply(v,s);else lost();if(e)mk[e.i]=++N;pump();next();},`,
     "o={signal:a.signal,cache:'no-store'};",
     "if(e){o.method='POST';o.keepalive=true;o.headers={'Content-Type':'application/x-www-form-urlencoded'};o.body='i='+e.i+'&v='+encodeURIComponent(e.v);}",
     'fetch(u,o).then(function(r){if(!r.ok)throw 0;return r.json();}).then(y,function(){y();});}',
@@ -124,13 +128,15 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
     // Gestures. `busy` is 1 from the touch and 2 once it has moved the value.
     ...(drag ? ['function slide(c,i,x){x=q(c,x);show(c,x);if(busy[i])busy[i]=2;send(i,x);}'] : []),
     ...(has('button') ? [
-      `function down(c,i){if(busy[i])return;busy[i]=1;show(c,1);send(i,1,1);beat[i]=setInterval(function(){if(!wait(i))send(i,1,1);},${HOLD_REPEAT_MS});}`,
-      `function up(c,i${has('goTo') ? ',g' : ''}){if(!busy[i])return;clearInterval(beat[i]);delete busy[i];show(c,0);send(i,0,1);${has('goTo') ? 'if(g&&c.dataset.go)go(+c.dataset.go);' : ''}}`,
+      // `by` is what holds the Button: a pointer's id, a key or a click. Only
+      // that lets go of it, or the page itself, which names nothing.
+      `function down(c,i,w){if(busy[i])return;busy[i]=1;by[i]=w;show(c,1);send(i,1,1);beat[i]=setInterval(function(){if(!wait(i))send(i,1,1);},${HOLD_REPEAT_MS});}`,
+      `function up(c,i,w${has('goTo') ? ',g' : ''}){if(!busy[i]||w!==undefined&&w!==by[i])return;clearInterval(beat[i]);delete busy[i];show(c,0);send(i,0,1);${has('goTo') ? 'if(g&&c.dataset.go)go(+c.dataset.go);' : ''}}`,
     ] : []),
     ...(ends ? [
       "function end(){cs.forEach(function(c){var i=+c.dataset.i,b=busy[i];if(!b||c.dataset.k==='text')return;",
       ...(has('button') ? ["if(c.dataset.k==='press'){up(c,i);return;}"] : []),
-      ...(drag ? ['cut[i]=1;delete busy[i];if(b>1)send(i,+c.dataset.v);'] : []),
+      ...(drag ? ['cut[i]=++N;delete busy[i];if(b>1)send(i,+c.dataset.v);'] : []),
       '});}',
     ] : []),
     ...(has('goTo') ? [
@@ -139,13 +145,16 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
 
     'cs.forEach(function(c){var i=+c.dataset.i,k=c.dataset.k;',
     ...(has('button') ? [
-      "if(k==='press'){c.addEventListener('pointerdown',function(e){if(e.button)return;c.setPointerCapture(e.pointerId);down(c,i);});",
-      "c.addEventListener('pointerup',function(){up(c,i,1);});",
-      "['pointercancel','lostpointercapture','blur'].forEach(function(n){c.addEventListener(n,function(){up(c,i);});});",
-      "c.addEventListener('keydown',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();down(c,i);}});",
-      "c.addEventListener('keyup',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();up(c,i,1);}});",
+      "if(k==='press'){c.addEventListener('pointerdown',function(e){if(e.button)return;c.setPointerCapture(e.pointerId);down(c,i,e.pointerId);});",
+      "c.addEventListener('pointerup',function(e){up(c,i,e.pointerId,1);});",
+      "['pointercancel','lostpointercapture','blur'].forEach(function(n){c.addEventListener(n,function(e){up(c,i,e.pointerId);});});",
+      // The other screen is open before the browser turns the touch into mouse
+      // events and a click, which would land on whatever is there now.
+      ...(has('goTo') ? ["if(c.dataset.go)c.addEventListener('touchend',function(e){e.preventDefault();});"] : []),
+      "c.addEventListener('keydown',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();down(c,i,'k');}});",
+      "c.addEventListener('keyup',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();up(c,i,'k',1);}});",
       // A click no finger or key made: a screen reader's.
-      "c.addEventListener('click',function(e){if(!e.detail){down(c,i);up(c,i,1);}});",
+      "c.addEventListener('click',function(e){if(!e.detail){down(c,i,'c');up(c,i,'c',1);}});",
       "c.addEventListener('contextmenu',function(e){e.preventDefault();});}",
     ] : []),
     ...(has('toggle') ? ["if(k==='latch')c.addEventListener('click',function(){var x=+c.dataset.v>=0.5?0:1;show(c,x);send(i,x);});"] : []),
@@ -167,7 +176,10 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
         `x=q(c,lv(c,r.value/${RANGE_TRAVEL_STEPS})),d=r.value-Math.round(lp(c,v)*${RANGE_TRAVEL_STEPS});return x===v&&d?v+(d>0?1:-1)*c.dataset.step:x;};`,
       ] : ['var rv=function(){return r.value;};']),
       "r.addEventListener('pointerdown',function(){busy[i]=1;cut[i]=0;});r.addEventListener('keydown',function(){cut[i]=0;});",
-      // A drag the page ended stays ended until the next touch.
+      // A drag the page ended stays ended until that finger is gone. A range
+      // reports a last change just after the finger lifts, so not at once. A
+      // screen reader then moves the range with nothing but these events.
+      `['pointerup','pointercancel'].forEach(function(n){r.addEventListener(n,function(){var z=cut[i];if(z)setTimeout(function(){if(cut[i]===z)cut[i]=0;},${CUT_CLEAR_MS});});});`,
       "r.addEventListener('input',function(){if(cut[i])return;busy[i]=2;slide(c,i,rv());});",
       "r.addEventListener('change',function(){if(cut[i])return;slide(c,i,rv());delete busy[i];});",
       "['pointerup','pointercancel','blur'].forEach(function(n){r.addEventListener(n,function(){var b=busy[i];delete busy[i];if(b>1)send(i,+c.dataset.v);});});}",
@@ -176,7 +188,7 @@ export function phonePageScript(parts: ReadonlySet<PhonePagePart>): string {
 
     // Hiding, showing, turning.
     `function hide(){${ends ? 'end();' : ''}away=1;pump();Q=[];fl={};mk={};sv={};nf=po=ok=0;ep++;clearTimeout(pt);}`,
-    'function back(){if(away){away=0;poll();}}',
+    'function back(){if(away&&!D.hidden){away=0;poll();}}',
     "D.addEventListener('visibilitychange',function(){if(D.hidden)hide();else back();});",
     "addEventListener('pagehide',hide);addEventListener('pageshow',back);",
     `addEventListener('resize',fit);fit();${rolls ? 'roll();' : ''}poll();`,

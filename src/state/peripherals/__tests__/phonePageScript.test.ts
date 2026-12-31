@@ -40,7 +40,7 @@ const DESIGN: Placed[] = [
 
 let page: ReturnType<typeof open>
 
-function open(widgets: Placed[] = DESIGN, width = 360, height = 640, url = 'http://board.local/') {
+function open(widgets: Placed[] = DESIGN, width = 360, height = 640, url = 'http://board.local/', hidden = false) {
   const base = createPhoneDocument('page', [])
   const document = normalizeDisplayDocument({
     ...base,
@@ -66,7 +66,8 @@ function open(widgets: Placed[] = DESIGN, width = 360, height = 640, url = 'http
   virtualConsole.on('jsdomError', (error: Error) => errors.push(error.message))
   const dom = new JSDOM(html, {
     url, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole,
-    beforeParse(window: Record<string, unknown> & { Element: { prototype: object } }) {
+    beforeParse(window: Record<string, unknown> & { Element: { prototype: object }; document: Document }) {
+      Object.defineProperty(window.document, 'hidden', { value: hidden, configurable: true })
       Object.assign(window.Element.prototype, { setPointerCapture: () => {} })
       Object.assign(window, {
         Date, innerWidth: width, innerHeight: height,
@@ -135,7 +136,33 @@ function fire(target: Element, type: string, at: { y?: number; pointer?: number 
 }
 const hold = (id: string) => fire(control(id), 'pointerdown')
 const release = (id: string) => { fire(control(id), 'pointerup'); fire(control(id), 'lostpointercapture') }
-const tap = async (id: string) => { hold(id); release(id); await settle() }
+/** The control drawn at a control's place on the screen showing now. */
+const onTop = (at: HTMLElement) => [...page.document.querySelectorAll<HTMLElement>('section:not([hidden]) [data-i]')]
+  .filter((entry) => entry.style.top === at.style.top).at(-1)
+/** What a click does to it. */
+const click = (target: HTMLElement | undefined) => {
+  const field = target?.querySelector('input')
+  if (field?.type === 'range') {
+    fire(field, 'pointerdown')
+    field.value = '27'
+    for (const type of ['input', 'change']) field.dispatchEvent(new page.dom.window.Event(type, { bubbles: true }))
+    fire(field, 'pointerup')
+  } else if (field) field.focus()
+  else if (target) fire(target.querySelector('button') ?? target, 'click')
+}
+/**
+ * A finger's tap. The touch events go to the control first touched, and unless
+ * it cancels them the browser then clicks whatever is there by that time.
+ */
+const tap = async (id: string) => {
+  const target = control(id)
+  hold(id)
+  release(id)
+  const lift = new page.dom.window.Event('touchend', { bubbles: true, cancelable: true })
+  target.dispatchEvent(lift)
+  if (!lift.defaultPrevented) click(onTop(target))
+  await settle()
+}
 const key = (target: Element, type: string, name: string) => target.dispatchEvent(
   new page.dom.window.KeyboardEvent(type, { key: name, bubbles: true, cancelable: true }))
 const change = (id: string, type: 'input' | 'change', value: number | string) => {
@@ -199,6 +226,36 @@ describe('changing screen', () => {
     expect(sent()).toEqual(['i=0&v=1', 'i=0&v=0'])
     await tap('back')
     expect(visibleScreen()).toBe('main')
+  })
+
+  it.each([
+    ['Toggle', {}], ['Slider', RANGE], ['Choice Strip', { options: 'Calm, Lively' }], ['Text Entry', {}],
+  ] as const)('leaves a %s under the finger on the next screen alone', async (type, properties) => {
+    const bounds = { x: 0, y: 0, width: 200, height: 48 }
+    page = open([
+      { id: 'next', type: 'Button', bounds, properties: { goTo: 'second' } },
+      { id: 'under', type, bounds, screenId: 'second', properties },
+    ])
+    await settle()
+    await tap('next')
+    expect(visibleScreen()).toBe('second')
+    expect(sent()).toEqual(['i=0&v=1', 'i=0&v=0'])
+    expect(page.document.activeElement!.tagName).toBe('SECTION')
+  })
+
+  it('goes when the finger lifts away from the Button, and only for the finger that pressed it', async () => {
+    fire(control('next'), 'pointerdown', { pointer: 1 })
+    fire(control('next'), 'pointerdown', { pointer: 2 })
+    fire(control('next'), 'pointerup', { pointer: 2 })
+    fire(control('next'), 'lostpointercapture', { pointer: 2 })
+    control('next').click()
+    await settle()
+    expect(visibleScreen()).toBe('main')
+    expect(values('next')).toEqual([1])
+    fire(control('next'), 'pointerup', { pointer: 1, y: 500 })
+    await settle()
+    expect(visibleScreen()).toBe('second')
+    expect(values('next')).toEqual([1, 0])
   })
 
   it('does not go on a cancelled press', async () => {
@@ -393,6 +450,27 @@ describe('following the board', () => {
     expect(polls()).toBe(before + 1)
   })
 
+  it('waits 3 seconds at most for a slow board', async () => {
+    holdReplies()
+    await vi.advanceTimersByTimeAsync(1000)
+    const before = polls()
+    await vi.advanceTimersByTimeAsync(4000)
+    await reply()
+    await vi.advanceTimersByTimeAsync(2900)
+    expect(polls()).toBe(before)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(polls()).toBe(before + 1)
+  })
+
+  it('asks nothing when opened hidden, until it is shown', async () => {
+    page = open(DESIGN, 360, 640, undefined, true)
+    page.dom.window.dispatchEvent(new page.dom.window.Event('pageshow'))
+    await vi.advanceTimersByTimeAsync(3300)
+    expect(polls()).toBe(0)
+    showPage()
+    expect(polls()).toBe(1)
+  })
+
   it('stops polling while hidden and asks at once when shown', async () => {
     const before = polls()
     hidePage()
@@ -418,6 +496,23 @@ describe('losing the phone or the board', () => {
     drop(95)
     await vi.advanceTimersByTimeAsync(3000)
     expect(sent()).toHaveLength(count)
+  })
+
+  it.each(['pointerup', 'pointercancel'])('takes assistive input again after the %s of a finger it cut off', async (lift) => {
+    drag([40])
+    hidePage()
+    showPage()
+    await settle()
+    const count = sent().length
+    fire(input('level'), lift)
+    // The browser's own last event of that finger.
+    change('level', 'change', 95)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(sent()).toHaveLength(count)
+    change('level', 'input', 60)
+    change('level', 'change', 60)
+    await settle()
+    expect(values('level').at(-1)).toBe(60)
   })
 
   it('gets the release out without waiting for an answer', async () => {

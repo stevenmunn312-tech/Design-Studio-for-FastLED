@@ -153,6 +153,15 @@ describe('a designed phone page', () => {
     expect(page.body.textContent).toContain('Still here')
   })
 
+  it.each(['Button', 'Toggle'] as const)('fills an icon-only %s with its icon', (type) => {
+    const { page } = render(design([
+      { id: 'k', type, bounds: at(0, 0, 96, 96), properties: { assetId: icon, presentation: 'icon' } },
+    ]), { [icon]: svgOf(icon) })
+    const drawn = page.defaultView!.getComputedStyle(page.querySelector('.i')!)
+    // An inline box takes no size.
+    expect([drawn.display, drawn.width, drawn.height]).toEqual(['block', '100%', '100%'])
+  })
+
   it('tints an icon through a mask', () => {
     const { html, page, style } = render(design([
       { id: 'i', type: 'Image/Icon', bounds: at(0, 0, 48, 48), properties: { assetId: icon, tint: true, tintColor: '#12ab34' } },

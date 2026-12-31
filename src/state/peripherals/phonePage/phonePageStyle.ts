@@ -98,7 +98,7 @@ export function phonePageStyle(
         + '.sw::after{content:"";display:block;width:10px;height:10px;border-radius:50%;background:#fff}'
         + '[aria-pressed=true] .sw::after{transform:translateX(12px)}' : '',
     has('icon')
-      ? '.n{display:block;width:100%;height:100%;border:0;background-color:transparent}.n .i{width:100%;height:100%}' : '',
+      ? '.n{display:block;width:100%;height:100%;border:0;background-color:transparent}.n .i{display:block;width:100%;height:100%}' : '',
     has('slider', 'colour')
       // The native input is what a finger, a key and a screen reader use. It
       // is clear, and the part after it draws the value from `--p`.
