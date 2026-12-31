@@ -16,6 +16,8 @@
  *   output and a Spectrum fed by an INMP441. `live-normal-small` is the same
  *   page without the Spectrum and its microphone, for an ESP8266. Each prints
  *   the app's RAM estimate for the remote, to hold against the compiler's.
+ *   Both report telemetry, so they also serve the load measurement
+ *   (scripts/bench/web-remote-load.py).
  */
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -160,7 +162,7 @@ async function packArt(document: DisplayDocument) {
 /** A remote's control as the graph names it, by widget id. */
 const wire = (control: string, target: string, port: string) => edge('remote', webRemotePortId(control), target, port)
 
-const board = (profileId: string) => node('board-root', 'Board', { profileId })
+const board = (profileId: string, extra: Record<string, unknown> = {}) => node('board-root', 'Board', { profileId, ...extra })
 const output = (dataPin: number) => node('out', 'MatrixOutput', { width: 8, height: 8, dataPin })
 // Two patterns, so the dwell and transition times have something to time.
 const collection = () => node('pc', 'PatternCollection', { patternIds: ['g0', 'g1'] })
@@ -359,7 +361,8 @@ function liveSketch(name: string, spectrum: boolean, target: typeof ESP32): stri
     ? [node('mic', 'MicInput', { i2sSck: 26, i2sWs: 25, i2sSd: 33 }), node('audio', 'Audio', { sourceId: 'mic' })]
     : []
   const { nodes, edges } = syncDisplayNodesInContent({ nodes: [
-    node('remote', 'WebRemoteInput', { title: TITLE, controls, displayId: DESIGN_ID }), board(target.profileId),
+    node('remote', 'WebRemoteInput', { title: TITLE, controls, displayId: DESIGN_ID }),
+    board(target.profileId, { reportTelemetry: true }),
     node('math', 'Math', { mathOp: 'multiply', b: 2 }), node('fill', 'SolidColor'), node('dim', 'BrightnessMod'),
     node('pick', 'Switch', { a: 1, b: 0.3 }), node('text', 'Text'), output(target.dataPin), ...audio,
   ], edges: [
@@ -395,6 +398,7 @@ function liveSketch(name: string, spectrum: boolean, target: typeof ESP32): stri
   if (!source.includes(webRemotePageCpp(page))) throw new Error(`${name}.ino does not serve the designed page`)
   const missing = missingLiveLines(source, items)
   if (missing.length > 0) throw new Error(`${name}.ino is missing ${missing.join('; ')}`)
+  if (!source.includes('FLS_STAT')) throw new Error(`${name}.ino reports no telemetry`)
 
   const wiredInputs = new Set(edges.filter((entry) => entry.target === 'remote').map((entry) => entry.targetHandle!))
   console.log(`${name}: ${items.length} live items, webRemoteRamBytes ${webRemoteRamBytes(properties, wiredInputs)}`)
