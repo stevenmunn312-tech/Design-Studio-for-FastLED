@@ -8,7 +8,7 @@
  * With a page design the body lists the rows by screen (`webRemoteControlGroups`).
  */
 import {
-  displayScreens, displayWidgetScreenId, placedWidgets, type DisplayDocument, type DisplayDocumentRegistry,
+  displayScreens, displayWidgetScreenId, placedWidgets, type DisplayDocument,
 } from '../displays/displayDocument'
 import { displayWidgetRoom } from '../displays/displayEditor'
 import { TOUCH_CONTROL_ADD_HANDLE } from '../displays/displayRegistry'
@@ -35,15 +35,14 @@ export function drawnWebRemoteRows<T extends { id: string }>(
 
 /**
  * The output ports the node has a socket for: a page holding all the widgets it
- * can takes no more, so its remote has no Add control.
+ * can takes no more, so its remote has no Add control. `design` is the remote's
+ * page as `webRemotePage` reads it.
  */
 export function webRemoteSocketPorts<T extends { id: string }>(
   ports: readonly T[],
-  properties: Record<string, unknown> | undefined,
-  documents: DisplayDocumentRegistry,
+  design: DisplayDocument | undefined,
 ): T[] {
-  const design = documents[String(properties?.displayId ?? '')]
-  return design?.surface === 'phone' && displayWidgetRoom(design) < 1
+  return design && displayWidgetRoom(design) < 1
     ? ports.filter((port) => port.id !== TOUCH_CONTROL_ADD_HANDLE)
     : [...ports]
 }

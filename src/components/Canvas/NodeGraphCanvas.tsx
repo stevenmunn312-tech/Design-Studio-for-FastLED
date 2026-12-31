@@ -30,7 +30,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import { MINIMAP_WIDTH, minimapFitsField } from './minimapFit'
 import { useShallow } from 'zustand/react/shallow'
-import { autoConnectPlacedNode, connectWireFirstControl, ROOT_GRAPH_ID, useGraphStore } from '../../state/graphStore'
+import { autoConnectPlacedNode, connectWireFirstControl, ROOT_GRAPH_ID, useGraphStore, webRemotePage } from '../../state/graphStore'
 import { TOUCH_CONTROL_ADD_HANDLE } from '../../state/displays/displayRegistry'
 import { touchControlDisplayId } from '../../state/player/wireFirstControls'
 import type { StudioEdge, StudioNode as StudioGraphNode } from '../../state/graphStore'
@@ -1348,7 +1348,7 @@ function NodeGraphCanvasInner() {
     const wired = wiredOutputs.get(node.id) ?? EMPTY_HANDLES
     const unfolded = drawnOutputs(data.nodeType ?? '', data.outputs ?? [], wired, data.showAllOutputs === true)
     const outputs = data.nodeType === 'WebRemoteInput'
-      ? drawnWebRemoteRows(webRemoteSocketPorts(unfolded, data.properties, displayDocuments), wired,
+      ? drawnWebRemoteRows(webRemoteSocketPorts(unfolded, webRemotePage({ ...useGraphStore.getState(), displayDocuments }, node.id)), wired,
         unfolded.filter((port) => port.id !== TOUCH_CONTROL_ADD_HANDLE).length,
         webRemoteShownUnwired[node.id] === true).drawn.length
       : unfolded.length

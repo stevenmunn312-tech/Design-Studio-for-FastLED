@@ -2,7 +2,7 @@ import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState
 import { createPortal } from 'react-dom'
 import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react'
 import type { NodeProps, Node } from '@xyflow/react'
-import { boardPartitionOf, GROUP_INPUT_ROLES, groupPortWiredOutside, hasDerivedDisplayPorts, isGroupInputRole, ROOT_GRAPH_ID, rootGraphEdges, rootGraphNodes, useGraphStore } from '../../state/graphStore'
+import { boardPartitionOf, GROUP_INPUT_ROLES, groupPortWiredOutside, hasDerivedDisplayPorts, isGroupInputRole, ROOT_GRAPH_ID, rootGraphEdges, rootGraphNodes, useGraphStore, webRemotePage } from '../../state/graphStore'
 import { orderPorts } from '../../utils/portOrder'
 import { compositionDims } from '../../state/output/outputRouting'
 import { ErrorBoundary } from '../Layout/ErrorBoundary'
@@ -1329,7 +1329,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
   const showAllOutputs = d.showAllOutputs === true
   const showUnwiredControls = useUiStore((s) => s.webRemoteShownUnwired[id] === true)
   // Only a Web Remote's sockets depend on a design.
-  const remoteDesigns = useGraphStore((s) => (d.nodeType === 'WebRemoteInput' ? s.displayDocuments : null))
+  const remoteDesign = useGraphStore((s) => (d.nodeType === 'WebRemoteInput' ? webRemotePage(s, id) : undefined))
   // A part this version does not have keeps the outputs it was saved with.
   const keepsSavedOutputs = keepsSavedPorts(d.nodeType, rawProps)
   // A tall sensor folds its less common outputs (`outputFolding.ts`); a wired
@@ -1351,12 +1351,12 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
     return {
       // A long Web Remote folds its unwired rows by its own rule.
       outputs: d.nodeType === 'WebRemoteInput'
-        ? drawnWebRemoteRows(webRemoteSocketPorts(drawn, { displayId: rawProps.displayId }, remoteDesigns ?? {}), wiredOutputs,
+        ? drawnWebRemoteRows(webRemoteSocketPorts(drawn, remoteDesign), wiredOutputs,
           drawn.filter((port) => port.id !== TOUCH_CONTROL_ADD_HANDLE).length, showUnwiredControls).drawn
         : drawn,
       foldedOutputs: foldedOutputCount(d.nodeType, all, wiredOutputs),
     }
-  }, [d.nodeType, d.outputs, def?.outputs, rawProps.buttons, rawProps.controls, rawProps.partId, keepsSavedOutputs, savedOutputs, wiredOutputsKey, showAllOutputs, showUnwiredControls, remoteDesigns, rawProps.displayId])
+  }, [d.nodeType, d.outputs, def?.outputs, rawProps.buttons, rawProps.controls, rawProps.partId, keepsSavedOutputs, savedOutputs, wiredOutputsKey, showAllOutputs, showUnwiredControls, remoteDesign])
 
   // Which of this node's input ports are wired, and to which upstream port. When
   // a port is wired the evaluator ignores the matching property, so a pot or

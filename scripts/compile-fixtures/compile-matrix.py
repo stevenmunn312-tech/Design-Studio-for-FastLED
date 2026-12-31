@@ -216,7 +216,7 @@ def wireless_update_legs() -> list[Leg]:
 
 
 def web_remote_legs() -> list[Leg]:
-    """A full Web Remote's phone page and control state, on ESP32 and ESP8266."""
+    """A full Web Remote's phone page, the list or a designed one, and control state, on ESP32 and ESP8266."""
     folder = ROOT / "artifacts" / "web-remote-compile"
     return [Leg("web-remote", "compile-display-smoke.py", folder / f"{name}.ino",
                 *(("esp8266:esp8266:d1_mini", "esp8266") if name.endswith("-esp8266") else (CLASSIC, "classic")))

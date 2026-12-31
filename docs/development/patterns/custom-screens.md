@@ -321,7 +321,7 @@ Design context: [networking](../../design/networking.md#web-remote).
   typed text until it is left.
 - **A full page has no Add control socket.** At 64 widgets the node drops it,
   and the canvas node and its spoken output count drop it too
-  (`webRemoteSocketPorts` in `webRemoteRows.ts`).
+  (`webRemoteSocketPorts` in `webRemoteRows.ts`, given `webRemotePage`).
 - **New controls start named and phone sized.** `addDisplayWidget` and
   `placeDisplayWidget` take size, Show Label and page margin from
   `phoneWidgets.ts`; nothing already placed is changed.

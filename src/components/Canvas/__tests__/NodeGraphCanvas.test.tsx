@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { createPhoneDocument } from '../../../state/displays/phoneDocument'
 import NodeGraphCanvas from '../NodeGraphCanvas'
 import { useEscapeLayer } from '../../../hooks/useEscapeLayer'
-import { useGraphStore } from '../../../state/graphStore'
+import { ROOT_GRAPH_ID, useGraphStore } from '../../../state/graphStore'
 import { useUiStore } from '../../../state/uiStore'
 import { useAudioStore } from '../../../state/audio/audioStore'
 import { useFirstProjectGuide } from '../../../state/firstProjectGuideStore'
@@ -272,6 +272,24 @@ describe('NodeGraphCanvas start screen', () => {
     expect(reactFlowProps.nodes).toEqual(named('Web Remote node. 0 inputs, 1 output.'))
     act(() => useGraphStore.setState({ displayDocuments: { page: base } }))
     await waitFor(() => expect(reactFlowProps.nodes).toEqual(named('Web Remote node. 0 inputs, 2 outputs.')))
+  })
+
+  it('counts the Add control socket of a grouped Web Remote that still names a full page', () => {
+    const full = {
+      ...createPhoneDocument('page', []),
+      widgets: Array.from({ length: 64 }, (_, i) => ({ id: `w${i}`, type: 'Text' as const, label: 'x', properties: {} })),
+    }
+    const outputs = [{ id: TOUCH_CONTROL_ADD_HANDLE, label: 'Add control…', dataType: 'newcontrol' }]
+    // Designs belong to the main graph: the body gives a grouped remote no page.
+    useGraphStore.setState({ nodes: [{
+      id: 'remote', type: 'studioNode', position: { x: 0, y: 0 },
+      data: { nodeType: 'WebRemoteInput', label: 'Web Remote', category: 'input', properties: { displayId: 'page' }, inputs: [], outputs },
+    }], edges: [], activeGraphId: 'group', savedGraphs: { [ROOT_GRAPH_ID]: { nodes: [], edges: [] } }, displayDocuments: { page: full } } as never)
+    render(<NodeGraphCanvas />)
+    expect(reactFlowProps.nodes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'remote', ariaLabel: 'Web Remote node. 0 inputs, 1 output.' }),
+    ]))
+    useGraphStore.setState({ activeGraphId: ROOT_GRAPH_ID, savedGraphs: {} } as never)
   })
 
   it('folds a selected microphone source into its Audio node', () => {

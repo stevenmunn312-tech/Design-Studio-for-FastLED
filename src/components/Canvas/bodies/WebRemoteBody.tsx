@@ -6,6 +6,7 @@ import {
   rootGraphNodes,
   updateWebRemoteControl,
   useGraphStore,
+  webRemotePage,
   useNodeProperties,
 } from '../../../state/graphStore'
 import {
@@ -38,7 +39,7 @@ import { useNodeBoardId } from '../../Hardware/boardSelection'
 import { displayWidgetDefinition, isDisplayRgb, TOUCH_CONTROL_ADD_DATA_TYPE, TOUCH_CONTROL_ADD_HANDLE } from '../../../state/displays/displayRegistry'
 import { DISPLAY_DOCUMENT_LIMITS, type DisplayWidgetProperty } from '../../../state/displays/displayDocument'
 import { displayWidgetLimitMessage, displayWidgetRoom } from '../../../state/displays/displayEditor'
-import { namedDesign, namedDesignCount } from '../../../state/displays/mountedDisplays'
+import { namedDesignCount } from '../../../state/displays/mountedDisplays'
 import { NO_PAGE_ROOM } from '../../../state/displays/phoneDocument'
 import { portColor } from '../../../state/nodeLibrary'
 import { RANGE_SCALES } from '../../../state/rangeScale'
@@ -334,8 +335,7 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
   const updateNodeInternals = useUpdateNodeInternals()
   // Designs belong to the main graph, so a remote inside a group has no page.
   const inMainGraph = useGraphStore((s) => rootGraphNodes(s).some((node) => node.id === nodeId))
-  const design = useGraphStore((s) => (
-    namedDesign(rootGraphNodes(s).find((node) => node.id === nodeId), s.displayDocuments)))
+  const design = useGraphStore((s) => webRemotePage(s, nodeId))
   const designsFull = useGraphStore((s) => (
     namedDesignCount(rootGraphNodes(s), s.displayDocuments) >= DISPLAY_DOCUMENT_LIMITS.documents))
   // A refusal is answered once there is room, so it cannot come back by itself.
@@ -372,8 +372,7 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
 
   const openDesign = () => {
     if (!design) useGraphStore.getState().createPhoneDesign(nodeId)
-    const state = useGraphStore.getState()
-    const page = namedDesign(rootGraphNodes(state).find((node) => node.id === nodeId), state.displayDocuments)
+    const page = webRemotePage(useGraphStore.getState(), nodeId)
     setRefused(!page)
     if (page) useUiStore.getState().openDisplayWorkspace(page.displayId)
   }

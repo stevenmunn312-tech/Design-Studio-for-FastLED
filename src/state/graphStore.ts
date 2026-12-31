@@ -3810,7 +3810,7 @@ function editWebRemoteIn(
 }
 
 /** The page design of a Web Remote in the main graph, when it has one. */
-function webRemotePage(
+export function webRemotePage(
   state: GraphScope & Pick<GraphState, 'displayDocuments'>,
   nodeId: string,
 ): DisplayDocument | undefined {
