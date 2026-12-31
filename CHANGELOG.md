@@ -187,6 +187,11 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The LED Output preview follows a **Web Remote** as its controls move. It stayed
+  on their starting values, so switching a wired Enabled on left it black.
+- A Web Remote Toggle starts where the switch it is wired to is set, in the preview
+  and on the board. It started off, so LEDs with Enabled wired came up dark. A
+  saved project needs no rewiring.
 - A Dial on a custom screen draws its ring on the panel, with a round knob. The
   board drew no ring, and the preview drew a smaller dial than the design's.
 - A control on a custom screen can set what feeds an LED output while that

@@ -8,6 +8,7 @@ import { outputRoutes } from '../../../state/output/outputRouting'
 import { STARTER_TEMPLATES } from '../../../state/patterns/starterTemplates'
 import { consumeLiveBeats } from '../../../state/audio/liveAudioSignal'
 import { blankDmxSnapshot } from '../../../state/peripherals/dmx'
+import { applyWebRemoteSnapshot, type WebRemoteSnapshot } from '../../../state/peripherals/webRemoteRuntime'
 import { EVALUATOR_STORES } from '../evaluatorStores'
 import { setGraphReader, type GraphReadState } from '../../../state/graphReader'
 import { evaluatePreviewPasses, selectPreviewRoute } from '../previewEvaluation'
@@ -75,8 +76,13 @@ const graphReaderStore = {
     setGraphReader(() => ({ graphs: (data.graphs ?? {}) as GraphReadState['graphs'], displayDocuments: {} }))
   },
 }
+// The Web Remotes' controls live in module maps, not a store.
+const webRemotesStore = {
+  setState: (data: Record<string, unknown>) => applyWebRemoteSnapshot(structuredClone(data.remotes) as WebRemoteSnapshot),
+}
 const storeNamed = (name: string) => name === 'graphReader'
   ? graphReaderStore
+  : name === 'webRemotes' ? webRemotesStore
   : EVALUATOR_STORES.find(([entry]) => entry === name)![1]
 function quieten(): void {
   for (const [name, data] of Object.entries(QUIET)) storeNamed(name).setState(data)
@@ -199,6 +205,31 @@ describe('preview worker', () => {
     const steps: Step[] = Array.from({ length: 8 }, (_, i) => ({ nodes, edges, tick: i + 1, fullPass: i === 7 }))
     const { main, worker } = bothThreads(steps)
     expect(worker).toEqual(main)
+  })
+
+  it('follows a Web Remote turned on, off and dragged', () => {
+    const nodes = [
+      node('remote', 'WebRemoteInput', { controls: [
+        { id: 'on', type: 'Toggle', label: 'Enabled' },
+        { id: 'dim', type: 'Slider', label: 'Brightness', properties: { min: 0, max: 1, step: 0.01, initial: 1 } },
+      ] }),
+      node('fill', 'SolidColor', { r: 200, g: 200, b: 200 }), node('out', 'MatrixOutput', { width: 4, height: 4 }),
+    ]
+    const edges = [
+      edge('fill', 'frame', 'out', 'frame'), edge('remote', 'remote:on', 'out', 'enabled'), edge('remote', 'remote:dim', 'out', 'brightness'),
+    ]
+    const set = (on: boolean, dim: number) => ({ webRemotes: { remotes: new Map([['remote', new Map([
+      ['on', { value: on, pending: false }], ['dim', { value: dim, pending: false }],
+    ])]]) } })
+    const steps: Step[] = [set(false, 1), set(true, 1), set(true, 0.25), set(false, 0.25)]
+      .map((stores, i) => ({ nodes, edges, tick: i + 1, fullPass: true, stores }))
+    const { main, worker } = bothThreads(steps)
+    expect(worker).toEqual(main)
+    const level = worker.map((step) => step.shown![0][0].r)
+    expect(level[0]).toBe(0)
+    expect(level[1]).toBeGreaterThan(level[2])
+    expect(level[2]).toBeGreaterThan(0)
+    expect(level[3]).toBe(0)
   })
 
   it('hears the microphone through the snapshot alone, beats included', () => {

@@ -81,7 +81,9 @@ store-reading helper (colour imports `toggleTapPress`, which reads
 ## Live state
 
 - Each request carries the data of the audio and decoder-audio stores, the
-  hardware-input, MIDI, DMX and DDP stores, `usePlayerTransport` (whole), the
+  hardware-input, MIDI, DMX and DDP stores, `usePlayerTransport` (whole), the Web
+  Remotes' controls (module maps, `snapshotWebRemotes`; presses are released after
+  `post` like beats), the
   test-signal switch, and of `useGraphStore` only `graphs` and the names a show
   publishes (`snapshotLiveState`, `LIVE_STATE_STORES`, `LIVE_FIELDS` in
   `previewWorker.ts`). The handler `setState`s them before the pass, so nodes read

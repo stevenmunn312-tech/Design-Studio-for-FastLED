@@ -31,6 +31,7 @@ import { graphConsumesAudio } from './previewAudioUsage'
 import { graphAudioCapabilityKind } from '../../state/audio/audioCapabilities'
 import { useDecoderAudioStore } from '../../state/audio/decoderAudioStore'
 import { consumeLiveBeats } from '../../state/audio/liveAudioSignal'
+import { releaseWebRemotePresses } from '../../state/peripherals/webRemoteRuntime'
 import PreviewSpectrum from './PreviewSpectrum'
 import {
   nextSpectrumVisualizerMode,
@@ -1038,7 +1039,11 @@ export default function LEDPreview() {
             openGroupAudioKind: openGroupKind,
             deviceEntryResets: deviceEntryResets(),
           })
-          if (workerFrame) consumeLiveBeats()
+          // The request carries this frame's beats and presses, so they are let go here.
+          if (workerFrame) {
+            consumeLiveBeats()
+            releaseWebRemotePresses()
+          }
         }
 
         // The worker answers a pass that threw with its message and no frame.

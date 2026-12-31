@@ -14,6 +14,7 @@ import { DEFAULT_PARTICLE_BURSTS, legacyBeatFlashes } from './player/performance
 import { buttonBankOutputs } from './player/buttonBank'
 import { irRemoteHandlesFromEdges, irRemoteOutputs, normalizeIrRemoteButtons, type IrRemoteButton } from './peripherals/irRemote'
 import { normalizeWebRemoteControls, WEB_REMOTE_NODE_TYPE, webRemoteOutputs } from './peripherals/webRemote'
+import { withWiredWebRemoteStarts } from './peripherals/webRemoteWiredStart'
 import { syncAutomaticStereoVuLedCounts, VU_LED_COUNT_CUSTOM_KEY } from './audio/stereoVuSizing'
 import { i2cAddressAfterPartChange } from '../build/parts/partI2cAddress'
 import { touchPadPartThresholds } from './peripherals/touchPad'
@@ -123,7 +124,8 @@ export function normalizeLoadedGraph(nodes: StudioNode[], edges: StudioEdge[]): 
     } }
   })
   return {
-    nodes: syncAutomaticStereoVuLedCounts(normalizedNodes),
+    // A remote saved before its Toggles kept a start would open switched off.
+    nodes: [...withWiredWebRemoteStarts(syncAutomaticStereoVuLedCounts(normalizedNodes), edges, { missingOnly: true })],
     edges: edges.map((e) => ({ ...e })),
   }
 }

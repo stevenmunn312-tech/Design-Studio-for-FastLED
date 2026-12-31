@@ -10,8 +10,11 @@ import {
 } from '../../graphStore'
 import { NODE_LIBRARY } from '../../nodeLibrary'
 import { isControlDriverPort, writeControlDriverValue } from '../../player/wireFirstControls'
-import { normalizeWebRemoteControls } from '../webRemote'
-import { readWebRemoteControl, resetWebRemoteRuntime } from '../webRemoteRuntime'
+import { normalizeWebRemoteControls, webRemoteStartState } from '../webRemote'
+import {
+  applyWebRemoteSnapshot, readWebRemoteControl, releaseWebRemotePresses, resetWebRemoteRuntime, sampleWebRemoteControl,
+  snapshotWebRemotes, writeWebRemoteControl,
+} from '../webRemoteRuntime'
 import { TOUCH_CONTROL_ADD_HANDLE } from '../../displays/displayRegistry'
 
 /*
@@ -98,6 +101,28 @@ describe('Web Remote wire-first controls', () => {
     expect(controls()[1].properties.initial).toBe(9)
   })
 
+  it('starts a Toggle where the switch it is wired to is, however it is wired and after a reload', () => {
+    const load = (nodes: StudioNode[], edges: unknown[] = []) =>
+      useGraphStore.getState().loadGraph(nodes, edges as never, { nodes, edges, displayDocuments: {} } as never)
+    const bench = () => [node('remote', 'WebRemoteInput'), node('lit', 'MatrixOutput'), node('dark', 'MatrixOutput', { enabled: false })]
+    load(bench())
+    expect(connectWireFirstControl('remote', 'lit', 'enabled').ok).toBe(true)
+    const byHand = addWebRemoteControl('remote', 'Toggle')!
+    useGraphStore.getState().onConnect({ source: 'remote', sourceHandle: `remote:${byHand}`, target: 'dark', targetHandle: 'enabled' })
+    expect(controls().map(webRemoteStartState)).toEqual([true, false])
+
+    // Saved before a Toggle kept a start: it opens where the board starts it.
+    const old = node('remote', 'WebRemoteInput', { controls: [{ id: 'on', type: 'Toggle', label: 'On' }] })
+    const wire = { id: 'w', source: 'remote', sourceHandle: 'remote:on', target: 'lit', targetHandle: 'enabled' }
+    load([old, ...bench().slice(1)], [wire])
+    expect(controls().map(webRemoteStartState)).toEqual([true])
+    // A start it already keeps is left alone, and a Button never starts pressed.
+    load([node('remote', 'WebRemoteInput', { controls: [
+      { id: 'on', type: 'Toggle', label: 'On', properties: { initial: false } }, { id: 'go', type: 'Button', label: 'Go' },
+    ] }), ...bench().slice(1)], [wire, { ...wire, id: 'x', sourceHandle: 'remote:go', target: 'dark' }])
+    expect(controls().map(webRemoteStartState)).toEqual([false, false])
+  })
+
   it('makes a Colour Picker for a colour, and a second control replaces the first one\'s wire', () => {
     expect(connectWireFirstControl('remote', 'fill', 'color').ok).toBe(true)
     expect(controls()[0]).toMatchObject({ type: 'Colour Picker', properties: { initial: 120 } })
@@ -128,6 +153,18 @@ describe('Web Remote wire-first controls', () => {
     expect(connectWireFirstControl('remote', 'pc', 'patternNext').ok).toBe(true)
     expect(into().map((e) => e.source)).toEqual(['remote'])
     expect(controls()).toHaveLength(1)
+  })
+
+  it('sends a tap to the preview worker once', () => {
+    writeWebRemoteControl('remote', 'go', true)
+    writeWebRemoteControl('remote', 'go', false)
+    const sent = snapshotWebRemotes()
+    releaseWebRemotePresses()
+    const next = snapshotWebRemotes()
+    applyWebRemoteSnapshot(sent)
+    expect(sampleWebRemoteControl('remote', 'go', false)).toBe(true)
+    applyWebRemoteSnapshot(next)
+    expect(sampleWebRemoteControl('remote', 'go', false)).toBe(false)
   })
 
   it('takes one undo to remove the control and its wire', () => {

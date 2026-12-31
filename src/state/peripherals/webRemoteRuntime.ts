@@ -9,6 +9,9 @@
  * through a store `set`; React readers subscribe to a per-node revision that
  * moves only when a value changes. See displayRuntimeStore.ts for the same
  * shape.
+ *
+ * The preview worker has a copy of its own, filled from the snapshot each
+ * request carries: nothing in the worker writes a control.
  */
 
 import type { WebRemoteState } from './webRemote'
@@ -76,6 +79,26 @@ export function sampleWebRemoteControl(nodeId: string, controlId: string, fallba
     return true
   }
   return typeof runtime.value === typeof fallback ? runtime.value : fallback
+}
+
+/** Every control's state by remote, copied so it can go to the preview worker. */
+export type WebRemoteSnapshot = Map<string, Map<string, ControlRuntime>>
+
+export function snapshotWebRemotes(): WebRemoteSnapshot {
+  return new Map([...remotes].map(([nodeId, controls]) => (
+    [nodeId, new Map([...controls].map(([id, runtime]) => [id, { ...runtime }]))]
+  )))
+}
+
+/** Hold exactly what `snapshot` does, for the worker's next pass to sample. */
+export function applyWebRemoteSnapshot(snapshot: WebRemoteSnapshot): void {
+  remotes.clear()
+  for (const [nodeId, controls] of snapshot) remotes.set(nodeId, controls)
+}
+
+/** Let go of presses already sent in a snapshot, so each is in one pass only. */
+export function releaseWebRemotePresses(): void {
+  for (const controls of remotes.values()) for (const runtime of controls.values()) runtime.pending = false
 }
 
 export function webRemoteRevision(nodeId: string): number {

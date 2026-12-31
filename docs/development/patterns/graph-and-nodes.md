@@ -177,6 +177,11 @@ except the live ones. Design: [preview worker](../../design/preview-worker.md).
   records every store and live field each allowed type reads; the worker makes any
   other read throw and turns itself off. A new evaluator-reached store joins
   `EVALUATOR_STORES`.
+- Live state kept in module maps instead of a store is invisible to those spies,
+  and the worker silently reads its own empty copy. The Web Remote's
+  (`webRemoteRuntime.ts`) shipped that way: its controls never moved LED Output.
+  Such state needs its own entry in the snapshot and a `previewWorker.test.ts`
+  case that changes it between passes.
 
 ### Coercion, open groups and clocks
 

@@ -294,7 +294,8 @@ Slider for a ranged number, a Toggle for a switch, a momentary Button for an act
 Picker for a colour, or refuses with the same sentences. `connectWireFirstControl` in
 `graphStore.ts` hands a Touch node to `connectTouchControl` and a Web Remote to
 `connectWebRemoteControl`, which adds the control, exposes the socket and draws the edge in one
-`set`, then starts the control at the property's current value. A property driven by a remote
+`set`, then starts the control at the property's current value (a Toggle keeps it as a boolean
+`initial`; `normalizeLoadedGraph` fills in a start an older save lacks). A property driven by a remote
 control stays editable: `isControlDriverPort` and `writeControlDriverValue` (`wireFirstControls.ts`)
 write the typed value back to the control, clamped and snapped.
 

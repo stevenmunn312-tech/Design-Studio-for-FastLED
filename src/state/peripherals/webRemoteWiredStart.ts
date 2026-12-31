@@ -25,21 +25,23 @@ import {
 } from './webRemote'
 
 /**
- * The start a range or choice control takes from the property `target`'s
- * `targetHandle` sets: the stored value, else the node's default. Undefined
- * for any other control, or a wire into something that is not a property.
+ * The start a range, choice or on/off control takes from the property
+ * `target`'s `targetHandle` sets: the stored value, else the node's default.
+ * Undefined for any other control, a wire into something that is not a
+ * property, or a property of another kind (a Toggle on a number).
  */
 export function webRemoteWiredStart(
   control: WebRemoteControl,
   target: StudioNode | undefined,
   targetHandle: string | null | undefined,
-): number | undefined {
+): number | boolean | undefined {
   const kind = webRemoteControlKind(control.type)
-  if (!target || (kind !== 'range' && kind !== 'choice')) return undefined
+  if (!target || (kind !== 'range' && kind !== 'choice' && kind !== 'latch')) return undefined
   const nodeType = String(target.data.nodeType)
   const propertyKey = controllableInputsFor(nodeType).find((port) => port.id === targetHandle)?.propertyKey
   if (!propertyKey) return undefined
   const value = (target.data.properties as Record<string, unknown>)[propertyKey] ?? libraryDefaults(nodeType)[propertyKey]
+  if (kind === 'latch') return typeof value === 'boolean' ? value : undefined
   if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
   const start = webRemoteQuantize(control, value)
   return typeof start === 'number' ? start : undefined
@@ -48,12 +50,18 @@ export function webRemoteWiredStart(
 /**
  * `nodes` with every Web Remote control wired straight to a property
  * starting where that property is (the first such wire, in edge order).
- * Returns `nodes` itself when nothing changes.
+ * Returns `nodes` itself when nothing changes. `missingOnly` leaves a start
+ * already kept alone: a load uses it for a project saved before its controls
+ * kept one, so the preview starts where the board does.
  */
-export function withWiredWebRemoteStarts(nodes: readonly StudioNode[], edges: readonly StudioEdge[]): readonly StudioNode[] {
+export function withWiredWebRemoteStarts(
+  nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[],
+  { missingOnly = false } = {},
+): readonly StudioNode[] {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const seen = new Set<string>()
-  const starts = new Map<string, Map<string, number>>()
+  const starts = new Map<string, Map<string, number | boolean>>()
   for (const edge of edges) {
     const remote = byId.get(edge.source ?? '')
     if (remote?.data.nodeType !== WEB_REMOTE_NODE_TYPE) continue
@@ -63,7 +71,7 @@ export function withWiredWebRemoteStarts(nodes: readonly StudioNode[], edges: re
     const start = webRemoteWiredStart(control, byId.get(edge.target ?? ''), edge.targetHandle)
     if (start === undefined) continue
     seen.add(`${remote.id}:${control.id}`)
-    if (start === control.properties.initial) continue
+    if (start === control.properties.initial || (missingOnly && control.properties.initial !== undefined)) continue
     if (!starts.has(remote.id)) starts.set(remote.id, new Map())
     starts.get(remote.id)!.set(control.id, start)
   }

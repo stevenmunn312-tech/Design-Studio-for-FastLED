@@ -4,6 +4,7 @@ import { outputRoutes } from '../../state/output/outputRouting'
 import { EVALUATOR_STORES } from './evaluatorStores'
 import { playerPositionMs, usePlayerTransport, type PreviewPlayerCommand } from '../../state/player/playerTransport'
 import { graphReadState, setGraphReader, type GraphReadState } from '../../state/graphReader'
+import { applyWebRemoteSnapshot, snapshotWebRemotes, type WebRemoteSnapshot } from '../../state/peripherals/webRemoteRuntime'
 import type { AudioCapabilityKind } from '../../state/audio/audioCapabilities'
 import { openGroupInputsFor } from '../../state/evaluator/openGroupInputs'
 import { evaluatePreviewPasses, selectPreviewRoute, type PreviewRouteBuffers } from './previewEvaluation'
@@ -22,7 +23,8 @@ import { NO_DEVICE_ENTRY_RESETS, setDeviceEntryResets, type DeviceEntryResets } 
  *
  * Live state goes with each request: the data of the stores an admitted
  * node reads (audio, the hardware-input widgets, MIDI, DMX, DDP, the player
- * transport), the test-signal switch and the graphs' names. The worker writes
+ * transport), the Web Remote's controls, the test-signal switch and the
+ * graphs' names. The worker writes
  * them into its own copies of those stores before the pass, so the nodes read
  * them exactly as they do on the main thread. The one write an admitted node
  * makes, a Music Player's or Performance Generator's press on the transport
@@ -48,6 +50,11 @@ export const LIVE_FIELDS: Readonly<Record<string, readonly string[]>> = {
  *  designs are a display panel's, and display panels stay on this thread. */
 export const LIVE_GRAPH_FIELDS: readonly (keyof GraphReadState)[] = ['graphs']
 const LIVE_GRAPH_KEY = 'graphReader'
+
+/** What the Web Remotes' controls are set to. It lives in module maps, not a
+ *  Zustand store (`webRemoteRuntime.ts`), so the gate test's spies cannot see
+ *  it read; previewWorker.test.ts holds it. */
+const LIVE_WEB_REMOTES_KEY = 'webRemotes'
 
 /** Store actions an admitted node calls, which the worker catches and the
  *  main thread makes: only the transport's presses. */
@@ -220,6 +227,7 @@ export function snapshotLiveState(): PreviewLiveState {
     transport: player.transport ? plainData(player.transport) : null,
   }
   live[LIVE_GRAPH_KEY] = { graphs: graphReadState().graphs }
+  live[LIVE_WEB_REMOTES_KEY] = { remotes: snapshotWebRemotes() }
   return live
 }
 
@@ -227,6 +235,7 @@ export function snapshotLiveState(): PreviewLiveState {
  *  the graph reader back, since a test runs the handler on the main thread. */
 function applyLiveState(live: PreviewLiveState): () => void {
   for (const [name, store] of LIVE_STORES) if (live[name]) store.setState(live[name])
+  applyWebRemoteSnapshot((live[LIVE_WEB_REMOTES_KEY]?.remotes ?? new Map()) as WebRemoteSnapshot)
   const graphs = (live[LIVE_GRAPH_KEY]?.graphs ?? {}) as GraphReadState['graphs']
   const previous = setGraphReader(() => ({
     graphs,

@@ -141,6 +141,12 @@ function keptProperties(type: WebRemoteControlType, raw: unknown): Record<string
   for (const key of KEPT_PROPERTIES[type]) {
     if (normalized[key] !== undefined) kept[key] = normalized[key]
   }
+  // A phone Toggle keeps its own start, taken from the switch it is wired to.
+  // A screen Toggle has none: a build reads its start off the wire.
+  if (type === 'Toggle') {
+    const initial = (raw as Record<string, unknown> | null | undefined)?.initial
+    if (typeof initial === 'boolean') kept.initial = initial
+  }
   return kept
 }
 
@@ -261,10 +267,11 @@ export function webRemoteStateRange(
   return displayControlRange(control)
 }
 
-/** What a control holds before anyone has touched it: the screen widget's start. */
+/** What a control holds before anyone has touched it: the screen widget's start, or a Toggle's own. */
 export function webRemoteStartState(control: Pick<WebRemoteControl, 'type' | 'properties'>): WebRemoteState {
   const kind = KIND[control.type]
-  if (kind === 'press' || kind === 'latch') return false
+  if (kind === 'press') return false
+  if (kind === 'latch') return control.properties.initial === true
   if (kind === 'text') return displayTextEntryStart(control)
   if (kind === 'hue') return displayPickerStartHue(control)
   return displayControlStartValue(control) ?? 0

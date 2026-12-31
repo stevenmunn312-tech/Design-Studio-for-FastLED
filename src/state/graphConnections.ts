@@ -90,7 +90,8 @@ export function withAdoptedMirrorPin(
  * read it there, and on a board that only sends, the property is on another
  * board whose sketch this one never sees. Wiring a Slider to a Brightness at
  * 1 used to start the strip at the slider's minimum, dark. A start someone
- * already chose is kept, and only number controls take one.
+ * already chose is kept, and only number controls and
+ * Toggles take one.
  */
 export function withRemoteControlStart(nodes: StudioNode[], connection: Connection): StudioNode[] {
   const controlId = parseWebRemotePortId(connection.sourceHandle)
