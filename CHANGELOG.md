@@ -59,6 +59,7 @@ share link, migrating it where a shape has changed.
   needs PlatformIO Core 6.2.0 or newer. Ten boards have no PlatformIO project,
   the Raspberry Pi Pico family among them; there the button says why and
   Export .ino still works.
+- The Web Remote node has a **Copy** button beside its address.
 
 ### Changed
 

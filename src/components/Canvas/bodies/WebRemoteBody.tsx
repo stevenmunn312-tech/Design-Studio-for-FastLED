@@ -44,6 +44,7 @@ import { portHandleStyle } from '../nodeHandleStyle'
 import { stopWheelWhileFocused } from '../wheelBehavior'
 import styles from './WebRemoteBody.module.css'
 import BoardNetworkNote from './BoardNetworkNote'
+import CopyTextButton from '../../CopyTextButton/CopyTextButton'
 import EditableRange from '../../EditableRange/EditableRange'
 
 function activateHandleFromKeyboard(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -400,11 +401,15 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
   const boardId = useNodeBoardId(nodeId)
   const hostname = useGraphStore((s) =>
     webRemoteMdnsName(boardNetworkIdentity(rootGraphNodes(s).find((node) => node.id === boardId)).hostname))
+  const address = `http://${hostname}.local`
 
   return (
     <div className={styles.body} aria-label="Web Remote controls">
       <div className={styles.toolbar}>
-        <span className={`nodrag ${styles.address}`} title="Open this on a phone on the same network">http://{hostname}.local</span>
+        <div className={styles.addressRow}>
+          <span className={`nodrag ${styles.address}`} title="Open this on a phone on the same network">{address}</span>
+          <CopyTextButton className={`nodrag ${styles.toolButton}`} text={address} label="Copy" title="Copy this address" />
+        </div>
         <button type="button" className={`nodrag ${styles.toolButton}`} aria-pressed={editing} onClick={() => setEditing(!editing)}>
           {editing ? 'Done' : 'Edit'}
         </button>

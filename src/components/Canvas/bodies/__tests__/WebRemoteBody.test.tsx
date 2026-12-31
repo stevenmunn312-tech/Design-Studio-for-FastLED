@@ -50,6 +50,20 @@ describe('Web Remote body', () => {
     expect(readWebRemoteControl('remote', 'trail', 0)).toBe(3.5)
   })
 
+  it('copies the address it shows', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    try {
+      render(<WebRemoteBody nodeId="remote" />)
+      const address = screen.getByText(/^http:\/\/.+\.local$/).textContent
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+      expect(await screen.findByText('Copied')).toBeTruthy()
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(address)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('lets a slider\'s scale be chosen in Edit, and keeps it with the control', () => {
     render(<WebRemoteBody nodeId="remote" />)
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))

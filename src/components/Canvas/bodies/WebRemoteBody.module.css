@@ -16,9 +16,17 @@
 }
 
 /* The whole address, on its own line: it is what someone types on a phone,
-   so a truncated one is useless. Selectable, so it can be copied. */
-.address {
+   so a truncated one is useless. */
+.addressRow {
+  display: flex;
   flex: 1 0 100%;
+  align-items: center;
+  gap: calc(var(--space-0) * 1.5);
+  min-width: 0;
+}
+
+.address {
+  flex: 0 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
   user-select: text;
@@ -26,6 +34,7 @@
 }
 
 .toolButton {
+  flex: 0 0 auto;
   padding: calc(var(--space-0) * 0.5) calc(var(--space-0) * 1.75);
   border: 1px solid color-mix(in srgb, var(--accent-input) 40%, var(--divider));
   border-radius: 4px;
