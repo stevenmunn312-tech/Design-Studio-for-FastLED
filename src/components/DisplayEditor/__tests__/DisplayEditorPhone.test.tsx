@@ -355,6 +355,49 @@ describe('DisplayEditor on a phone page', () => {
     }
   })
 
+  it('says why the page has no size in place of the size', () => {
+    const document = createPhoneDocument('r', [LEVEL])
+    const view = render(<PhoneCanvasControls document={document} pageBytes={null} pageIssue="Could not load Power: HTTP 404" pageLimit={65536} onHeight={() => {}} />)
+    expect(view.getByText('Page size')).toBeTruthy()
+    expect(view.getByText('not measured')).toBeTruthy()
+    expect(view.getByText('Could not load Power: HTTP 404')).toBeTruthy()
+    expect(view.queryByRole('meter', { name: 'Page size' })).toBeNull()
+  })
+
+  it('keeps the last size while a new image loads, and says when it did not', async () => {
+    clearPhonePageArtForTests()
+    const answers: ((response: Response) => void)[] = []
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answers.push(resolve) })))
+    try {
+      const view = open()
+      const before = size(view)
+      expect(before).not.toBeNull()
+      act(() => useGraphStore.getState().setDisplayDocument({
+        ...page(), widgets: [...page().widgets, placed('art', 'Image/Icon', 0, 0, 48, 48, { properties: { assetId: 'icon:power' } })],
+      }))
+      flush()
+      expect(answers).toHaveLength(1)
+      expect(size(view)).toBe(before)
+      await act(async () => { answers[0](new Response('', { status: 404 })) })
+      expect(size(view)).toBeNull()
+      expect(view.getByText('not measured')).toBeTruthy()
+      expect(view.getByText(/Could not load .*HTTP 404/)).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('does not reopen Phone preview when the remote comes back', () => {
+    const view = open()
+    click(view, 'Phone preview')
+    expect(view.getByRole('dialog', { name: 'Phone preview' })).toBeTruthy()
+    const nodes = useGraphStore.getState().nodes
+    act(() => useGraphStore.setState({ nodes: nodes.filter((entry) => entry.id !== 'r') }))
+    expect(view.queryByRole('dialog')).toBeNull()
+    act(() => useGraphStore.setState({ nodes }))
+    expect(view.queryByRole('dialog')).toBeNull()
+  })
+
   it('keeps the touch rules', () => {
     const base = createPhoneDocument('r', [])
     const messages = (...widgets: DisplayWidget[]) => displayLayoutIssues({ ...base, widgets }).map((issue) => issue.message)

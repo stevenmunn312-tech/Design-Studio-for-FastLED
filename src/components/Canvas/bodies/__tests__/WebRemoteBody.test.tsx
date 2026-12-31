@@ -258,7 +258,9 @@ describe('Web Remote page design', () => {
   it('shows Edit page, Phone preview and Edit once designed, with controls grouped by screen', () => {
     load(4, { document: designed(4, { t0: 'sound', t1: 'main', t3: 'main' }) })
     const view = render(<WebRemoteBody nodeId="remote" />)
-    expect(['Edit page', 'Phone preview', 'Edit'].map((name) => button(name).textContent)).toHaveLength(3)
+    const toolbar = ['Edit page', 'Phone preview', 'Edit']
+    expect(screen.getAllByRole('button').map((entry) => entry.textContent).filter((text) => toolbar.includes(text!)))
+      .toEqual(toolbar)
     expect(screen.queryByRole('button', { name: 'Design page' })).toBeNull()
     expect(labels()).toEqual(['Controls · Main', 'Controls · Sound', 'Controls · Not placed'])
     expect(screen.getByText('4 of 32')).toBeTruthy()
@@ -324,6 +326,21 @@ describe('Web Remote page design', () => {
     expect(useUiStore.getState().designWorkspaceView.kind).toBe('graph')
     act(() => store().removeNodeCompletely('d0'))
     expect(screen.queryByText(/No room for another page/)).toBeNull()
+    // Room gone again by someone else's design: the old refusal stays answered.
+    act(() => useGraphStore.setState((state) => ({
+      nodes: [...state.nodes, { ...panels[1], id: 'late', data: { ...panels[1].data, properties: { displayId: 'late' } } }],
+      displayDocuments: { ...state.displayDocuments, late: createDisplayDocument('late', 240, 320) },
+    })))
+    expect(screen.queryByText(/No room for another page/)).toBeNull()
+  })
+
+  it('shows the total when every control is folded away', () => {
+    load(9, { document: designed(9, { t0: 'main' }) })
+    const view = render(<WebRemoteBody nodeId="remote" />)
+    expect(handles(view.container)).toEqual(['add-control'])
+    expect(screen.getByText('9 of 32')).toBeTruthy()
+    fireEvent.click(button('Show 9 unwired'))
+    expect(screen.getAllByText('9 of 32')).toHaveLength(1)
   })
 
   it('asks before removing the page design', async () => {

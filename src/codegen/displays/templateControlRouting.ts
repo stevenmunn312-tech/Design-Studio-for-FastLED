@@ -92,8 +92,8 @@ export interface TemplateControlContext {
    * names it offers none.
    */
   show?: HomeAssistantShow | null
-  /** The page design a Web Remote serves, by the `displayId` it names. */
-  phoneDesign?: (displayId: string) => PhonePageDesign | undefined
+  /** The page design a Web Remote serves, by its node id. */
+  phoneDesign?: (remoteId: string) => PhonePageDesign | undefined
 }
 
 export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[], documents: DisplayDocumentRegistry | undefined, context: TemplateControlContext, groups: GroupRegistry = {}) {

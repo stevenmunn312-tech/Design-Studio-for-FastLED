@@ -201,7 +201,7 @@ export function phoneRemoteFor(documentId: string, nodes: readonly StudioNode[])
 }
 
 /**
- * The page design a sketch embeds for a remote naming `displayId`: one a
+ * The page design a sketch embeds for a remote, by its node id: the one a
  * remote in the main graph names, with the art loaded for it. A remote in a
  * group or shared pattern has none and serves its list page.
  */
@@ -209,10 +209,11 @@ export function phonePageDesigns(
   rootNodes: readonly StudioNode[],
   documents: DisplayDocumentRegistry = {},
   art: Readonly<Record<string, PhonePageArt>> = {},
-): (displayId: string) => PhonePageDesign | undefined {
-  return (displayId) => {
-    const document = namedDesign(phoneRemoteFor(displayId, rootNodes) ?? undefined, documents)
-    return document && { document, art: art[displayId] ?? {} }
+): (remoteId: string) => PhonePageDesign | undefined {
+  return (remoteId) => {
+    const remote = rootNodes.find((node) => node.id === remoteId && node.data.nodeType === WEB_REMOTE_NODE_TYPE)
+    const document = namedDesign(remote, documents)
+    return document && { document, art: art[document.displayId] ?? {} }
   }
 }
 

@@ -74,8 +74,8 @@ export function createControlGraph(
   nodes: StudioNode[], edges: StudioEdge[], sampledSources: readonly ControlReference[] = [],
   /** The show this sketch is built around, for a Home Assistant light whose effects are its patterns. */
   show: HomeAssistantShow | null = null,
-  /** The page design a Web Remote serves, by the `displayId` it names. */
-  phoneDesign?: (displayId: string) => PhonePageDesign | undefined,
+  /** The page design a Web Remote serves, by its node id. */
+  phoneDesign?: (remoteId: string) => PhonePageDesign | undefined,
 ) {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const incoming = new Map(edges.map((edge) => [`${edge.target}:${edge.targetHandle}`, edge]))
@@ -100,7 +100,7 @@ export function createControlGraph(
     if (!emission) {
       const { properties } = node.data
       emission = webRemoteControlEmission(safeId(node.id), properties, nodes, {
-        design: phoneDesign?.(String(properties.displayId ?? '')),
+        design: phoneDesign?.(node.id),
       })
       remotes.set(node.id, emission)
     }

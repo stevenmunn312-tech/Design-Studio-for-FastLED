@@ -338,6 +338,8 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
     namedDesign(rootGraphNodes(s).find((node) => node.id === nodeId), s.displayDocuments)))
   const designsFull = useGraphStore((s) => (
     namedDesignCount(rootGraphNodes(s), s.displayDocuments) >= DISPLAY_DOCUMENT_LIMITS.documents))
+  // A refusal is answered once there is room, so it cannot come back by itself.
+  if (refused && !designsFull) setRefused(false)
   const noPageRoom = refused && !design && designsFull
   const designButton = useRef<HTMLButtonElement>(null)
   // A long remote folds its unwired rows (`webRemoteRows.ts`). Edit shows them all.
@@ -410,6 +412,13 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
         </button>
       </div>
       {noPageRoom && <p className={styles.note} role="alert">{NO_PAGE_ROOM}</p>}
+      {/* The headings carry the total; with every row folded there is none. */}
+      {design && drawn.length === 0 && (
+        <div className={styles.groupHead}>
+          <span>Controls</span>
+          <span>{controls.length} of {MAX_WEB_REMOTE_CONTROLS}</span>
+        </div>
+      )}
       {drawn.flatMap(({ id: port, control, group }, index) => {
         const color = portColor(webRemoteControlDataType(control.type))
         const { name } = groups[group]

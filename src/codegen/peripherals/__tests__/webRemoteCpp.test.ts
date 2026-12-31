@@ -9,6 +9,7 @@ import { evaluateGraphFull, resetEvaluatorState } from '../../../state/graphEval
 import { NODE_LIBRARY, libraryDefaults } from '../../../state/nodeLibrary'
 import { normalizeWebRemoteControls, webRemoteOutputs } from '../../../state/peripherals/webRemote'
 import { webRemotePageHtml } from '../../../state/peripherals/webRemotePage'
+import { phonePageDesigns } from '../../../state/displays/mountedDisplays'
 import { resetWebRemoteRuntime, writeWebRemoteControl } from '../../../state/peripherals/webRemoteRuntime'
 import { useNetworkCredentialsStore } from '../../../state/peripherals/networkCredentials'
 import { buildGraphDiagnostics, validateGraph } from '../../../utils/validateGraph'
@@ -403,6 +404,17 @@ describe('a designed page', () => {
     const cpp = generateCpp([group, node('out', 'MatrixOutput', { width: 8, height: 8 })],
       [edge('g', 'frame', 'out', 'frame')], inside, options)
     expect(embeddedPage(cpp, 'g__r')).toBe(webRemotePageHtml(HOSTILE, controls))
+  })
+
+  it('gives a design only to the main-graph remote that names it', () => {
+    const own = node('web-remote', 'WebRemoteInput', { title: HOSTILE, controls, displayId: 'page' })
+    const designs = phonePageDesigns([own], { page: document }, ART)
+    expect(designs('web-remote')?.document).toBe(document)
+    // A grouped copy naming the same design, inlined under its group's id.
+    expect(designs('g__r')).toBeUndefined()
+    const cpp = generateCpp(normal().nodes.map((entry) => (entry.id === 'r' ? own : entry)),
+      [edge('fill', 'frame', 'out', 'frame'), edge('web-remote', 'remote:level', 'speed', 'speed')], groups, options)
+    expect(embeddedPage(cpp, 'web_remote')).toBe(page)
   })
 
   it('replies with the page revision and controls, from flash and never cached', () => {

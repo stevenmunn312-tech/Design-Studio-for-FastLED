@@ -9,7 +9,7 @@ import { webRemotePageHtml } from '../../state/peripherals/webRemotePage'
 import { webRemoteRamBytes } from '../../state/peripherals/webRemoteRam'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { estimateFirmwareRam, firmwareRamContributors } from '../firmwareRamEstimate'
-import { buildBoardDiagnostics, buildDiagnosticsForBoard, findDeployBlockingErrorsForBoard } from '../multiBoardValidation'
+import { buildBoardDiagnostics, buildDiagnosticsForBoard, findDeployBlockingErrorsForBoard, validateBoards } from '../multiBoardValidation'
 import { webRemoteValidationIssues } from '../partValidation'
 import { buildGraphDiagnostics, findDeployBlockingErrors, validateGraph } from '../validateGraph'
 
@@ -88,10 +88,16 @@ describe('the page size', () => {
   })
 
   it('counts bytes, not characters', () => {
-    const words = design([{ id: 'go', type: 'Button', label: 'é'.repeat(40), bounds }])
-    const controls = phoneDocumentControls(words)
-    const html = webRemotePageHtml('Shelf', controls, { document: words, art: {} })
-    expect(new TextEncoder().encode(html).length).toBeGreaterThan(html.length)
+    // Over the limit in UTF-8, under it in characters.
+    const words = design([
+      { id: 'art', type: 'Image/Icon', bounds, properties: { assetId: ICON } },
+      { id: 'go', type: 'Button', label: 'é'.repeat(40), bounds: { ...bounds, y: 56 } },
+    ])
+    const page = (svg: string) => webRemotePageHtml('Shelf', phoneDocumentControls(words), { document: words, art: { [ICON]: svg } })
+    const svg = `<svg/>${'a'.repeat(32769 - new TextEncoder().encode(page('<svg/>')).length)}`
+    expect(page(svg).length).toBeLessThanOrEqual(32768)
+    expect(findDeployBlockingErrors([remoteFor(words), nodes[1]], edges, ESP8266, { page: words }, {}, { page: { [ICON]: svg } })
+      .filter((error) => error.includes('KB'))).toEqual([expect.stringMatching(/33 KB.*32 KB/)])
   })
 
   it('is the same answer in Checks, the Upload tab and the gate', () => {
@@ -107,6 +113,8 @@ describe('the page size', () => {
     expect(findDeployBlockingErrorsForBoard(nodes, edges, 'board', ESP8266, { page: document }, {}, phonePageArt)
       .filter((error) => error.includes('32 KB'))).toHaveLength(1)
     expect(validateGraph(nodes, edges, ESP8266, { page: document }, {}, phonePageArt).errors
+      .filter((error) => error.includes('32 KB'))).toHaveLength(1)
+    expect(validateBoards(nodes, edges, targets, { page: document }, {}, ESP8266, phonePageArt).errors
       .filter((error) => error.includes('32 KB'))).toHaveLength(1)
   })
 

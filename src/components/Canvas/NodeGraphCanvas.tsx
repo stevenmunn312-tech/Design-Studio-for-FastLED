@@ -42,7 +42,7 @@ import { NODE_LIBRARY, CATEGORY_COLOR, nodeDisplayLabel, spliceTargetPorts, wire
 import { debugConnectionVerdict, type DebugPart } from '../../state/debug/debugProfiles'
 import { exposableInputsFor, exposedNodeInputs } from '../../state/propertyInputs'
 import { drawnOutputs } from '../../state/outputFolding'
-import { drawnWebRemoteRows } from '../../state/peripherals/webRemoteRows'
+import { drawnWebRemoteRows, webRemoteSocketPorts } from '../../state/peripherals/webRemoteRows'
 import { resolveDefaultProperties } from '../../state/nodeDefaults'
 import StudioNode from './StudioNode'
 import GlowEdge from './GlowEdge'
@@ -1319,6 +1319,7 @@ function NodeGraphCanvasInner() {
     return wired
   }, [edges])
   const webRemoteShownUnwired = useUiStore((s) => s.webRemoteShownUnwired)
+  const displayDocuments = useGraphStore((s) => s.displayDocuments)
   // One node's change hands React Flow a new object for that node only, so the
   // other node and edge wrappers keep their last render (see stableItems).
   const [mapNodes] = useState(() => createStableMapper<(typeof nodes)[number], (typeof nodes)[number] & { ariaLabel: string; zIndex?: number }>())
@@ -1347,7 +1348,8 @@ function NodeGraphCanvasInner() {
     const wired = wiredOutputs.get(node.id) ?? EMPTY_HANDLES
     const unfolded = drawnOutputs(data.nodeType ?? '', data.outputs ?? [], wired, data.showAllOutputs === true)
     const outputs = data.nodeType === 'WebRemoteInput'
-      ? drawnWebRemoteRows(unfolded, wired, unfolded.filter((port) => port.id !== TOUCH_CONTROL_ADD_HANDLE).length,
+      ? drawnWebRemoteRows(webRemoteSocketPorts(unfolded, data.properties, displayDocuments), wired,
+        unfolded.filter((port) => port.id !== TOUCH_CONTROL_ADD_HANDLE).length,
         webRemoteShownUnwired[node.id] === true).drawn.length
       : unfolded.length
     return {
@@ -1369,7 +1371,7 @@ function NodeGraphCanvasInner() {
       zIndex: node.id === selectedNodeId ? 1000 : undefined,
     }
   }, (previous, next) => previous.ariaLabel === next.ariaLabel && previous.zIndex === next.zIndex),
-  [mapNodes, nodes, selectedNodeId, wiredInputs, wiredOutputs, webRemoteShownUnwired])
+  [mapNodes, nodes, selectedNodeId, wiredInputs, wiredOutputs, webRemoteShownUnwired, displayDocuments])
   const accessibleNodeInfo = useMemo(() => new Map(nodes.map((node) => {
     const data = node.data as {
       label?: string

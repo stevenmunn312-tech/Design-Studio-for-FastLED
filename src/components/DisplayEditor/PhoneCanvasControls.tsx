@@ -25,13 +25,15 @@ export function PhoneFoldGuide() {
 /**
  * What is true of a whole phone page: its height, and how much of its limits
  * it uses. `pageBytes` is the size of the page the board serves, or null while
- * it is not known, and `pageLimit` the largest that board can serve.
+ * it is not known, `pageIssue` why it cannot be measured, and `pageLimit` the
+ * largest that board can serve.
  *
  * A height button at its end stays focusable: `onHeight` says why nothing moved.
  */
-export function PhoneCanvasControls({ document, pageBytes, pageLimit, onHeight }: {
+export function PhoneCanvasControls({ document, pageBytes, pageIssue, pageLimit, onHeight }: {
   document: DisplayDocument
   pageBytes: number | null
+  pageIssue?: string
   pageLimit: number
   onHeight: (height: number) => void
 }) {
@@ -57,7 +59,13 @@ export function PhoneCanvasControls({ document, pageBytes, pageLimit, onHeight }
       >
         <span style={{ width: `${(controls / MAX_WEB_REMOTE_CONTROLS) * 100}%` }} />
       </div>
-      {pageBytes !== null && (
+      {pageIssue !== undefined && (
+        <>
+          <div className={styles.row}><span>Page size</span><span>not measured</span></div>
+          <p>{pageIssue}</p>
+        </>
+      )}
+      {pageIssue === undefined && pageBytes !== null && (
         <>
           <div className={styles.row}><span>Page size</span><span>{kilobytes(pageBytes)} / {kilobytes(pageLimit)} KB</span></div>
           <div
@@ -89,17 +97,24 @@ function usePageLimit(remoteId: string): number {
 
 /**
  * The size of the page a remote serves for this design. Making the page is
- * work, so a run of edits is measured once, when it ends. Until then the last
- * size stands.
+ * work, so a run of edits is measured once, when it ends. Until then, and while
+ * a new image loads, the last size stands. When an image did not load there is
+ * no size, and `issue` says why.
  */
-function usePhonePageBytes(remoteId: string, design: DisplayDocument): number | null {
+function usePhonePageBytes(remoteId: string, design: DisplayDocument): { bytes: number | null; issue?: string } {
   const [rested, setRested] = useState(design)
   useEffect(() => {
     const timer = setTimeout(() => setRested(design), MEASURE_AFTER_MS)
     return () => clearTimeout(timer)
   }, [design])
-  const { page, complete } = usePhonePage(remoteId, rested.displayId === design.displayId ? rested : design)
-  return useMemo(() => (complete && page ? new TextEncoder().encode(page.html).length : null), [complete, page])
+  const { page, complete, issues } = usePhonePage(remoteId, rested.displayId === design.displayId ? rested : design)
+  const measured = useMemo(() => (complete && page ? new TextEncoder().encode(page.html).length : null), [complete, page])
+  const [last, setLast] = useState<{ displayId: string; bytes: number } | null>(null)
+  if (measured !== null && (last?.bytes !== measured || last.displayId !== design.displayId)) {
+    setLast({ displayId: design.displayId, bytes: measured })
+  }
+  if (issues.length > 0) return { bytes: null, issue: issues[0] }
+  return { bytes: measured ?? (last?.displayId === design.displayId ? last.bytes : null) }
 }
 
 /** `PhoneCanvasControls` for the page of a remote. `stored` is the design without a drag in progress. */
@@ -109,7 +124,7 @@ export function PhonePageControls({ remoteId, stored, document, onHeight }: {
   document: DisplayDocument
   onHeight: (height: number) => void
 }) {
-  const pageBytes = usePhonePageBytes(remoteId, stored)
+  const size = usePhonePageBytes(remoteId, stored)
   const pageLimit = usePageLimit(remoteId)
-  return <PhoneCanvasControls document={document} pageBytes={pageBytes} pageLimit={pageLimit} onHeight={onHeight} />
+  return <PhoneCanvasControls document={document} pageBytes={size.bytes} pageIssue={size.issue} pageLimit={pageLimit} onHeight={onHeight} />
 }

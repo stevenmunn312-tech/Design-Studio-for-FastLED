@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { getViewportForBounds } from '@xyflow/react'
 import type { ReactNode } from 'react'
+import { createPhoneDocument } from '../../../state/displays/phoneDocument'
 import NodeGraphCanvas from '../NodeGraphCanvas'
 import { useEscapeLayer } from '../../../hooks/useEscapeLayer'
 import { useGraphStore } from '../../../state/graphStore'
@@ -250,6 +251,27 @@ describe('NodeGraphCanvas start screen', () => {
     act(() => useUiStore.getState().setWebRemoteUnwiredShown('remote', true))
     await waitFor(() => expect(reactFlowProps.nodes).toEqual(named('Web Remote node. 0 inputs, 10 outputs.')))
     act(() => useUiStore.getState().setWebRemoteUnwiredShown('remote', false))
+  })
+
+  it('does not count the Add control socket of a Web Remote whose page is full', async () => {
+    const base = createPhoneDocument('page', [])
+    const full = {
+      ...base,
+      widgets: Array.from({ length: 64 }, (_, i) => ({ id: `w${i}`, type: 'Text' as const, label: 'x', properties: {} })),
+    }
+    const outputs = [
+      { id: 'remote:s0', label: 'Level', dataType: 'float' },
+      { id: TOUCH_CONTROL_ADD_HANDLE, label: 'Add control…', dataType: 'newcontrol' },
+    ]
+    useGraphStore.setState({ nodes: [{
+      id: 'remote', type: 'studioNode', position: { x: 0, y: 0 },
+      data: { nodeType: 'WebRemoteInput', label: 'Web Remote', category: 'input', properties: { displayId: 'page' }, inputs: [], outputs },
+    }], edges: [], displayDocuments: { page: full } } as never)
+    render(<NodeGraphCanvas />)
+    const named = (ariaLabel: string) => expect.arrayContaining([expect.objectContaining({ id: 'remote', ariaLabel })])
+    expect(reactFlowProps.nodes).toEqual(named('Web Remote node. 0 inputs, 1 output.'))
+    act(() => useGraphStore.setState({ displayDocuments: { page: base } }))
+    await waitFor(() => expect(reactFlowProps.nodes).toEqual(named('Web Remote node. 0 inputs, 2 outputs.')))
   })
 
   it('folds a selected microphone source into its Audio node', () => {

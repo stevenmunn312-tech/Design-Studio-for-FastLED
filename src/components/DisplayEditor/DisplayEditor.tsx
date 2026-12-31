@@ -371,6 +371,8 @@ export default function DisplayEditor() {
   // Why the last edit of a phone page was refused, until the design changes.
   const [refusal, setRefusal] = useState<string | null>(null)
   const [phonePreviewOpen, setPhonePreviewOpen] = useState(false)
+  // Closed with its remote or design, so an undo does not open it again.
+  if (phonePreviewOpen && (!phoneRemote || !persisted)) setPhonePreviewOpen(false)
   const firstWidgetButtonRef = useRef<HTMLButtonElement>(null)
   const graphNodes = useGraphStore((state) => rootGraphNodes(state))
   const graphEdges = useGraphStore((state) => rootGraphEdges(state))

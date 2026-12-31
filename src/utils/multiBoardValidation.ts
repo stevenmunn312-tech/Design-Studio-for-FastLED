@@ -159,16 +159,17 @@ export function validateBoards(
   displayDocuments?: DisplayDocumentRegistry,
   groups: GroupRegistry = {},
   defaultFqbn = '',
+  phonePageArt?: GraphDiagnosticOptions['phonePageArt'],
 ): ValidationResult {
   const runs = boardRuns(nodes, edges, targets, defaultFqbn)
   if (runs.length < 2) {
     const [run] = runs
-    return validateGraph(run.partition.nodes, run.partition.edges, run.fqbn, displayDocuments, groups)
+    return validateGraph(run.partition.nodes, run.partition.edges, run.fqbn, displayDocuments, groups, phonePageArt)
   }
   const results = new Map<BoardRun, ValidationResult>()
   const empty = projectIsEmpty(nodes)
   for (const [index, run] of runs.entries()) {
-    const result = validateGraph(run.partition.nodes, run.partition.edges, run.fqbn, displayDocuments, groups)
+    const result = validateGraph(run.partition.nodes, run.partition.edges, run.fqbn, displayDocuments, groups, phonePageArt)
     // A board with no LED output while another board has one is a board that
     // drives nothing (a warning below), not a graph missing its terminal.
     results.set(run, {

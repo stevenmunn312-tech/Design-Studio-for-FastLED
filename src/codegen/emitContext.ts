@@ -187,8 +187,8 @@ export interface SketchEmitContext {
   customDisplayOwners: Set<string>
   /** The board link this partition takes part in, or null (see espNowLinkCpp.ts). */
   boardLink: BoardLinkPlan | null
-  /** The page design a main-graph Web Remote naming this design serves. */
-  phoneDesign: (displayId: string) => PhonePageDesign | undefined
+  /** The page design a main-graph Web Remote serves, by its node id. */
+  phoneDesign: (remoteId: string) => PhonePageDesign | undefined
 }
 
 /** The node being emitted and the helpers bound to it. */
