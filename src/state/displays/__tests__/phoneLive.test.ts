@@ -7,7 +7,7 @@ import { DISPLAY_WIDGET_LIBRARY, displayWidgetPortId } from '../displayRegistry'
 import { documentDisplaySourceKind, documentDisplaySourceLabel } from '../mountedDisplays'
 import { createPhoneDocument, phoneDocumentControls, phoneEditRefusal } from '../phoneDocument'
 import {
-  PHONE_LIVE_LIMITS, phoneLiveInputs, phoneLiveItems, phoneLiveRefusal, phoneLiveSources, phoneWireRefusal, type PhoneLiveItem,
+  heldPhoneLive, PHONE_LIVE_LIMITS, phoneLiveInputs, phoneLiveItems, phoneLiveRefusal, phoneLiveSources, phoneWireRefusal, type PhoneLiveItem,
 } from '../phoneLive'
 
 const widget = (type: DisplayWidgetType, id = type.toLowerCase().replace(/[ /]+/g, '-'), properties: DisplayWidget['properties'] = {}): DisplayWidget => (
@@ -93,6 +93,12 @@ describe('live items on a phone page', () => {
     expect(phoneLiveRefusal(over, [widget('Text', 'x', { source: 'title' })], none)).toContain('16 live items')
     expect(normalizeDisplayDocument(over)!.widgets).toHaveLength(20)
     expect(phoneLiveItems(removeDisplayWidget(over, 'g0'), none)).toHaveLength(18)
+  })
+
+  it('ignores an item whose type is not text', () => {
+    // An own `toString` that is not a function throws when used as a key.
+    expect(heldPhoneLive([JSON.parse('{"widgetId":"a","type":{"toString":null}}'), { widgetId: 'b', type: 'Chart' }]))
+      .toEqual([null, { widgetId: 'b', type: 'Chart', dataType: 'float', field: null }])
   })
 
   it('holds the published limits', () => {

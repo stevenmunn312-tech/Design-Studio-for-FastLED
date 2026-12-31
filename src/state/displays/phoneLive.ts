@@ -159,7 +159,7 @@ export function heldPhoneLive(phoneLive: unknown): (PhoneLiveItem | null)[] {
   let spectrums = 0
   return phoneLive.slice(0, PHONE_LIVE_LIMITS.items).map((entry: Partial<PhoneLiveItem> | null | undefined) => {
     const { widgetId, type, field, bars } = entry ?? {}
-    if (typeof widgetId !== 'string' || !type || !Object.hasOwn(DISPLAY_WIDGET_LIBRARY, type) || !canBeLive({ type })) return null
+    if (typeof widgetId !== 'string' || typeof type !== 'string' || !Object.hasOwn(DISPLAY_WIDGET_LIBRARY, type) || !canBeLive({ type })) return null
     if (type === 'Spectrum' && ++spectrums > PHONE_LIVE_LIMITS.spectrums) return null
     return {
       widgetId, type,
