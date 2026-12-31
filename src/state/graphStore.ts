@@ -3861,7 +3861,6 @@ export function removeWebRemoteControl(nodeId: string, controlId: string): void 
     (controls) => controls.filter((control) => control.id !== controlId),
     (edges) => edges.filter((edge) => !(edge.source === nodeId && edge.sourceHandle === port)),
   ))
-  forgetWebRemoteControl(nodeId, controlId)
 }
 
 /**
@@ -4559,4 +4558,34 @@ useGraphStore.subscribe((state, previous) => {
     }
   }
   useDisplayRuntimeStore.getState().retainDisplayWidgets(live)
+})
+
+/** Every Web Remote's saved control list, the open graph read from the canvas. */
+function webRemoteControlLists(
+  state: Pick<GraphState, 'nodes' | 'graphData' | 'activeGraphId'>,
+): Map<string, unknown> {
+  const closed = Object.entries(state.graphData)
+    .filter(([graphId]) => graphId !== state.activeGraphId)
+    .flatMap(([, graph]) => graph.nodes)
+  return new Map([...state.nodes, ...closed]
+    .filter((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE)
+    .map((node) => [node.id, (node.data.properties as Record<string, unknown>).controls]))
+}
+
+/*
+ * A preview value lasts as long as its control. A new control can take the id
+ * of a removed one, and the node, the designer, undo and a load can each drop
+ * one, so this compares the lists rather than trusting each writer.
+ */
+useGraphStore.subscribe((state, previous) => {
+  if (state.nodes === previous.nodes && state.graphData === previous.graphData) return
+  const now = webRemoteControlLists(state)
+  for (const [nodeId, before] of webRemoteControlLists(previous)) {
+    const after = now.get(nodeId)
+    if (after === before) continue
+    const kept = new Set(normalizeWebRemoteControls(after).map((control) => control.id))
+    for (const { id } of normalizeWebRemoteControls(before)) {
+      if (!kept.has(id)) forgetWebRemoteControl(nodeId, id)
+    }
+  }
 })

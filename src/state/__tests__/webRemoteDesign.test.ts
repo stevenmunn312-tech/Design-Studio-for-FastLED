@@ -26,6 +26,7 @@ import type { DisplayDocument } from '../displays/displayDocument'
 import { NODE_LIBRARY, libraryDefaults } from '../nodeLibrary'
 import { normalizeWebRemoteControls } from '../peripherals/webRemote'
 import { useUiStore } from '../uiStore'
+import { readWebRemoteControl, resetWebRemoteRuntime, writeWebRemoteControl } from '../peripherals/webRemoteRuntime'
 import { captureWorkspace } from '../workspacePersistence'
 import { buildProjectSnapshot, parseProjectFile, serializeProject } from '../../utils/projectFileIO'
 
@@ -928,5 +929,65 @@ describe('a Web Remote page design', () => {
     expect(controls()).toMatchObject([{ id: 'on', label: 'Power', properties: { initial: true } }])
     expect(ports().map((port) => port.id)).not.toContain('remote:level')
     expect(wires()).toEqual([['r', 'remote:on', 'lit', 'enabled']])
+  })
+})
+
+describe('the preview values of controls that leave a remote', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetWebRemoteRuntime()
+    load([node('r', 'WebRemoteInput', { controls: [LEVEL] })])
+  })
+  afterEach(() => { vi.useRealTimers(); resetWebRemoteRuntime() })
+
+  const value = (id: string) => readWebRemoteControl('r', id, 'start')
+  /** A Toggle added on the designer's canvas, as its palette adds one. */
+  const addToggle = () => {
+    design((page) => addDisplayWidget(page, 'Toggle'))
+    return doc().widgets.at(-1)!.id
+  }
+
+  it('forgets a control the designer deletes, so a new one with its id starts fresh', () => {
+    createPhoneDesign('r')
+    const id = addToggle()
+    writeWebRemoteControl('r', id, true)
+    writeWebRemoteControl('r', 'level', 0.5)
+    design((page) => removeDisplayWidget(page, id))
+    expect(addToggle()).toBe(id)
+    expect(value(id)).toBe('start')
+    expect(value('level')).toBe(0.5)
+  })
+
+  it('keeps the value of a control that is edited', () => {
+    createPhoneDesign('r')
+    writeWebRemoteControl('r', 'level', 0.5)
+    design((page) => patchPhoneControl(page, 'level', { label: 'Glow' }))
+    updateWebRemoteControl('r', 'level', { properties: { max: 5 } })
+    removePhoneDesign('r')
+    expect(value('level')).toBe(0.5)
+  })
+
+  it.each([['a list page', false], ['a designed page', true]])('forgets a control of %s that undo takes away', (_what, designed) => {
+    if (designed) createPhoneDesign('r')
+    settle()
+    const id = addWebRemoteControl('r', 'Toggle')!
+    writeWebRemoteControl('r', id, true)
+    undo()
+    expect(addWebRemoteControl('r', 'Toggle')).toBe(id)
+    expect(value(id)).toBe('start')
+  })
+
+  it('keeps values while another graph is open, and forgets a control removed from there', async () => {
+    const id = addWebRemoteControl('r', 'Toggle')!
+    writeWebRemoteControl('r', id, true)
+    await visits[1][1]()
+    expect(value(id)).toBe(true)
+    useGraphStore.setState((s) => ({
+      activeGraphId: 'g', nodes: [], edges: [],
+      graphData: { ...s.graphData, [ROOT_GRAPH_ID]: { nodes: s.nodes, edges: s.edges } },
+    }))
+    expect(value(id)).toBe(true)
+    removeWebRemoteControl('r', id)
+    expect(value(id)).toBe('start')
   })
 })
