@@ -11,6 +11,11 @@
  *   slideshow: which sketch a graph builds (`resolveBuildMode`) does not ask
  *   the board. There is no ESP8266 player, because the player generator writes
  *   every sketch for an ESP32.
+ * - `live-normal`: a designed page at the live item limit in a normal sketch
+ *   for an ESP32, sixteen items with every live type, one bound to the LED
+ *   output and a Spectrum fed by an INMP441. `live-normal-small` is the same
+ *   page without the Spectrum and its microphone, for an ESP8266. Each prints
+ *   the app's RAM estimate for the remote, to hold against the compiler's.
  */
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -22,8 +27,11 @@ import {
   normalizeDisplayDocument, type DisplayDocument, type DisplayWidget,
 } from '../../src/state/displays/displayDocument'
 import { addDisplayScreen, displayLayoutIssues } from '../../src/state/displays/displayEditor'
+import { displayWidgetPortId } from '../../src/state/displays/displayRegistry'
 import { applyDisplayThemePreset, displayThemePreset } from '../../src/state/displays/displayThemePresets'
 import { createPhoneDocument, phoneDocumentControls } from '../../src/state/displays/phoneDocument'
+import { heldPhoneLive, PHONE_LIVE_LIMITS, type PhoneLiveItem } from '../../src/state/displays/phoneLive'
+import { syncDisplayNodesInContent } from '../../src/state/displayNodeSync'
 import type { GroupRegistry } from '../../src/state/evaluator/types'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
@@ -35,6 +43,7 @@ import {
 import { phonePageArtComplete } from '../../src/state/peripherals/phonePage/phonePageAssets'
 import { webRemotePageHtml } from '../../src/state/peripherals/webRemotePage'
 import { webRemotePageLimit } from '../../src/state/peripherals/networkCapability'
+import { webRemoteRamBytes } from '../../src/state/peripherals/webRemoteRam'
 import { loadPhonePageArt } from '../../src/utils/phonePageArt'
 import { buildShowPlayerForMeasurement } from '../../src/utils/showUpload'
 import { findDeployBlockingErrors } from '../../src/utils/validateGraph'
@@ -251,7 +260,8 @@ async function designedSketch(name: string, kind: Kind, target: typeof ESP32): P
   const missingTypes = WEB_REMOTE_CONTROL_TYPES.filter((type) => !controls.some((control) => control.type === type))
   if (missingTypes.length > 0) throw new Error(`${name}: the design has no ${missingTypes.join(', ')}`)
 
-  const page = webRemotePageHtml(TITLE, controls, { document, art })
+  // None of its widgets reads the graph, so the list the node carries is empty.
+  const page = webRemotePageHtml(TITLE, controls, { document, art, live: [] })
   pages[name] = Buffer.byteLength(page)
   const limit = webRemotePageLimit(target.fqbn)
   if (pages[name] > limit || pages[name] < target.minPage) {
@@ -276,6 +286,121 @@ async function designedSketch(name: string, kind: Kind, target: typeof ESP32): P
   return source
 }
 
+/*
+ * The live page. Its readings come from the page's own controls, through a
+ * doubling for the numbers. Nothing in a normal sketch names a pattern, so the
+ * Pattern Browser is the one item sent as no reading.
+ */
+type LiveFeed = [from: string, port: string]
+const NUMBER: LiveFeed = ['math', 'result']
+const LIT = 'lit'
+const BROWSER = 'browser'
+const LIVE_WIDGETS: [id: string, type: DisplayWidget['type'], feed: LiveFeed | null][] = [
+  ['number', 'Numeric Readout', NUMBER], ['clock', 'Timecode', NUMBER], ['progress', 'Progress', NUMBER],
+  ['meter', 'Value Meter', NUMBER], ['arc', 'Arc Gauge', NUMBER], ['line', 'Chart', NUMBER], ['bars', 'Chart', NUMBER],
+  ['switch', 'Status Indicator', ['remote', webRemotePortId('mode')]], [LIT, 'Status Indicator', null],
+  ['swatch', 'Colour Swatch', ['remote', webRemotePortId('tint')]], [BROWSER, 'Pattern Browser', null],
+  ['words', 'Text', ['remote', webRemotePortId('name')]], ['run', 'Marquee', ['remote', webRemotePortId('name')]],
+  ['number2', 'Numeric Readout', NUMBER], ['words2', 'Text', ['remote', webRemotePortId('name')]],
+]
+
+function liveDesign(spectrum: boolean): DisplayDocument {
+  const two = addDisplayScreen(createPhoneDocument(DESIGN_ID, []), 'More')
+  const [first, second] = [two.document.screens![0].id, two.screenId!]
+  const controls: [string, DisplayWidget['type']][] = [
+    ['level', 'Slider'], ['mode', 'Toggle'], ['tint', 'Colour Picker'], ['name', 'Text Entry']]
+  const live: [string, DisplayWidget['type']][] = [
+    ...(spectrum ? [['spectrum', 'Spectrum'] as [string, DisplayWidget['type']]] : []),
+    ...LIVE_WIDGETS.map(([id, type]): [string, DisplayWidget['type']] => [id, type]),
+  ]
+  const place = (screenId: string, entries: [string, DisplayWidget['type']][]) => entries.map(([id, type], index): DisplayWidget => ({
+    id, type, label: id, screenId, bounds: { x: 8 + (index % 2) * 176, y: 8 + Math.floor(index / 2) * 104, width: 168, height: 96 },
+    properties: id === LIT ? { source: 'lit' } : id === 'bars' ? { mode: 'bars' } : {},
+  }))
+  const document = normalizeDisplayDocument({
+    ...two.document,
+    widgets: [...place(first, [...controls, ...live.slice(0, 8)]), ...place(second, live.slice(8))],
+  })
+  if (!document) throw new Error('The live design did not normalise')
+  const issues = displayLayoutIssues(document)
+  if (issues.length > 0) throw new Error(`The live design has layout issues: ${issues.map((issue) => issue.message).join(' ')}`)
+  return document
+}
+
+/**
+ * The lines that keep and send each item, numbered as the generator numbers
+ * them: one stored number for each number, switch or colour, in list order.
+ */
+function missingLiveLines(source: string, items: readonly PhoneLiveItem[]): string[] {
+  let numbers = 0
+  return items.flatMap((item, index) => {
+    const text = `_wrLiveText_remote_${index}`
+    let lines: string[]
+    switch (item.dataType) {
+      case 'string': lines = [`_wrSetLive_remote(${text}, `, `_wrJsonText_remote(body, ${text});`]; break
+      case 'audio': lines = ['_wrSpectrum_remote[bar] = ', ',\\"f\\":[']; break
+      // No reading: nothing is kept, and the reply says null.
+      case 'patternselect': return source.includes(text) ? [`${item.widgetId} has a store`] : []
+      default: {
+        const at = `_wrLive_remote[${numbers++}]`
+        lines = [`${at} = `, `_wrJsonNumber_remote(body, ${at});`]
+      }
+    }
+    return lines.filter((line) => !source.includes(line)).map((line) => `${item.widgetId}: ${line}`)
+  })
+}
+
+function liveSketch(name: string, spectrum: boolean, target: typeof ESP32): string {
+  const document = liveDesign(spectrum)
+  const displayDocuments = { [DESIGN_ID]: document }
+  const controls = phoneDocumentControls(document)
+  // An INMP441 on pins a classic ESP32 has free; the Audio node reads it.
+  const audio = spectrum
+    ? [node('mic', 'MicInput', { i2sSck: 26, i2sWs: 25, i2sSd: 33 }), node('audio', 'Audio', { sourceId: 'mic' })]
+    : []
+  const { nodes, edges } = syncDisplayNodesInContent({ nodes: [
+    node('remote', 'WebRemoteInput', { title: TITLE, controls, displayId: DESIGN_ID }), board(target.profileId),
+    node('math', 'Math', { mathOp: 'multiply', b: 2 }), node('fill', 'SolidColor'), node('dim', 'BrightnessMod'),
+    node('pick', 'Switch', { a: 1, b: 0.3 }), node('text', 'Text'), output(target.dataPin), ...audio,
+  ], edges: [
+    wire('tint', 'fill', 'color'),
+    edge('fill', 'frame', 'dim', 'frame'),
+    wire('level', 'dim', 'brightness'),
+    wire('level', 'math', 'a'),
+    edge('dim', 'frame', 'text', 'base'),
+    wire('name', 'text', 'text'),
+    edge('text', 'frame', 'out', 'frame'),
+    wire('mode', 'pick', 'select'),
+    edge('pick', 'result', 'out', 'brightness'),
+    edge('out', 'display', 'remote', 'display'),
+    ...LIVE_WIDGETS.flatMap(([id, , feed]) => (
+      feed ? [edge(feed[0], feed[1], 'remote', displayWidgetPortId(id, 'value'))] : [])),
+    ...(spectrum ? [edge('audio', 'audio', 'remote', displayWidgetPortId('spectrum', 'value'))] : []),
+  ] }, displayDocuments)
+
+  const properties = nodes.find((entry) => entry.id === 'remote')!.data.properties as Record<string, unknown>
+  const live = heldPhoneLive(properties.phoneLive)
+  const items = live.filter((item): item is PhoneLiveItem => item !== null)
+  const expected = LIVE_WIDGETS.length + (spectrum ? 1 : 0)
+  if (items.length !== expected || (spectrum && expected !== PHONE_LIVE_LIMITS.items)) {
+    throw new Error(`${name}: the page has ${items.length} live items, wanted ${expected} of at most ${PHONE_LIVE_LIMITS.items}`)
+  }
+  const errors = findDeployBlockingErrors(nodes, edges, target.fqbn, displayDocuments, {}, {})
+  if (errors.length > 0) throw new Error(`${name}: ${errors.join(' ')}`)
+
+  const page = webRemotePageHtml(TITLE, controls, { document, art: {}, live })
+  pages[name] = Buffer.byteLength(page)
+  if (pages[name] > webRemotePageLimit(target.fqbn)) throw new Error(`${name}: the page is ${pages[name]} bytes`)
+  const source = generateCpp(nodes, edges, {}, { displayDocuments })
+  if (!source.includes(webRemotePageCpp(page))) throw new Error(`${name}.ino does not serve the designed page`)
+  const missing = missingLiveLines(source, items)
+  if (missing.length > 0) throw new Error(`${name}.ino is missing ${missing.join('; ')}`)
+
+  const wiredInputs = new Set(edges.filter((entry) => entry.target === 'remote').map((entry) => entry.targetHandle!))
+  console.log(`${name}: ${items.length} live items, webRemoteRamBytes ${webRemoteRamBytes(properties, wiredInputs)}`)
+  return source
+}
+
 const sketches: Record<string, string> = {
   'list-32': sketch('esp32-generic-devkit-38pin', 27),
   'list-32-esp8266': sketch('esp8266-lolin-d1-mini', 5),
@@ -284,6 +409,8 @@ const sketches: Record<string, string> = {
   'designed-show': await designedSketch('designed-show', SHOW, ESP32),
   'designed-show-esp8266': await designedSketch('designed-show-esp8266', SHOW, { ...ESP8266, minPage: 0, extraArt: 0 }),
   'designed-player': await designedSketch('designed-player', PLAYER, ESP32),
+  'live-normal': liveSketch('live-normal', true, ESP32),
+  'live-normal-small': liveSketch('live-normal-small', false, ESP8266),
 }
 
 const outDir = resolve(process.argv[2] ?? 'artifacts/web-remote-compile')
