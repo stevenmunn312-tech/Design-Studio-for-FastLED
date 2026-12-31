@@ -7,6 +7,7 @@ import { createDisplayDocument } from '../../state/displays/displayEditor'
 import { bakeCustomDisplayAssets, type BakedCustomDisplayAssets } from '../../utils/bakeCustomDisplayAssets'
 import { customDisplayAssetRequests, type BakedCustomDisplayAsset } from '../../state/displays/customDisplayResources'
 import { createPhoneDocument } from '../../state/displays/phoneDocument'
+import { clearPhonePageArtForTests } from '../../utils/phonePageArt'
 
 vi.mock('../../utils/bakeCustomDisplayAssets', () => ({ bakeCustomDisplayAssets: vi.fn() }))
 
@@ -43,6 +44,7 @@ function deferred() {
 describe('firmware display asset preparation', () => {
   beforeEach(() => {
     vi.mocked(bakeCustomDisplayAssets).mockReset()
+    clearPhonePageArtForTests()
     useGraphStore.setState({ trusted: true, displayDocuments: { document: documentWithArt() } })
   })
 

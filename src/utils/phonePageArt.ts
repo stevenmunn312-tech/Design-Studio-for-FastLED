@@ -1,8 +1,9 @@
 /*
  * The pack artwork a Web Remote's page design draws, as finished SVG text.
  *
- * Phone preview and a build both read it here, from one cache per document, so
- * the preview and the board serve the same bytes. Panel art is rasterised for
+ * Phone preview and a build both read it here, so the preview and the board
+ * serve the same bytes. A loaded file is kept by asset id for every design, so
+ * an edit to a page does not wait for art it already has. Panel art is rasterised for
  * the glass instead (`bakeCustomDisplayAssets.ts`); a page keeps the SVG.
  */
 
@@ -56,12 +57,26 @@ function minifySvg(text: string): string {
   return svg
 }
 
+// The pack is installed with the app, so a file that loaded stays right.
+const files = new Map<string, string>()
+
+/** The kept art for these assets, or null when any of it has still to load. */
+function keptArt(ids: readonly string[]): PhonePageArt | null {
+  return ids.every((id) => files.has(id)) ? Object.fromEntries(ids.map((id) => [id, files.get(id)!])) : null
+}
+
+export function clearPhonePageArtForTests(): void {
+  files.clear()
+}
+
 async function fetchArt(ids: readonly string[], fetchText: (url: string) => Promise<string>): Promise<LoadedPhonePageArt> {
   const loaded = await Promise.all(ids.map(async (id): Promise<{ id: string; svg: string } | { issue: string }> => {
     const asset = displayAsset(id)
     if (!asset) return { issue: `Asset ${id} is not in the installed display pack.` }
     try {
-      return { id, svg: minifySvg(await fetchText(displayAssetUrl(asset))) }
+      const svg = files.get(id) ?? minifySvg(await fetchText(displayAssetUrl(asset)))
+      files.set(id, svg)
+      return { id, svg }
     } catch (error) {
       return { issue: `Could not load ${asset.label}: ${error instanceof Error ? error.message : String(error)}` }
     }
@@ -97,8 +112,9 @@ export function loadPhonePageArt(
 
 /**
  * A page design's artwork for drawing it. `ready` once all of the current
- * document's art is in; until then `art` is empty, and `issues` says why when
- * it is not only still loading.
+ * document's art is in, which is at once when it was all loaded before. Until
+ * then `issues` says why when it is not only still loading, and `art` then
+ * holds what did load.
  */
 export function usePhonePageArt(
   document: DisplayDocument | undefined,
@@ -106,31 +122,31 @@ export function usePhonePageArt(
 ): { art: PhonePageArt; ready: boolean; issues: string[] } {
   const trusted = useGraphStore((state) => state.trusted)
   const revision = useDisplayAssetRetry((state) => state.revision)
-  const needsArt = useMemo(
-    () => enabled && document !== undefined && phonePageAssetIds(document).length > 0,
-    [document, enabled],
-  )
+  const ids = useMemo(() => (enabled && document ? phonePageAssetIds(document) : []), [document, enabled])
+  const needsArt = ids.length > 0
+  const kept = useMemo(() => keptArt(ids), [ids])
   const [finished, setFinished] = useState<(LoadedPhonePageArt & { document: DisplayDocument; revision: number }) | null>(null)
 
   useEffect(() => {
-    if (!needsArt || !document || !trusted) return
+    if (!needsArt || kept || !document || !trusted) return
     let cancelled = false
     void loadPhonePageArt(document).then((result) => {
       if (!cancelled) setFinished({ ...result, document, revision })
     })
     return () => { cancelled = true }
-  }, [document, needsArt, trusted, revision])
+  }, [document, needsArt, kept, trusted, revision])
 
   // Compared during render, so no render pairs a new document with old art.
   return useMemo(() => {
     if (!enabled) return { art: NO_ART, ready: false, issues: NO_ISSUES }
     if (!needsArt) return { art: NO_ART, ready: true, issues: NO_ISSUES }
     if (!trusted) return { art: NO_ART, ready: false, issues: AWAITING_TRUST }
+    if (kept) return { art: kept, ready: true, issues: NO_ISSUES }
     if (finished?.document !== document || finished?.revision !== revision) {
       return { art: NO_ART, ready: false, issues: NO_ISSUES }
     }
     return finished.issues.length > 0
-      ? { art: NO_ART, ready: false, issues: finished.issues }
+      ? { art: finished.art, ready: false, issues: finished.issues }
       : { art: finished.art, ready: true, issues: NO_ISSUES }
-  }, [enabled, needsArt, trusted, document, revision, finished])
+  }, [enabled, needsArt, kept, trusted, document, revision, finished])
 }

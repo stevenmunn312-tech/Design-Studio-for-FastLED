@@ -41,6 +41,10 @@ import { PHONE_CANVAS, PHONE_TEXT_MAX, phoneCanvasHeight } from './phoneWidgets'
 
 export { PHONE_CANVAS, PHONE_TEXT_MAX }
 
+/** Why a project that holds all the designs it can takes no page. */
+export const NO_PAGE_ROOM = `No room for another page design: a project keeps at most ${DISPLAY_DOCUMENT_LIMITS.documents} `
+  + 'screen designs. Remove one to add a page.'
+
 export function isPhoneDocument(document: DisplayDocument | null | undefined): boolean {
   return document?.surface === 'phone'
 }

@@ -219,53 +219,26 @@
   font: var(--fs-label)/1.35 var(--font-code);
 }
 
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: grid;
-  place-items: center;
-  padding: var(--space-2);
-  background: color-mix(in srgb, black 55%, transparent);
-}
-
-.dialog {
+/* A page design's screen, over the controls placed on it. */
+.groupHead {
   display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-0) * 2.5);
-  width: min(420px, 100%);
-  max-height: calc(100vh - 32px);
-  padding: calc(var(--space-0) * 3.5);
-  border-radius: 10px;
-  background: var(--bg-node, var(--paint-16181d));
-  color: var(--text-primary);
-  box-shadow: 0 16px 48px color-mix(in srgb, black 45%, transparent);
-}
-
-.dialogHead {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-}
-
-.dialogHead h2 {
-  margin: 0;
-  font: 650 15px var(--font-ui, sans-serif);
-}
-
-.dialog p {
-  margin: 0;
+  margin-top: var(--space-0);
+  padding: 0 calc(var(--space-0) * 3) 0 calc(var(--space-0) * 1.5);
   color: var(--text-secondary);
-  font: 12px/1.4 var(--font-ui, sans-serif);
+  font: var(--fs-label) var(--font-code);
 }
 
-.phone {
-  width: 100%;
-  height: min(640px, calc(100vh - 160px));
-  border: 1px solid var(--divider);
-  border-radius: 18px;
-  background: var(--paint-0d1117);
+.groupHead span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.removeDesign {
+  align-self: flex-end;
 }
 
 /* Shows or folds a long remote's unwired rows (webRemoteRows.ts). */

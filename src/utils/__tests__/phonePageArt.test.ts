@@ -8,7 +8,9 @@ import { DISPLAY_ASSETS, displayAsset } from '../../state/displays/displayAssets
 import { normalizeDisplayDocument, type DisplayDocument, type DisplayWidget } from '../../state/displays/displayDocument'
 import { createPhoneDocument, phoneDocumentControls } from '../../state/displays/phoneDocument'
 import { webRemotePageHtml } from '../../state/peripherals/webRemotePage'
-import { loadPhonePageArt, phonePageAssetIds, useDisplayAssetRetry, usePhonePageArt } from '../phonePageArt'
+import {
+  clearPhonePageArtForTests, loadPhonePageArt, phonePageAssetIds, useDisplayAssetRetry, usePhonePageArt,
+} from '../phonePageArt'
 
 const BACKGROUND = 'background:02-cyber-cyan:240x320'
 const TRUST = 'Display images are waiting until you trust this project.'
@@ -39,7 +41,10 @@ function distrust() {
     data: { label: 'Code', nodeType: 'Code', category: 'logic', properties: { code: 'from elsewhere' }, inputs: [], outputs: [] } }] as never })
 }
 
-beforeEach(() => useGraphStore.setState({ trusted: true, nodes: [] }))
+beforeEach(() => {
+  clearPhonePageArtForTests()
+  useGraphStore.setState({ trusted: true, nodes: [] })
+})
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the artwork a phone page uses', () => {
@@ -113,6 +118,20 @@ describe('loading phone page artwork', () => {
     expect(fetchText).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a loaded file for every design, and never a failed one', async () => {
+    const fetchText = vi.fn<(url: string) => Promise<string>>()
+      .mockResolvedValueOnce(SVG).mockRejectedValueOnce(new Error('HTTP 404')).mockResolvedValue(SVG)
+    const both = () => design([image('i', 'icon:power'), image('j', 'icon:add')])
+    expect(await loadPhonePageArt(both(), fetchText)).toEqual({
+      art: { 'icon:power': SVG }, issues: [`Could not load ${displayAsset('icon:add')!.label}: HTTP 404`] })
+    expect((await loadPhonePageArt(both(), fetchText)).issues).toEqual([])
+    expect(fetchText.mock.calls.map(([url]) => url)).toEqual(
+      ['icon:power', 'icon:add', 'icon:add'].map((id) => `/${displayAsset(id)!.file}`))
+    // Trust is asked first, kept file or not.
+    distrust()
+    expect(await loadPhonePageArt(both(), fetchText)).toEqual({ art: {}, issues: [TRUST] })
+  })
+
   it.each([
     ['an HTML fallback page', '<!doctype html><html><body><svg></svg></body></html>'],
     ['text', 'not found'],
@@ -165,6 +184,26 @@ describe('usePhonePageArt', () => {
     const settled = result.current
     rerender({ document: second })
     expect(result.current).toBe(settled)
+  })
+
+  it('is ready at once with a changed design whose art is loaded, unless trust is gone', async () => {
+    const { fetchMock, answer } = respond()
+    const { result, rerender } = renderHook(({ document }) => usePhonePageArt(document, true), { initialProps: { document: oneIcon() } })
+    await answer(0)
+    rerender({ document: oneIcon() })
+    expect(result.current).toEqual({ art: { 'icon:power': SVG }, ready: true, issues: [] })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    act(() => distrust())
+    expect(result.current).toEqual({ art: {}, ready: false, issues: [TRUST] })
+  })
+
+  it('gives the art that did load beside the reason for the rest', async () => {
+    const { answer } = respond()
+    const document = design([image('i', 'icon:power'), image('j', 'icon:add')])
+    const { result } = renderHook(() => usePhonePageArt(document, true))
+    await answer(0)
+    await answer(1, 'gone')
+    expect(result.current).toEqual({ art: { 'icon:power': SVG }, ready: false, issues: [expect.stringContaining('not an SVG')] })
   })
 
   it('does not ask again by itself after a failure, but does on retry', async () => {

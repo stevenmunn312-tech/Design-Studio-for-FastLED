@@ -79,7 +79,8 @@ import {
   removeDisplayWidget,
 } from './displays/displayEditor'
 import {
-  appendPhoneControl, carryPhoneControls, createPhoneDocument, isPhoneDocument, patchPhoneControl, phoneDocumentControls,
+  appendPhoneControl, carryPhoneControls, createPhoneDocument, isPhoneDocument, NO_PAGE_ROOM, patchPhoneControl,
+  phoneDocumentControls,
 } from './displays/phoneDocument'
 import {
   placeTouchControlIn,
@@ -567,11 +568,7 @@ function deletedFromCanvas(s: GraphState, ids: ReadonlySet<string>): Partial<Gra
 }
 
 function reportNoPageRoom(): void {
-  queueMicrotask(() => useUiStore.getState().setStatus(
-    `No room for another page design: a project keeps at most ${DISPLAY_DOCUMENT_LIMITS.documents} screen designs. `
-      + 'Remove one to add a page.',
-    'info',
-  ))
+  queueMicrotask(() => useUiStore.getState().setStatus(NO_PAGE_ROOM, 'info'))
 }
 
 /**

@@ -125,7 +125,8 @@ import {
 import { DISPLAY_SOURCE_FROM_GRAPH } from '../../state/displays/displaySourceFields'
 import { useUiStore } from '../../state/uiStore'
 import DisplayWidgetPreview from './DisplayWidgetPreview'
-import { PhoneCanvasControls, PhoneFoldGuide } from './PhoneCanvasControls'
+import { PhonePageControls, PhoneFoldGuide } from './PhoneCanvasControls'
+import { PhonePreview } from '../Canvas/bodies/PhonePreview'
 import ClampedNumberInput from '../Canvas/ClampedNumberInput'
 import { boundsFieldRange, propertyFieldRange } from './inspectorRanges'
 import {
@@ -369,6 +370,7 @@ export default function DisplayEditor() {
   const [startDismissed, setStartDismissed] = useState(false)
   // Why the last edit of a phone page was refused, until the design changes.
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [phonePreviewOpen, setPhonePreviewOpen] = useState(false)
   const firstWidgetButtonRef = useRef<HTMLButtonElement>(null)
   const graphNodes = useGraphStore((state) => rootGraphNodes(state))
   const graphEdges = useGraphStore((state) => rootGraphEdges(state))
@@ -1227,6 +1229,7 @@ export default function DisplayEditor() {
   )
 
   return (
+    <>
     <section
       className={styles.editor}
       aria-label={isPhone ? `Phone page designer for ${ownerLabel}` : `Display editor for ${displayId}`}
@@ -1327,6 +1330,7 @@ export default function DisplayEditor() {
           )}
         </div>
         <div className={styles.toolbar} aria-label="Display canvas controls">
+          {phoneRemote && <button type="button" onClick={() => setPhonePreviewOpen(true)}>Phone preview</button>}
           {!isPhone && (
             <>
               <button
@@ -1894,7 +1898,7 @@ export default function DisplayEditor() {
               </label>
             </>
           )}
-          {isPhone && <PhoneCanvasControls document={document} pageBytes={null} onHeight={setPageHeight} />}
+          {isPhone && phoneRemote && <PhonePageControls remoteId={phoneRemote.id} stored={persisted ?? document} document={document} onHeight={setPageHeight} />}
           {poolWarning && <p className={styles.hint}>{poolWarning}</p>}
           {issues.length > 0 && (
             <div className={styles.issues} role="group" aria-label="Layout issues">
@@ -1909,5 +1913,8 @@ export default function DisplayEditor() {
         {validationAnnouncement(issues)}
       </div>
     </section>
+    {/* Beside the editor, whose keys must not act on what is pressed in the dialog. */}
+    {phonePreviewOpen && phoneRemote && <PhonePreview nodeId={phoneRemote.id} onClose={() => setPhonePreviewOpen(false)} />}
+    </>
   )
 }

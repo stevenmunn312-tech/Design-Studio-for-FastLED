@@ -90,6 +90,19 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   those only. `phonePageScript.ts` heads with its rules for sending, late
   replies, hiding and reloading; a new control type must go through its `send`
   and mark `busy` while held.
+- **Phone preview is one dialog** (`PhonePreview.tsx`), opened from the node and
+  the designer, for the designed page and the list page. `usePhonePage` makes the
+  page and the list of controls its numbers stand for from one design, so the
+  two cannot disagree. `PhoneFrame` is keyed by the page's revision: a changed
+  page is a new frame with a new window, because replacing `srcdoc` alone keeps
+  the window, and `event.source` could not tell the old page's messages from the
+  new one's. A designed page is answered with `phoneState`, the list page with
+  its `c` alone. The designer measures `pageBytes` from the stored design 300 ms
+  after the last edit, never from a drag; the limits are `WEB_REMOTE_PAGE_LIMIT`.
+- **Page art is SVG text** (`src/utils/phonePageArt.ts`), kept by asset id once
+  it loads, so an edit to a page is ready at once. Trust is asked before the kept
+  files. `usePhonePageArt` is not `ready` both while loading and after a failure;
+  only `issues` tells them apart, and `art` then holds what did load.
 - **Page designs stay in the main graph.** `createGroup` leaves a designed
   remote behind as it leaves hardware, and `splitGroupSelection` reports it.
   Anything putting nodes into a group or a shared pattern (paste, pattern

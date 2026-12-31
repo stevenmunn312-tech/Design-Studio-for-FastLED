@@ -14,7 +14,8 @@
  * request carries: nothing in the worker writes a control.
  */
 
-import type { WebRemoteState } from './webRemote'
+import type { PhoneState } from './phonePage/phonePageHtml'
+import { webRemoteStartState, type WebRemoteControl, type WebRemoteState } from './webRemote'
 
 interface ControlRuntime {
   value: WebRemoteState
@@ -65,6 +66,20 @@ export function writeWebRemoteControl(nodeId: string, controlId: string, value: 
 /** The value a control shows, or `fallback` when nobody has touched it. */
 export function readWebRemoteControl(nodeId: string, controlId: string, fallback: WebRemoteState): WebRemoteState {
   return remotes.get(nodeId)?.get(controlId)?.value ?? fallback
+}
+
+/**
+ * What the board answers a designed page: every control's value in list order,
+ * placed or not. The list page is answered with `c` alone.
+ */
+export function phoneState(nodeId: string, controls: readonly WebRemoteControl[], revision: string): PhoneState {
+  return {
+    r: revision,
+    c: controls.map((control) => {
+      const value = readWebRemoteControl(nodeId, control.id, webRemoteStartState(control))
+      return typeof value === 'boolean' ? (value ? 1 : 0) : value
+    }),
+  }
 }
 
 /**

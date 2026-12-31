@@ -6,11 +6,15 @@ import { PhoneCanvasControls } from '../PhoneCanvasControls'
 import type { DisplayDocument, DisplayWidget, DisplayWidgetType } from '../../../state/displays/displayDocument'
 import { createDisplayDocument, displayLayoutIssues } from '../../../state/displays/displayEditor'
 import { defaultDisplayWidgetProperties } from '../../../state/displays/displayRegistry'
-import { createPhoneDocument } from '../../../state/displays/phoneDocument'
+import { createPhoneDocument, phoneDocumentControls } from '../../../state/displays/phoneDocument'
 import { useGraphStore, type StudioEdge, type StudioNode } from '../../../state/graphStore'
 import { libraryDefaults, NODE_LIBRARY } from '../../../state/nodeLibrary'
 import type { WebRemoteControl } from '../../../state/peripherals/webRemote'
+import * as phonePage from '../../../state/peripherals/webRemotePage'
 import { useUiStore } from '../../../state/uiStore'
+import { clearPhonePageArtForTests } from '../../../utils/phonePageArt'
+
+const { webRemotePageHtml } = phonePage
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
@@ -268,10 +272,87 @@ describe('DisplayEditor on a phone page', () => {
 
   it('shows the page size only once it is known', () => {
     const document = createPhoneDocument('r', [LEVEL])
-    const view = render(<PhoneCanvasControls document={document} pageBytes={null} onHeight={() => {}} />)
+    const view = render(<PhoneCanvasControls document={document} pageBytes={null} pageLimit={65536} onHeight={() => {}} />)
     expect(view.queryByText(/Page size/)).toBeNull()
-    view.rerender(<PhoneCanvasControls document={document} pageBytes={24000} onHeight={() => {}} />)
-    expect(view.getByText('24 KB')).toBeTruthy()
+    view.rerender(<PhoneCanvasControls document={document} pageBytes={24000} pageLimit={65536} onHeight={() => {}} />)
+    expect(view.getByText('24 / 64 KB')).toBeTruthy()
+    const meter = view.getByRole('meter', { name: 'Page size' })
+    expect([meter.getAttribute('aria-valuenow'), meter.getAttribute('aria-valuetext')]).toEqual(['24000', '24 of 64 KB'])
+    view.rerender(<PhoneCanvasControls document={document} pageBytes={32769} pageLimit={32768} onHeight={() => {}} />)
+    expect(view.getByText('33 / 32 KB')).toBeTruthy()
+    expect(view.getByRole('meter', { name: 'Page size' }).getAttribute('aria-valuetext')).toBe('33 of 32 KB, too big for the board')
+  })
+
+  const kb = (document: DisplayDocument, art = {}) => Math.ceil(
+    new TextEncoder().encode(webRemotePageHtml('LED Remote', phoneDocumentControls(document), { document, art })).length / 1024)
+  const size = (view: RenderResult) => view.queryByRole('meter', { name: 'Page size' })?.getAttribute('aria-valuetext') ?? null
+
+  it('opens the same preview from the designer, which also shows the page size', () => {
+    const view = open([{ ...LEVEL, label: 'Žluťoučký' }])
+    click(view, 'Place Žluťoučký on the screen')
+    flush()
+    expect(size(view)).toBe(`${kb(page())} of 64 KB`)
+    const before = page()
+    click(view, 'Phone preview')
+    const frame = view.getByTitle('Web Remote phone page')
+    expect(frame.getAttribute('srcdoc')).toBe(webRemotePageHtml('LED Remote', phoneDocumentControls(page()), { document: page(), art: {} }))
+    // A key pressed in the dialog is not an edit of the page behind it.
+    const dialog = view.getByRole('dialog', { name: 'Phone preview' })
+    fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Close' }), { key: 'Delete' })
+    expect(page()).toBe(before)
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(view.queryByRole('dialog')).toBeNull()
+    expect(view.getByRole('region', { name: 'Phone page designer for Web Remote' })).toBeTruthy()
+  })
+
+  it('measures the page once an edit has settled, not while a widget is dragged', () => {
+    HTMLElement.prototype.setPointerCapture = () => {}
+    const view = open()
+    click(view, 'Place Level on the screen')
+    flush()
+    const make = vi.spyOn(phonePage, 'webRemotePageHtml')
+    const level = view.getByRole('button', { name: /^Slider, Level\. Position/ })
+    fireEvent.pointerDown(level, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    for (let y = 20; y < 200; y += 10) fireEvent.pointerMove(level, { pointerId: 1, clientX: 10, clientY: y })
+    flush()
+    expect(make).not.toHaveBeenCalled()
+    fireEvent.pointerUp(level, { button: 0, pointerId: 1, clientX: 10, clientY: 190 })
+    for (let press = 0; press < 5; press++) fireEvent.keyDown(level, { key: 'ArrowDown' })
+    expect(make).not.toHaveBeenCalled()
+    expect(size(view)).not.toBeNull()
+    flush()
+    expect(make).toHaveBeenCalledTimes(1)
+    make.mockRestore()
+  })
+
+  it('follows the board the remote runs on for the page limit', () => {
+    const view = open()
+    expect(size(view)).toContain('of 64 KB')
+    act(() => useGraphStore.setState((state) => ({
+      nodes: [node('board', 'Board', { profileId: 'esp8266-lolin-d1-mini' }), ...state.nodes.filter((entry) => entry.data.nodeType !== 'Board')],
+    })))
+    expect(size(view)).toContain('of 32 KB')
+  })
+
+  it('shows no page size until its art is in', async () => {
+    clearPhonePageArtForTests()
+    const answers: ((response: Response) => void)[] = []
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answers.push(resolve) })))
+    try {
+      const view = open([], (document) => ({
+        ...document, widgets: [placed('art', 'Image/Icon', 0, 0, 48, 48, { properties: { assetId: 'icon:power' } })],
+      }))
+      expect(size(view)).toBeNull()
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg"><path d="${'M0 0'.repeat(3000)}"/></svg>`
+      await act(async () => { answers[0](new Response(svg)) })
+      expect(size(view)).toBe(`${kb(page(), { 'icon:power': svg })} of 64 KB`)
+      // A new edit keeps the figure until the next one.
+      fireEvent.click(view.getByRole('button', { name: /^Image\/Icon, art/ }))
+      fireEvent.keyDown(view.getByRole('button', { name: /^Image\/Icon, art/ }), { key: 'ArrowDown' })
+      expect(size(view)).not.toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('keeps the touch rules', () => {

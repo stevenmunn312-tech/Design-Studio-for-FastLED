@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { createPortal } from 'react-dom'
 import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react'
 import {
   addWebRemoteControl,
@@ -32,20 +31,22 @@ import {
   webRemoteRevision,
   writeWebRemoteControl,
 } from '../../../state/peripherals/webRemoteRuntime'
-import { drawnWebRemoteRows } from '../../../state/peripherals/webRemoteRows'
+import { drawnWebRemoteRows, webRemoteControlGroups } from '../../../state/peripherals/webRemoteRows'
 import { useUiStore } from '../../../state/uiStore'
-import { webRemotePageHtml } from '../../../state/peripherals/webRemotePage'
 import { boardNetworkIdentity } from '../../../state/peripherals/boardNetwork'
 import { useNodeBoardId } from '../../Hardware/boardSelection'
 import { displayWidgetDefinition, isDisplayRgb, TOUCH_CONTROL_ADD_DATA_TYPE, TOUCH_CONTROL_ADD_HANDLE } from '../../../state/displays/displayRegistry'
-import type { DisplayWidgetProperty } from '../../../state/displays/displayDocument'
+import { DISPLAY_DOCUMENT_LIMITS, type DisplayWidgetProperty } from '../../../state/displays/displayDocument'
+import { displayWidgetLimitMessage, displayWidgetRoom } from '../../../state/displays/displayEditor'
+import { namedDesign, namedDesignCount } from '../../../state/displays/mountedDisplays'
+import { NO_PAGE_ROOM } from '../../../state/displays/phoneDocument'
 import { portColor } from '../../../state/nodeLibrary'
 import { RANGE_SCALES } from '../../../state/rangeScale'
-import { useModalFocus } from '../../../hooks/useModalFocus'
 import { portHandleStyle } from '../nodeHandleStyle'
 import { stopWheelWhileFocused } from '../wheelBehavior'
 import styles from './WebRemoteBody.module.css'
 import BoardNetworkNote from './BoardNetworkNote'
+import { PhonePreview } from './PhonePreview'
 import CopyTextButton from '../../CopyTextButton/CopyTextButton'
 import EditableRange from '../../EditableRange/EditableRange'
 
@@ -320,73 +321,6 @@ function ControlSettings({ nodeId, control }: { nodeId: string; control: WebRemo
   )
 }
 
-/**
- * The phone page itself, from the generator the firmware embeds, in a
- * sandboxed frame. The page notices it is in a `srcdoc` frame and talks to
- * this window instead of the board: each set it posts lands in the same
- * runtime the node's own controls write, and every change is posted back.
- */
-function PhonePreview({ nodeId, title, controls, onClose }: {
-  nodeId: string
-  title: unknown
-  controls: WebRemoteControl[]
-  onClose: () => void
-}) {
-  const frame = useRef<HTMLIFrameElement>(null)
-  const html = useMemo(() => webRemotePageHtml(title, controls), [title, controls])
-  const dialogRef = useModalFocus<HTMLDivElement>(onClose)
-
-  useEffect(() => {
-    const state = () => controls.map((control) => {
-      const value = readWebRemoteControl(nodeId, control.id, webRemoteStartState(control))
-      return typeof value === 'boolean' ? (value ? 1 : 0) : value
-    })
-    const post = () => frame.current?.contentWindow?.postMessage({ fls: 'wr', v: state() }, '*')
-    const onMessage = (event: MessageEvent) => {
-      if (!frame.current || event.source !== frame.current.contentWindow) return
-      const data = event.data as { fls?: unknown; op?: unknown; i?: unknown; v?: unknown } | null
-      if (!data || data.fls !== 'wr') return
-      if (data.op === 'set') {
-        const index = Number(data.i)
-        const control = Number.isInteger(index) ? controls[index] : undefined
-        if (control) writeWebRemoteControl(nodeId, control.id, webRemoteQuantize(control, data.v))
-      }
-      post()
-    }
-    window.addEventListener('message', onMessage)
-    const unsubscribe = subscribeWebRemote(nodeId, post)
-    return () => {
-      window.removeEventListener('message', onMessage)
-      unsubscribe()
-      // A press held when the preview closes is let go, as a phone locking would.
-      for (const control of controls) {
-        if (webRemoteControlKind(control.type) === 'press') writeWebRemoteControl(nodeId, control.id, false)
-      }
-    }
-  }, [controls, nodeId])
-
-  if (typeof document === 'undefined') return null
-  return createPortal(
-    <div className={`nodrag nowheel ${styles.overlay}`} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <div ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby={`${nodeId}-phone-title`} tabIndex={-1}>
-        <div className={styles.dialogHead}>
-          <h2 id={`${nodeId}-phone-title`}>Phone preview</h2>
-          <button type="button" className={styles.toolButton} onClick={onClose}>Close</button>
-        </div>
-        <p>The page the board serves, working against the preview. Controls here and on the node move together.</p>
-        <iframe
-          ref={frame}
-          className={styles.phone}
-          title="Web Remote phone page"
-          sandbox="allow-scripts"
-          srcDoc={html}
-        />
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
 export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
   const props = useNodeProperties(nodeId)
   const controls = useMemo(() => normalizeWebRemoteControls(props.controls), [props.controls])
@@ -396,7 +330,16 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
   )
   const [editing, setEditing] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [refused, setRefused] = useState(false)
   const updateNodeInternals = useUpdateNodeInternals()
+  // Designs belong to the main graph, so a remote inside a group has no page.
+  const inMainGraph = useGraphStore((s) => rootGraphNodes(s).some((node) => node.id === nodeId))
+  const design = useGraphStore((s) => (
+    namedDesign(rootGraphNodes(s).find((node) => node.id === nodeId), s.displayDocuments)))
+  const designsFull = useGraphStore((s) => (
+    namedDesignCount(rootGraphNodes(s), s.displayDocuments) >= DISPLAY_DOCUMENT_LIMITS.documents))
+  const noPageRoom = refused && !design && designsFull
+  const designButton = useRef<HTMLButtonElement>(null)
   // A long remote folds its unwired rows (`webRemoteRows.ts`). Edit shows them all.
   const wiredKey = useGraphStore((s) => s.edges
     .filter((edge) => edge.source === nodeId)
@@ -404,12 +347,19 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
     .join('|'))
   const showUnwired = useUiStore((s) => s.webRemoteShownUnwired[nodeId] === true)
   const setUnwiredShown = useUiStore((s) => s.setWebRemoteUnwiredShown)
-  const rows = controls.map((control) => ({ id: webRemotePortId(control.id), control }))
+  const groups = webRemoteControlGroups(controls, design)
+  const rows = groups.flatMap((group, index) => (
+    group.controls.map((control) => ({ id: webRemotePortId(control.id), control, group: index }))))
   const wired = new Set(wiredKey.split('|'))
   const foldable = editing ? 0 : drawnWebRemoteRows(rows, wired, controls.length, false).folded
   const { drawn } = drawnWebRemoteRows(rows, wired, controls.length, editing || showUnwired)
-  // Every row drawn or folded moves sockets, and so does the fold button.
-  const portKey = `${drawn.map((row) => row.id).join('|')}::${foldable > 0}`
+  // A page holds other widgets too, and may be full before its controls are.
+  const fullPage = design && displayWidgetRoom(design) < 1 ? displayWidgetLimitMessage(design, 1) : null
+  // Every row drawn or folded moves sockets, and so does all that is drawn
+  // among or above them: headings, the fold button, a refusal.
+  const portKey = [
+    drawn.map((row) => `${row.group}/${row.id}`).join('|'), foldable > 0, design !== undefined, noPageRoom, fullPage !== null,
+  ].join('::')
   useEffect(() => updateNodeInternals(nodeId), [editing, nodeId, portKey, updateNodeInternals])
 
   // The page answers to the name of the board it runs on.
@@ -418,6 +368,28 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
     webRemoteMdnsName(boardNetworkIdentity(rootGraphNodes(s).find((node) => node.id === boardId)).hostname))
   const address = `http://${hostname}.local`
 
+  const openDesign = () => {
+    if (!design) useGraphStore.getState().createPhoneDesign(nodeId)
+    const state = useGraphStore.getState()
+    const page = namedDesign(rootGraphNodes(state).find((node) => node.id === nodeId), state.displayDocuments)
+    setRefused(!page)
+    if (page) useUiStore.getState().openDisplayWorkspace(page.displayId)
+  }
+
+  const removeDesign = async () => {
+    const ok = await useUiStore.getState().requestConfirm({
+      title: 'Remove the page design?',
+      message: 'The layout and its screens go, and the phone gets the plain list page again. '
+        + 'The controls and their wires stay. Undo brings the design back.',
+      confirmLabel: 'Remove design',
+      tone: 'danger',
+    })
+    if (!ok) return
+    useGraphStore.getState().removePhoneDesign(nodeId)
+    // The button that asked is gone with the design.
+    designButton.current?.focus({ preventScroll: true })
+  }
+
   return (
     <div className={styles.body} aria-label="Web Remote controls">
       <div className={styles.toolbar}>
@@ -425,16 +397,29 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
           <span className={`nodrag ${styles.address}`} title="Open this on a phone on the same network">{address}</span>
           <CopyTextButton className={`nodrag ${styles.toolButton}`} text={address} label="Copy" title="Copy this address" />
         </div>
-        <button type="button" className={`nodrag ${styles.toolButton}`} aria-pressed={editing} onClick={() => setEditing(!editing)}>
-          {editing ? 'Done' : 'Edit'}
-        </button>
+        {inMainGraph && (
+          <button ref={designButton} type="button" className={`nodrag ${styles.toolButton}`} onClick={openDesign}>
+            {design ? 'Edit page' : 'Design page'}
+          </button>
+        )}
         <button type="button" className={`nodrag ${styles.toolButton}`} onClick={() => setPreviewOpen(true)}>
           Phone preview
         </button>
+        <button type="button" className={`nodrag ${styles.toolButton}`} aria-pressed={editing} onClick={() => setEditing(!editing)}>
+          {editing ? 'Done' : 'Edit'}
+        </button>
       </div>
-      {drawn.map(({ id: port, control }) => {
+      {noPageRoom && <p className={styles.note} role="alert">{NO_PAGE_ROOM}</p>}
+      {drawn.flatMap(({ id: port, control, group }, index) => {
         const color = portColor(webRemoteControlDataType(control.type))
-        return (
+        const { name } = groups[group]
+        const heading = name !== null && drawn[index - 1]?.group !== group && (
+          <div className={styles.groupHead} key={`group:${group}`}>
+            <span title={name}>Controls · {name}</span>
+            {index === 0 && <span>{controls.length} of {MAX_WEB_REMOTE_CONTROLS}</span>}
+          </div>
+        )
+        return [heading, (
           <div className={`${styles.row} ${editing ? styles.editRow : ''}`} key={control.id}>
             {editing ? (
               <>
@@ -476,7 +461,7 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
               style={{ ...portHandleStyle(webRemoteControlDataType(control.type), color), top: '50%', right: -8 }}
             />
           </div>
-        )
+        )]
       })}
       {foldable > 0 && (
         <button
@@ -489,7 +474,8 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
           {showUnwired ? 'Hide unwired' : `Show ${foldable} unwired`}
         </button>
       )}
-      {controls.length < MAX_WEB_REMOTE_CONTROLS && (
+      {fullPage !== null && controls.length < MAX_WEB_REMOTE_CONTROLS && <p className={styles.note}>{fullPage}</p>}
+      {fullPage === null && controls.length < MAX_WEB_REMOTE_CONTROLS && (
         <div className={`${styles.row} ${styles.addRow}`}>
           <span className={styles.addLabel}>Add control…</span>
           <select
@@ -521,10 +507,13 @@ export default function WebRemoteBody({ nodeId }: { nodeId: string }) {
           />
         </div>
       )}
-      <BoardNetworkNote nodeId={nodeId} />
-      {previewOpen && (
-        <PhonePreview nodeId={nodeId} title={props.title} controls={controls} onClose={() => setPreviewOpen(false)} />
+      {editing && design && (
+        <button type="button" className={`nodrag ${styles.toolButton} ${styles.removeDesign}`} onClick={() => { void removeDesign() }}>
+          Remove page design
+        </button>
       )}
+      <BoardNetworkNote nodeId={nodeId} />
+      {previewOpen && <PhonePreview nodeId={nodeId} onClose={() => setPreviewOpen(false)} />}
     </div>
   )
 }

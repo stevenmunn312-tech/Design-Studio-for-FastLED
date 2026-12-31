@@ -1,10 +1,21 @@
+import { useEffect, useMemo, useState } from 'react'
+import { resolveBoardSelection } from '../../build/boards/boardProfiles'
+import { usePhonePage } from '../../hooks/usePhonePage'
 import type { DisplayDocument } from '../../state/displays/displayDocument'
 import { PHONE_CANVAS, phoneControlCount } from '../../state/displays/phoneDocument'
+import { rootGraphNodes, useGraphStore } from '../../state/graphStore'
+import { WEB_REMOTE_PAGE_LIMIT } from '../../state/peripherals/networkCapability'
 import { MAX_WEB_REMOTE_CONTROLS } from '../../state/peripherals/webRemote'
+import { useNodeBoardId } from '../Hardware/boardSelection'
 import styles from './PhoneCanvasControls.module.css'
 
 /** How far one press of Longer page or Shorter page moves the end of the page. */
 const HEIGHT_STEP = 8 * PHONE_CANVAS.grid
+
+/** How long a page rests after an edit before it is measured. */
+const MEASURE_AFTER_MS = 300
+
+const kilobytes = (bytes: number) => Math.ceil(bytes / 1024)
 
 /** Where a small phone starts to scroll, drawn across a page's canvas. */
 export function PhoneFoldGuide() {
@@ -14,13 +25,14 @@ export function PhoneFoldGuide() {
 /**
  * What is true of a whole phone page: its height, and how much of its limits
  * it uses. `pageBytes` is the size of the page the board serves, or null while
- * it is not known.
+ * it is not known, and `pageLimit` the largest that board can serve.
  *
  * A height button at its end stays focusable: `onHeight` says why nothing moved.
  */
-export function PhoneCanvasControls({ document, pageBytes, onHeight }: {
+export function PhoneCanvasControls({ document, pageBytes, pageLimit, onHeight }: {
   document: DisplayDocument
   pageBytes: number | null
+  pageLimit: number
   onHeight: (height: number) => void
 }) {
   const { height } = document.designSize
@@ -46,8 +58,58 @@ export function PhoneCanvasControls({ document, pageBytes, onHeight }: {
         <span style={{ width: `${(controls / MAX_WEB_REMOTE_CONTROLS) * 100}%` }} />
       </div>
       {pageBytes !== null && (
-        <div className={styles.row}><span>Page size</span><span>{Math.ceil(pageBytes / 1024)} KB</span></div>
+        <>
+          <div className={styles.row}><span>Page size</span><span>{kilobytes(pageBytes)} / {kilobytes(pageLimit)} KB</span></div>
+          <div
+            className={`${styles.meter} ${pageBytes > pageLimit ? styles.over : ''}`}
+            role="meter"
+            aria-label="Page size"
+            aria-valuemin={0}
+            aria-valuemax={pageLimit}
+            aria-valuenow={Math.min(pageBytes, pageLimit)}
+            aria-valuetext={`${kilobytes(pageBytes)} of ${kilobytes(pageLimit)} KB${pageBytes > pageLimit ? ', too big for the board' : ''}`}
+          >
+            <span style={{ width: `${Math.min(1, pageBytes / pageLimit) * 100}%` }} />
+          </div>
+        </>
       )}
     </section>
   )
+}
+
+/** The largest page the board this remote runs on serves; an ESP32's when none is chosen. */
+function usePageLimit(remoteId: string): number {
+  const boardId = useNodeBoardId(remoteId)
+  return useGraphStore((state) => {
+    const board = rootGraphNodes(state).find((node) => node.id === boardId)
+    const fqbn = resolveBoardSelection(board?.data.properties ?? {}).profile?.compatibleFqbns[0]
+    return fqbn?.startsWith('esp8266:') ? WEB_REMOTE_PAGE_LIMIT.esp8266 : WEB_REMOTE_PAGE_LIMIT.esp32
+  })
+}
+
+/**
+ * The size of the page a remote serves for this design. Making the page is
+ * work, so a run of edits is measured once, when it ends. Until then the last
+ * size stands.
+ */
+function usePhonePageBytes(remoteId: string, design: DisplayDocument): number | null {
+  const [rested, setRested] = useState(design)
+  useEffect(() => {
+    const timer = setTimeout(() => setRested(design), MEASURE_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [design])
+  const { page, complete } = usePhonePage(remoteId, rested.displayId === design.displayId ? rested : design)
+  return useMemo(() => (complete && page ? new TextEncoder().encode(page.html).length : null), [complete, page])
+}
+
+/** `PhoneCanvasControls` for the page of a remote. `stored` is the design without a drag in progress. */
+export function PhonePageControls({ remoteId, stored, document, onHeight }: {
+  remoteId: string
+  stored: DisplayDocument
+  document: DisplayDocument
+  onHeight: (height: number) => void
+}) {
+  const pageBytes = usePhonePageBytes(remoteId, stored)
+  const pageLimit = usePageLimit(remoteId)
+  return <PhoneCanvasControls document={document} pageBytes={pageBytes} pageLimit={pageLimit} onHeight={onHeight} />
 }

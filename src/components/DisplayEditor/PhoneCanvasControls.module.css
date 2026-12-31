@@ -78,3 +78,7 @@
   border-radius: inherit;
   background: var(--accent-ui);
 }
+
+.over > span {
+  background: var(--error);
+}

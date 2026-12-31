@@ -1,0 +1,99 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--space-2);
+  background: color-mix(in srgb, black 55%, transparent);
+}
+
+/* As wide as the phone shown, and never wider or taller than the window. */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-0) * 2.5);
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: min(420px, 100%);
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  padding: calc(var(--space-0) * 3.5);
+  border-radius: 10px;
+  background: var(--bg-node, var(--paint-16181d));
+  color: var(--text-primary);
+  box-shadow: 0 16px 48px color-mix(in srgb, black 45%, transparent);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.head h2 {
+  margin: 0;
+  font: 650 15px var(--font-ui, sans-serif);
+}
+
+/* Fills the dialog without widening it. */
+.dialog p {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  color: var(--text-secondary);
+  font: 12px/1.4 var(--font-ui, sans-serif);
+}
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-0) * 1.5);
+}
+
+.button {
+  flex: 0 0 auto;
+  padding: calc(var(--space-0) * 0.5) calc(var(--space-0) * 1.75);
+  border: 1px solid color-mix(in srgb, var(--accent-input) 40%, var(--divider));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  font: 600 var(--fs-label) var(--font-code);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent-input) 22%, var(--bg-node));
+  border-color: var(--accent-input);
+}
+
+.issues {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-0);
+}
+
+.dialog .issues p {
+  color: var(--warning);
+}
+
+/* A phone bigger than the window scrolls: the page's own size is never changed. */
+.stage {
+  display: flex;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The border is outside the size, so the page's viewport is the phone's. */
+.phone {
+  box-sizing: content-box;
+  flex: 0 0 auto;
+  margin: 0 auto;
+  border: 1px solid var(--divider);
+  border-radius: 18px;
+  background: var(--paint-0d1117);
+}

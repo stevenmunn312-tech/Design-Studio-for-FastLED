@@ -4,8 +4,14 @@
  * canvas's accessible port count all draw through `drawnWebRemoteRows`. In
  * Edit mode the body draws every row, while the node's accessible output
  * count stays the folded one. Folding is presentation only.
+ *
+ * With a page design the body lists the rows by screen (`webRemoteControlGroups`).
  */
+import {
+  displayScreens, displayWidgetScreenId, placedWidgets, type DisplayDocument,
+} from '../displays/displayDocument'
 import { TOUCH_CONTROL_ADD_HANDLE } from '../displays/displayRegistry'
+import type { WebRemoteControl } from './webRemote'
 
 /** A remote with more controls than this folds its unwired rows. */
 export const WEB_REMOTE_FOLD_ABOVE = 8
@@ -24,4 +30,22 @@ export function drawnWebRemoteRows<T extends { id: string }>(
     ? [...rows]
     : rows.filter((row) => row.id === TOUCH_CONTROL_ADD_HANDLE || wired.has(row.id))
   return { drawn, folded: rows.length - drawn.length }
+}
+
+/**
+ * The controls by the screen of the page they are on, in screen order and then
+ * list order, with those waiting for a place last. A screen without a control
+ * is left out. A remote without a design is one group with no name.
+ */
+export function webRemoteControlGroups(
+  controls: readonly WebRemoteControl[],
+  document: DisplayDocument | undefined,
+): { name: string | null; controls: WebRemoteControl[] }[] {
+  if (!document) return [{ name: null, controls: [...controls] }]
+  const screenOf = new Map(placedWidgets(document).map((widget) => [widget.id, displayWidgetScreenId(document, widget)]))
+  return [
+    ...displayScreens(document).map(({ id, name }) => (
+      { name, controls: controls.filter((control) => screenOf.get(control.id) === id) })),
+    { name: 'Not placed', controls: controls.filter((control) => !screenOf.has(control.id)) },
+  ].filter((group) => group.controls.length > 0)
 }
