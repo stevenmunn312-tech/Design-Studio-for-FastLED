@@ -27,7 +27,8 @@ import {
   subscribeWebRemote,
   writeWebRemoteControl,
 } from '../webRemoteRuntime'
-import { escapeHtml, webRemotePageHtml } from '../webRemotePage'
+import { webRemotePageHtml } from '../webRemotePage'
+import { escapeHtml } from '../webRemotePageText'
 import {
   TOUCH_CONTROL_ADD_DATA_TYPE,
   TOUCH_CONTROL_ADD_HANDLE,

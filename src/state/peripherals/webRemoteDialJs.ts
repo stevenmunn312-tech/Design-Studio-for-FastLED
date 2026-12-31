@@ -14,12 +14,19 @@ const SWEEP = 270
 /** Pixels of drag that cross the whole range. */
 const TRAVEL_PX = 120
 
-/** The track and the value arc, `position` (0 to 1) along it. */
-export function webRemoteDialSvg(position: number): string {
+/** The list page's ring, in its own 100 unit square; its stroke is in the style. */
+const LIST_RING = { size: 100, radius: 44, inside: '' }
+
+/**
+ * The track and the value arc, `position` (0 to 1) along it. A page that
+ * draws its own ring gives its size and radius, and what else goes in it.
+ */
+export function webRemoteDialSvg(position: number, { size, radius, inside } = LIST_RING): string {
   const held = Number.isFinite(position) ? Math.max(0, Math.min(1, position)) : 0
-  const arc = (name: string, sweep: number) => `<circle class="${name}" cx="50" cy="50" r="44" pathLength="360"`
-    + ` stroke-dasharray="${Math.round(sweep * 1e6) / 1e6} 360" transform="rotate(135 50 50)"></circle>`
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">${arc('dk', SWEEP)}${arc('dv', SWEEP * held)}</svg>`
+  const centre = size / 2
+  const arc = (name: string, sweep: number) => `<circle class="${name}" cx="${centre}" cy="${centre}" r="${radius}" pathLength="360"`
+    + ` stroke-dasharray="${Math.round(sweep * 1e6) / 1e6} 360" transform="rotate(135 ${centre} ${centre})"></circle>`
+  return `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${arc('dk', SWEEP)}${arc('dv', SWEEP * held)}${inside}</svg>`
 }
 
 export const WEB_REMOTE_DIAL_STYLE = [
@@ -29,31 +36,45 @@ export const WEB_REMOTE_DIAL_STYLE = [
   '.dl .o{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--text)}',
 ].join('')
 
-/*
- * `dpos` is a value's place along the travel and `dval` the value at a place;
- * `ddraw` shows a value on the ring and `dial` wires one up. They expect the
- * page's `q`, `show`, `slide`, `send` and `busy`, and for a log Dial
- * (`data-g`) `lp` and `lv` from `RANGE_SCALE_LOG_JS`.
+/**
+ * `dpos(c, x)`: a value's place along its control's travel, 0 to 1. With a
+ * log control (`data-g`) the page also carries `RANGE_SCALE_LOG_JS`.
  */
-export const WEB_REMOTE_DIAL_JS = [
-  'function dpos(c,x){if(c.dataset.g)return lp(c,x);var lo=+c.dataset.min,hi=+c.dataset.max;',
-  'return hi>lo?Math.min(1,Math.max(0,(x-lo)/(hi-lo))):0;}',
-  'function dval(c,p){p=Math.min(1,Math.max(0,p));if(c.dataset.g)return lv(c,p);',
-  'var lo=+c.dataset.min;return lo+p*(+c.dataset.max-lo);}',
-  `function ddraw(c,x){c.querySelector('.dv').setAttribute('stroke-dasharray',${SWEEP}*dpos(c,+x)+' 360');`,
-  "c.querySelector('[role=slider]').setAttribute('aria-valuenow',(+x).toFixed(+c.dataset.d));}",
-  'function dial(c,i,el){var d=null;',
-  "el.addEventListener('pointerdown',function(e){if(d||e.button)return;el.setPointerCapture(e.pointerId);",
-  'busy[i]=1;d={id:e.pointerId,y:e.clientY,p:dpos(c,+c.dataset.v),v:q(c,c.dataset.v),moved:false};});',
-  // A tap or sideways jitter writes nothing: it would put a value the board
-  // has since changed back again.
-  "el.addEventListener('pointermove',function(e){if(!d||e.pointerId!==d.id)return;",
-  `var x=q(c,dval(c,d.p-(e.clientY-d.y)/${TRAVEL_PX}));if(x!==d.v)d.moved=true;if(d.moved)slide(c,i,x);});`,
-  "['pointerup','pointercancel','lostpointercapture'].forEach(function(n){el.addEventListener(n,function(e){",
-  'if(!d||e.pointerId!==d.id)return;var moved=d.moved;d=null;delete busy[i];if(moved)send(i,+c.dataset.v);});});',
-  "el.addEventListener('keydown',function(e){var k=e.key,x=+c.dataset.v,s=+c.dataset.step;",
-  "if(k==='ArrowUp'||k==='ArrowRight')x+=s;else if(k==='ArrowDown'||k==='ArrowLeft')x-=s;",
-  "else if(k==='Home')x=+c.dataset.min;else if(k==='End')x=+c.dataset.max;else return;",
-  'e.preventDefault();x=q(c,x);show(c,x);send(i,x);});',
-  "el.addEventListener('contextmenu',function(e){e.preventDefault();});}",
-].join('\n')
+export function webRemotePositionJs(log: boolean): string {
+  return [
+    `function dpos(c,x){${log ? 'if(c.dataset.g)return lp(c,x);' : ''}var lo=+c.dataset.min,hi=+c.dataset.max;`,
+    'return hi>lo?Math.min(1,Math.max(0,(x-lo)/(hi-lo))):0;}',
+  ].join('\n')
+}
+
+/**
+ * `dval` is the value at a place along the travel, `ddraw` shows a value on
+ * the ring and `dial` wires one up. They expect `dpos` and the page's `q`,
+ * `show`, `slide`, `send` and `busy`; `log` is whether a Dial on the page is.
+ *
+ * With `endable` the page can end a drag under the finger by clearing its
+ * `busy`: the rest of that touch then does nothing.
+ */
+export function webRemoteDialJs(log: boolean, endable = false): string {
+  const held = endable ? '(d&&(busy[i]||(d=null)))' : 'd'
+  return [
+    `function dval(c,p){p=Math.min(1,Math.max(0,p));${log ? 'if(c.dataset.g)return lv(c,p);' : ''}`,
+    'var lo=+c.dataset.min;return lo+p*(+c.dataset.max-lo);}',
+    `function ddraw(c,x){c.querySelector('.dv').setAttribute('stroke-dasharray',${SWEEP}*dpos(c,+x)+' 360');`,
+    "c.querySelector('[role=slider]').setAttribute('aria-valuenow',(+x).toFixed(+c.dataset.d));}",
+    'function dial(c,i,el){var d=null;',
+    `el.addEventListener('pointerdown',function(e){if(${held}||e.button)return;el.setPointerCapture(e.pointerId);`,
+    'busy[i]=1;d={id:e.pointerId,y:e.clientY,p:dpos(c,+c.dataset.v),v:q(c,c.dataset.v),moved:false};});',
+    // A tap or sideways jitter writes nothing: it would put a value the board
+    // has since changed back again.
+    `el.addEventListener('pointermove',function(e){if(!${held}||e.pointerId!==d.id)return;`,
+    `var x=q(c,dval(c,d.p-(e.clientY-d.y)/${TRAVEL_PX}));if(x!==d.v)d.moved=true;if(d.moved)slide(c,i,x);});`,
+    "['pointerup','pointercancel','lostpointercapture'].forEach(function(n){el.addEventListener(n,function(e){",
+    `if(!${held}||e.pointerId!==d.id)return;var moved=d.moved;d=null;delete busy[i];if(moved)send(i,+c.dataset.v);});});`,
+    "el.addEventListener('keydown',function(e){var k=e.key,x=+c.dataset.v,s=+c.dataset.step;",
+    "if(k==='ArrowUp'||k==='ArrowRight')x+=s;else if(k==='ArrowDown'||k==='ArrowLeft')x-=s;",
+    "else if(k==='Home')x=+c.dataset.min;else if(k==='End')x=+c.dataset.max;else return;",
+    'e.preventDefault();x=q(c,x);show(c,x);send(i,x);});',
+    "el.addEventListener('contextmenu',function(e){e.preventDefault();});}",
+  ].join('\n')
+}

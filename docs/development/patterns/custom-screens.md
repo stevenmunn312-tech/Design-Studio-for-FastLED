@@ -83,6 +83,13 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   `DisplayWidgetPreview`'s `phone` flag draws in `--font-phone` with no
   `displayPanelText`. A page's label is stored trimmed, so its field keeps the
   typed text until it is left.
+- **The served page is a second renderer** (`src/state/peripherals/phonePage/`),
+  HTML from the same geometry helpers as `DisplayWidgetPreview`: a change to how
+  a widget draws there needs its twin in `phoneWidgetHtml.ts`. Each builder
+  names the `PhonePagePart`s it used and the page carries style and script for
+  those only. `phonePageScript.ts` heads with its rules for sending, late
+  replies, hiding and reloading; a new control type must go through its `send`
+  and mark `busy` while held.
 - **Page designs stay in the main graph.** `createGroup` leaves a designed
   remote behind as it leaves hardware, and `splitGroupSelection` reports it.
   Anything putting nodes into a group or a shared pattern (paste, pattern

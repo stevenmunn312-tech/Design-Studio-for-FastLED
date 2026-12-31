@@ -27,37 +27,11 @@ import {
   webRemoteStateRange,
   webRemoteTitle,
 } from './webRemote'
-import { WEB_REMOTE_DIAL_JS, WEB_REMOTE_DIAL_STYLE, webRemoteDialSvg } from './webRemoteDialJs'
+import { WEB_REMOTE_DIAL_STYLE, webRemoteDialJs, webRemoteDialSvg, webRemotePositionJs } from './webRemoteDialJs'
+import { decimals, escapeHtml, num, startNumber, WEB_REMOTE_QUANTIZE_JS } from './webRemotePageText'
+import { phonePageHtml, type PhonePageDesign } from './phonePage/phonePageHtml'
 import { displayPickerTone } from '../displays/displayRegistry'
 import { logTravelPosition, rangePosition, RANGE_SCALE_LOG_JS, RANGE_TRAVEL_STEPS } from '../rangeScale'
-
-/** HTML text or a double-quoted attribute value. */
-export function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-/** A finite number as page text; anything else as 0. */
-function num(value: unknown): string {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return '0'
-  return String(Math.round(n * 1e6) / 1e6)
-}
-
-/** Decimal places worth showing for a step: its own, at most four. */
-function decimals(step: number): number {
-  const fraction = num(step).split('.')[1] ?? ''
-  return Math.min(4, fraction.length)
-}
-
-function startNumber(control: WebRemoteControl): number {
-  const start = webRemoteStartState(control)
-  return typeof start === 'boolean' ? (start ? 1 : 0) : typeof start === 'number' ? start : 0
-}
 
 function controlHtml(control: WebRemoteControl, index: number): string {
   const kind = webRemoteControlKind(control.type)
@@ -169,6 +143,7 @@ function pageScript(controls: readonly WebRemoteControl[]): string {
   const dial = controls.some((control) => control.type === 'Dial')
   const isLog = (control: WebRemoteControl) => webRemoteStateRange(control).scale === 'log'
   const log = controls.some(isLog)
+  const logDial = controls.some((control) => control.type === 'Dial' && isLog(control))
   // A Dial has no range input, so only a log slider reads its input as travel.
   const logInput = controls.some((control) => control.type !== 'Dial' && isLog(control))
   const read = logInput ? 'rv(c,r)' : 'r.value'
@@ -177,11 +152,10 @@ function pageScript(controls: readonly WebRemoteControl[]): string {
     '(function(){',
     "var E=location.protocol==='about:',st=document.getElementById('st'),",
     "cs=[].slice.call(document.querySelectorAll('.c')),busy={},beat={};",
-    'function q(c,x){var lo=+c.dataset.min,hi=+c.dataset.max,s=+c.dataset.step;x=+x;if(!isFinite(x))x=lo;',
-    'x=Math.min(hi,Math.max(lo,x));if(s>0)x=lo+Math.round((x-lo)/s)*s;return Math.min(hi,Math.max(lo,Math.round(x*1e6)/1e6));}',
+    WEB_REMOTE_QUANTIZE_JS,
     ...(log ? [RANGE_SCALE_LOG_JS] : []),
     ...(logInput ? [`function rv(c,r){return c.dataset.g?lv(c,r.value/${RANGE_TRAVEL_STEPS}):r.value;}`] : []),
-    ...(dial ? [WEB_REMOTE_DIAL_JS] : []),
+    ...(dial ? [webRemotePositionJs(logDial), webRemoteDialJs(logDial)] : []),
     'function fmt(c,x){return (+x).toFixed(+c.dataset.d);}',
     'function hsv(h,s,v){h=((h%360)+360)%360/60;v=Math.min(1,Math.max(0,v));var k=v*Math.min(1,Math.max(0,s)),',
     'x=k*(1-Math.abs(h%2-1)),i=Math.floor(h),r=[[k,x,0],[x,k,0],[0,k,x],[0,x,k],[x,0,k],[k,0,x]][i]||[k,0,x],m=v-k;',
@@ -236,8 +210,16 @@ function pageScript(controls: readonly WebRemoteControl[]): string {
 /**
  * The whole page for a remote's controls, as the board serves it and the
  * phone preview shows it. Pure: the same controls give the same bytes.
+ *
+ * With a design it is the page drawn in the screen designer (`phonePage/`),
+ * and its state messages are a `PhoneState` rather than an array.
  */
-export function webRemotePageHtml(title: unknown, controls: readonly WebRemoteControl[]): string {
+export function webRemotePageHtml(
+  title: unknown,
+  controls: readonly WebRemoteControl[],
+  design?: PhonePageDesign,
+): string {
+  if (design) return phonePageHtml(title, controls, design)
   const heading = escapeHtml(webRemoteTitle(title))
   const body = controls.length > 0
     ? controls.map(controlHtml).join('\n')

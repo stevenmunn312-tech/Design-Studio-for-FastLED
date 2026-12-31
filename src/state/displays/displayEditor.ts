@@ -11,7 +11,6 @@ import {
   type DisplayScreen,
   type DisplayDocument,
   type DisplayOrientation,
-  type DisplayTheme,
   type DisplayWidget,
   type DisplayWidgetType,
   type PlacedDisplayWidget,
@@ -39,11 +38,14 @@ import {
   type DisplayClass,
 } from './displayRegistry'
 import { DISPLAY_WIDGET_TEXT_INSET_PX, displayWidgetTextTokens, resolveDisplayThemeTokens } from './displayTheme'
+import { displayContainerInnerBounds } from './displayContainerClip'
 import { canonicalDisplayTemplateBounds } from './displayTemplates'
 import { displayPxToMm, type DisplayDensityLimits } from './displayDensity'
 import { displayWidgetTextSizes } from './customDisplayResources'
 import { formatNumberText, normalizeNumberFormat } from './displayText'
 import { displayLabelLayout, displayTextExtent, montserratFace, montserratTextWidth, montserratWidestDigit } from './displayTextExtent'
+
+export { displayContainerInnerBounds }
 
 /**
  * Run a geometry pass over the screen, leaving anything not on it untouched.
@@ -590,21 +592,6 @@ export function duplicateDisplayWidgets(
 ): { document: DisplayDocument; widgetIds: string[] } {
   const ids = new Set(widgetIds)
   return pasteDisplayWidgets(document, document.widgets.filter((widget) => ids.has(widget.id)))
-}
-
-/**
- * The pixels inside a Container's border that its children are drawn in:
- * LVGL's content area for an object with no padding, below any caption.
- */
-export function displayContainerInnerBounds(container: PlacedDisplayWidget, theme: DisplayTheme): DisplayBounds {
-  const box = displayWidgetContentBounds(container, displayWidgetTextTokens(container, theme).fontSize)
-  const border = resolveDisplayThemeTokens(theme).borderWidth
-  return {
-    x: box.x + border,
-    y: box.y + border,
-    width: Math.max(0, box.width - 2 * border),
-    height: Math.max(0, box.height - 2 * border),
-  }
 }
 
 function boundsContain(outer: DisplayBounds, inner: DisplayBounds): boolean {
