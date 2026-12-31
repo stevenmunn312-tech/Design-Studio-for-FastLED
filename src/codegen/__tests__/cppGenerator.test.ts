@@ -1378,7 +1378,7 @@ describe('generateCpp', () => {
     expect(cpp).toContain('#define SS       2')
     expect(cpp).toContain('#define PANEL_W  16')
     expect(cpp).toContain('#define PANEL_LEDS (PANEL_W * PANEL_H)')
-    expect(cpp).toContain('#define WIDTH    (PANEL_W * SS)')
+    expect(cpp).toMatch(/#define WIDTH {4}\d+ +\/\/ render size: SS x the panel/)
     expect(cpp).toContain('CRGB leds[PANEL_LEDS];')
     expect(cpp).toContain('FastLED.addLeds<WS2812B, DATA_PIN, GRB>(leds, PANEL_LEDS)')
     // Block-average downscale into the physical LED index.

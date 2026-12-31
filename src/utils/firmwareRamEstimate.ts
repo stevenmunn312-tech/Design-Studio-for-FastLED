@@ -758,6 +758,11 @@ export function estimateFirmwareRam(
 
   const radioBytes = boardLinkRadioBytes(nodes)
 
+  // A slideshow composes in a canvas of its own, which render resolution
+  // sizes apart from the LEDs. FastLED never sends it, but it stays internal.
+  const scaledOutput = outputs.length === 1 && [wantsSupersample, renderScaleHalf].some((asks) => asks(outputs[0].data.properties as Record<string, unknown>))
+  if (scaledOutput && nodes.some((node) => node.data.nodeType === 'PatternSlideshow')) statefulBytes += w * h * 3
+
   const ledsArrayBytes = ledCount * 3
   const usesPsram = controllerSettings(nodes).usePsram
   if (!usesPsram) statefulBytes += feedbackBytes

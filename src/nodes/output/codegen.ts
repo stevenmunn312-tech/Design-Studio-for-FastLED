@@ -31,7 +31,7 @@ import {
 import {
   hub75OutputRuntimeCpp, ledOutputGammaExpr, ledOutputGammaPixelCpp, ledOutputRuntimeCpp,
 } from '../../codegen/output/ledOutputRuntimeCpp'
-import { renderScaleUpscaleCpp, upscaleIsQuarter } from '../../codegen/output/renderScaleCpp'
+import { renderScaleUpscaleCpp, supersampleDownscaleCpp, upscaleIsQuarter } from '../../codegen/output/renderScaleCpp'
 import { halfDim } from '../../state/output/renderScale'
 import { SHAPE_COUNT_MACRO, shapeCopyCpp, shapeTableName } from '../../codegen/output/shapeMapCpp'
 import { playerControlsServiceCpp, designControlBundleEmit, ledOutputLatchCpp } from '../../codegen/player/playerControlsCpp'
@@ -1034,15 +1034,9 @@ export const OUTPUT_EMITTERS: NodeEmitters = {
       })) ln(line)
     } else if (ss) {
       // Average each SS×SS block of the render buffer into one physical LED.
-      const dst = xyTable ? 'XY(_x, _y)' : `_y * PANEL_W + _x`
-      ln(`  for (int _y = 0; _y < PANEL_H; _y++) for (int _x = 0; _x < PANEL_W; _x++) {`)
-      ln(`    uint16_t _r = 0, _g = 0, _b = 0;`)
-      ln(`    for (int _sy = 0; _sy < SS; _sy++) for (int _sx = 0; _sx < SS; _sx++) {`)
-      ln(`      CRGB _c = ${src}[(_y * SS + _sy) * WIDTH + (_x * SS + _sx)];`)
-      ln(`      _r += _c.r; _g += _c.g; _b += _c.b;`)
-      ln(`    }`)
-      ln(`    leds[${dst}] = CRGB(_r / (SS * SS), _g / (SS * SS), _b / (SS * SS));`)
-      ln(`  }`)
+      for (const line of supersampleDownscaleCpp({
+        src, leds: 'leds', dstIndex: xyTable ? 'XY(_x, _y)' : '_y * PANEL_W + _x',
+      })) ln(line)
     } else if (xyTable) {
       ln(`  for (int _y = 0; _y < HEIGHT; _y++) for (int _x = 0; _x < WIDTH; _x++) leds[XY(_x, _y)] = ${src}[_y * WIDTH + _x];`)
     } else if (src !== `buf_${aliasedTerminalId()}`) {

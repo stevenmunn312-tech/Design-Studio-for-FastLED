@@ -119,6 +119,7 @@ import {
 } from '../state/output/outputRouting'
 import { outputForm, isLinearForm, outputCanvasDims, outputLedTotal } from '../state/output/ledOutputForm'
 import { halfDim, renderScaleHalf, wantsSupersample } from '../state/output/renderScale'
+import { renderScaleDefinesCpp } from './output/renderScaleCpp'
 import { SHAPE_COUNT_MACRO, shapeCountDefineCpp, shapeMapFor, shapeTableCpp, shapeTableName } from './output/shapeMapCpp'
 import { selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import {
@@ -1258,21 +1259,8 @@ export function generateCpp(
   if (emitRtcHelpers) lines.push(RTC_CPP_FORWARD)
   lines.push(...environmentSensorForwardsCpp(environmentSensors.map((n) => n.data.properties as Record<string, unknown>)))
   lines.push(``)
-  if (ss) {
-    lines.push(`#define SS       ${supersample}          // supersample factor: render at SS×, downscale`)
-    lines.push(`#define PANEL_W  ${width}`)
-    lines.push(`#define PANEL_H  ${height}`)
-    lines.push(`#define PANEL_LEDS (PANEL_W * PANEL_H)   // physical LED count`)
-    lines.push(`#define WIDTH    (PANEL_W * SS)`)
-    lines.push(`#define HEIGHT   (PANEL_H * SS)`)
-    lines.push(`#define NUM_LEDS (WIDTH * HEIGHT)        // render-buffer resolution`)
-  } else if (rs) {
-    lines.push(`#define PANEL_W  ${width}`)
-    lines.push(`#define PANEL_H  ${height}`)
-    lines.push(`#define PANEL_LEDS (PANEL_W * PANEL_H)   // physical LED count`)
-    lines.push(`#define WIDTH    ${renderW}             // render size: half the panel, upscaled at the output`)
-    lines.push(`#define HEIGHT   ${renderH}`)
-    lines.push(`#define NUM_LEDS (WIDTH * HEIGHT)        // render-buffer resolution`)
+  if (split) {
+    lines.push(...renderScaleDefinesCpp({ supersample: ss, panelW: width, panelH: height, renderW, renderH }))
   } else {
     lines.push(`#define WIDTH    ${width}`)
     lines.push(`#define HEIGHT   ${height}`)

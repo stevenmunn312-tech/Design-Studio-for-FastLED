@@ -289,6 +289,66 @@ export function audioFeatureEdgesCpp(f: AudioFeatures): string[] {
   ]
 }
 
+/**
+ * Values the analysis task publishes: `_liveBass` for `_audioBass`, and so on.
+ * The loop copies them once a frame, so a frame reads one steady set and a
+ * show can silence its patterns while the task goes on writing. The event
+ * counters, the capture inputs and the source switch are shared as they are.
+ */
+const LIVE_VALUE = /\b_audio(?!Processor\b|Input\b|Capture\b|Source)([A-Z]\w*)\b(?<!Count)/g
+const toLive = (lines: readonly string[]): string[] => lines.map((line) => line.replace(LIVE_VALUE, '_live$1'))
+const liveNames = (lines: readonly string[]): string[] =>
+  [...new Set(lines.flatMap((line) => [...line.matchAll(/\b_live([A-Z]\w*)\b/g)].map((match) => match[1])))]
+const LIVE_BOOL = /^(?:Vibe\w+Spike|Building|TempoStable|KeyMinor)$/
+const LIVE_INT = /^(?:BeatNumber|KeyRoot)$/
+const liveDeclarationCpp = (name: string): string => name === 'Spectrum' ? 'static float _liveSpectrum[32];'
+  : LIVE_BOOL.test(name) ? `static bool _live${name} = false;`
+    : LIVE_INT.test(name) ? `static int _live${name} = 0;`
+      : `static float _live${name} = ${name === 'Bpm' ? '120.0f' : '0.0f'};`
+const liveCopyCpp = (name: string): string => name === 'Spectrum'
+  ? '  for (int i = 0; i < 32; ++i) _audioSpectrum[i] = _liveSpectrum[i];'
+  : `  _audio${name} = _live${name};`
+
+/** The loop's side of ending the analysis task before a wireless update writes
+ *  flash: ask, then wait for the task to close its inputs. */
+export const AUDIO_ANALYSIS_STOP_CPP: readonly string[] = [
+  '_audioStop = true;',
+  'for (uint32_t from = millis(); _audioStop && millis() - from < 1000u;) delay(5);',
+]
+
+/** Pitch and Waveform run in the loop on a copy of the newest block, because
+ *  the analysis task replaces the processor's own sample mid-read. */
+const LIVE_SAMPLE_CPP: readonly string[] = [
+  '#define LIVE_BLOCK_SAMPLES 512',
+  'static portMUX_TYPE _liveBlockMux = portMUX_INITIALIZER_UNLOCKED;',
+  'static int16_t _liveBlock[LIVE_BLOCK_SAMPLES];',
+  'static uint32_t _liveBlockStamp = 0;  // under _liveBlockMux',
+  'static const fl::audio::Sample& _liveSample() {',
+  '  static int16_t pcm[LIVE_BLOCK_SAMPLES];',
+  '  static fl::audio::Sample copy;',
+  '  static uint32_t copied = 0;',
+  '  portENTER_CRITICAL(&_liveBlockMux);',
+  '  uint32_t stamp = _liveBlockStamp;',
+  '  if (stamp != copied) memcpy(pcm, _liveBlock, sizeof(pcm));',
+  '  portEXIT_CRITICAL(&_liveBlockMux);',
+  '  if (stamp != copied) {',
+  '    copied = stamp;',
+  '    copy = fl::audio::Sample(fl::span<const fl::i16>(pcm, LIVE_BLOCK_SAMPLES), stamp);',
+  '  }',
+  '  return copy;',
+  '}',
+]
+const LIVE_SAMPLE_PUBLISH_CPP: readonly string[] = [
+  '  {',
+  '    const auto& pcm = _audioProcessor->getSample().pcm();',
+  '    const size_t n = pcm.size() < LIVE_BLOCK_SAMPLES ? pcm.size() : LIVE_BLOCK_SAMPLES;',
+  '    portENTER_CRITICAL(&_liveBlockMux);',
+  '    for (size_t i = 0; i < LIVE_BLOCK_SAMPLES; ++i) _liveBlock[i] = i < n ? pcm[i] : 0;',
+  '    _liveBlockStamp = millis();',
+  '    portEXIT_CRITICAL(&_liveBlockMux);',
+  '  }',
+]
+
 // FastLED 3.10.3+ owns the live I2S microphone pipeline: capture, signal
 // conditioning, shared FFT, adaptive frequency-band normalization, equalizer,
 // and beat detection. Studio keeps the small _audio* global interface used by
@@ -315,6 +375,10 @@ function audioEngineCpp(
   waveform = false,
   loudness = false,
   switched: CaptureSwitch | null = null,
+  /** Analyse in a task on core 0 rather than in the LED loop (dual-core ESP32). */
+  ownCore = false,
+  /** A wireless update stops that task before it writes flash. */
+  stoppable = false,
 ): string[] {
   const audioChannel = channel === 'Right'
     ? 'fl::audio::AudioChannel::Right'
@@ -338,6 +402,19 @@ function audioEngineCpp(
         `  for (int i = 0; i < AUDIO_SOURCE_COUNT; ++i) if (_audioCapture[i]) _audioCapture[i]->start();`,
         CREATE_AUDIO_PROCESSOR_CPP,
       ]
+    : ownCore
+    ? [
+        // Not FastLED.add(): that pumps the input from a scheduler the loop runs.
+        ...(source === 'line-in'
+          ? ['  _lineInput = fl::make_shared<StudioPcm1802Input>();', '  _audioInput = _lineInput;']
+          : sph0645
+            ? ['  _audioInput = fl::make_shared<StudioSph0645Input>();']
+            : [`  auto config = fl::audio::Config::${micModule?.factory}(MIC_WS, MIC_SD, MIC_SCK, ${audioChannel});`,
+               '  _audioInput = fl::audio::IInput::create(config);']),
+        '  if (!_audioInput) return;',
+        '  _audioInput->start();',
+        CREATE_AUDIO_PROCESSOR_CPP,
+      ]
     : source === 'line-in'
     ? [
         '  _lineInput = fl::make_shared<StudioPcm1802Input>();',
@@ -356,6 +433,100 @@ function audioEngineCpp(
   // nothing in the signal — said here rather than left to be discovered by
   // comparing two sketches.
   const features: AudioFeatures = { vibe, structure, pitch, waveform, loudness }
+  const levelReads = [
+    '  _audioBass = _audioProcessor->getBassLevel();',
+    '  _audioMids = _audioProcessor->getMidLevel();',
+    '  _audioTreble = _audioProcessor->getTrebleLevel();',
+    ...(switched && lineInLevels ? [
+      `  if (_audioSourceKind[source] == AUDIO_SOURCE_LINE_IN) {`,
+      '    _audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;',
+      '    _audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;',
+      ...(features.loudness ? [`    ${captureLoudnessCpp()}`] : []),
+      '  } else {',
+      '    _audioLeftLevel = _audioRightLevel = max(_audioBass, max(_audioMids, _audioTreble));',
+      // The microphone's Loudness is its chunk RMS here too, not the band peak.
+      ...(features.loudness ? MIC_LOUDNESS_CPP.map((line) => `  ${line}`) : []),
+      '  }',
+    ] : source === 'line-in' && !switched ? [
+      '  _audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;',
+      '  _audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;',
+      ...(features.loudness ? [`  ${captureLoudnessCpp()}`] : []),
+    ] : [
+      '  // A one-channel microphone intentionally drives both VU channels.',
+      '  _audioLeftLevel = _audioRightLevel = max(_audioBass, max(_audioMids, _audioTreble));',
+      ...(features.loudness ? MIC_LOUDNESS_CPP : []),
+    ]),
+    '  _audioBpm = _audioProcessor->getBPM();',
+  ]
+  const confidenceRead = '  _audioBeatConfidence = _audioProcessor->getBeatConfidence();'
+  const spectrumRead = [
+    '  // FastLED Equalizer exposes 16 normalized bins. Duplicate each into the',
+    '  // established 32-slot Studio spectrum so existing generated nodes retain',
+    '  // their low/mid/high index ranges without maintaining a second FFT.',
+    '  for (int i = 0; i < 32; ++i) _audioSpectrum[i] = _audioProcessor->getEqBin(i >> 1);',
+  ]
+  // On its own core, everything read from the processor is read by the task,
+  // and the callbacks' flags land beside those values.
+  const featureSetup = ownCore ? toLive(audioFeatureSetupCpp(features)) : audioFeatureSetupCpp(features)
+  const taskReads = ownCore
+    ? toLive([...levelReads, ...audioFeatureReadCpp(features), confidenceRead, ...spectrumRead])
+    : []
+  const published = liveNames([...taskReads, ...featureSetup])
+  const copiesBlock = ownCore && (pitch || waveform)
+  const applySource = [
+    '  uint8_t source = _audioSourceActive;',
+    '  if (source != _audioSourceApplied) {',
+    '    _audioSourceApply(source);',
+    '    _audioSourceApplied = source;',
+    '  }',
+  ]
+  const indented = (lines: readonly string[], by: string) => lines.map((line) => by + line)
+  const publish = [...taskReads, ...(copiesBlock ? LIVE_SAMPLE_PUBLISH_CPP : [])]
+  const stopInputs = switched
+    ? 'for (auto& input : _audioCapture) if (input) input->stop();'
+    : '_audioInput->stop();'
+  const analysisTask = ownCore ? [
+    '',
+    ...(stoppable ? ['static volatile bool _audioStop = false;   // set by the loop, cleared once the task has ended'] : []),
+    '// FastLED\'s Processor takes about 10 ms for each 11.6 ms block with every',
+    '// detector on. In the LED loop that left a show of audio patterns at 10 fps,',
+    '// so it runs here, on the core the loop does not use. After setup only this',
+    '// task calls the processor; updateAudio() copies what it publishes.',
+    'static void _audioAnalysisLoop(void *) {',
+    '  uint8_t unrested = 0;',
+    '  for (;;) {',
+    ...(stoppable ? [`    if (_audioStop) { ${stopInputs} _audioStop = false; vTaskDelete(nullptr); }`] : []),
+    '    bool heard = false;',
+    ...(switched ? [
+      ...indented(applySource, '  '),
+      '    // Every input is drained, so the one switched to next starts on fresh',
+      '    // audio; only the active one reaches the processor, a block at a time.',
+      '    for (int i = 0; i < AUDIO_SOURCE_COUNT; ++i) {',
+      '      if (!_audioCapture[i]) continue;',
+      '      for (int n = 0; n < 8; ++n) {',
+      '        fl::audio::Sample sample = _audioCapture[i]->read();',
+      '        if (!sample.isValid()) break;',
+      '        if (i == source) { _audioProcessor->update(sample); heard = true; break; }',
+      '      }',
+      '    }',
+      '    if (heard) {',
+    ] : [
+      '    fl::audio::Sample sample = _audioInput->read();',
+      '    if (sample.isValid()) {',
+      '      heard = true;',
+      '      _audioProcessor->update(sample);',
+    ]),
+    ...indented(publish, '    '),
+    '    }',
+    '    // Rest once caught up. A busy show barely keeps pace, and a rest after',
+    '    // every block would drop audio, but the idle task on this core has to',
+    '    // run now and then to feed the watchdog.',
+    '    if (heard && ++unrested < 8) continue;',
+    '    unrested = 0;',
+    '    vTaskDelay(1);',
+    '  }',
+    '}',
+  ] : []
   const profileApplies = (backend === 'fastled-esp32' || backend === 'fastled-teensy') && !sph0645
   return [
     `// ── FastLED ${switched ? 'switchable' : source === 'line-in' ? 'PCM1802 line-in' : micModule?.label} audio reactivity ─────────────────────────────────`,
@@ -393,7 +564,11 @@ function audioEngineCpp(
       ...audioSourceApplyCpp(switched.sources),
       ...(switched.drive === 'position' ? AUDIO_SOURCE_POSITION_CPP : []),
     ] : []),
-    ...audioFeatureHelpersCpp(features),
+    ...(ownCore && !switched ? ['static fl::shared_ptr<fl::audio::IInput> _audioInput;'] : []),
+    ...published.map(liveDeclarationCpp),
+    ...(copiesBlock ? LIVE_SAMPLE_CPP : []),
+    ...audioFeatureHelpersCpp(features, copiesBlock ? '_liveSample()' : undefined),
+    ...analysisTask,
     '',
     'void setupAudio() {',
     '#if MIC_DEBUG',
@@ -404,7 +579,11 @@ function audioEngineCpp(
     ...(switched ? [
       '  _audioSourceApply(_audioSourceActive);',
       '  _audioSourceApplied = _audioSourceActive;',
-    ] : ['  _audioProcessor->setGain(MIC_GAIN);']),
+    ] : [
+      '  _audioProcessor->setGain(MIC_GAIN);',
+      ...(ownCore && source === 'microphone' && !sph0645
+        ? [`  _audioProcessor->setMicProfile(fl::audio::MicProfile::${micModule?.profile ?? 'None'});`] : []),
+    ]),
     ...(noiseGate === MIC_DEFAULTS.noiseGate || switched ? [] : [
       '  // Noise gate from the input node; FastLED applies it before MIC_GAIN.',
       '  fl::audio::SignalConditionerConfig conditioner;',
@@ -414,13 +593,14 @@ function audioEngineCpp(
     ]),
     '  _audioProcessor->onBeat([] { _audioBeatCount = _audioBeatCount + 1; });',
     '  // Processor detectors are lazy. Register every detector whose values the',
-    '  // generated graph polls before the auto-pumped input processes its first block.',
+    '  // generated graph polls before the first block is processed.',
     '  (void)_audioProcessor->getBassLevel();',
     '  (void)_audioProcessor->getMidLevel();',
     '  (void)_audioProcessor->getTrebleLevel();',
     '  (void)_audioProcessor->getBPM();',
     '  (void)_audioProcessor->getEqBin(0);',
-    ...audioFeatureSetupCpp(features),
+    ...featureSetup,
+    ...(ownCore ? ['  xTaskCreatePinnedToCore(_audioAnalysisLoop, "audioAnalysis", 8192, nullptr, 1, nullptr, 0);'] : []),
     '}',
     '',
     'void updateAudio() {',
@@ -434,12 +614,8 @@ function audioEngineCpp(
     '    for (int i = 0; i < 32; ++i) _audioSpectrum[i] = 0.0f;',
     '    return;',
     '  }',
-    ...(switched ? [
-      '  uint8_t source = _audioSourceActive;',
-      '  if (source != _audioSourceApplied) {',
-      '    _audioSourceApply(source);',
-      '    _audioSourceApplied = source;',
-      '  }',
+    ...(ownCore ? published.map(liveCopyCpp) : switched ? [
+      ...applySource,
       '  // Every input is drained each frame, so the one switched to next starts',
       '  // on fresh audio; only the active one reaches the processor.',
       '  for (int i = 0; i < AUDIO_SOURCE_COUNT; ++i) {',
@@ -457,38 +633,11 @@ function audioEngineCpp(
       '  // below stays at zero, however loud the room is.',
       '  fl::task::run(0);',
     ]),
-    '  _audioBass = _audioProcessor->getBassLevel();',
-    '  _audioMids = _audioProcessor->getMidLevel();',
-    '  _audioTreble = _audioProcessor->getTrebleLevel();',
-    ...(switched && lineInLevels ? [
-      `  if (_audioSourceKind[source] == AUDIO_SOURCE_LINE_IN) {`,
-      '    _audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;',
-      '    _audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;',
-      ...(features.loudness ? [`    ${captureLoudnessCpp()}`] : []),
-      '  } else {',
-      '    _audioLeftLevel = _audioRightLevel = max(_audioBass, max(_audioMids, _audioTreble));',
-      // The microphone's Loudness is its chunk RMS here too, not the band peak.
-      ...(features.loudness ? MIC_LOUDNESS_CPP.map((line) => `  ${line}`) : []),
-      '  }',
-    ] : source === 'line-in' && !switched ? [
-      '  _audioLeftLevel = _lineInput ? _lineInput->leftLevel() : 0.0f;',
-      '  _audioRightLevel = _lineInput ? _lineInput->rightLevel() : 0.0f;',
-      ...(features.loudness ? [`  ${captureLoudnessCpp()}`] : []),
-    ] : [
-      '  // A one-channel microphone intentionally drives both VU channels.',
-      '  _audioLeftLevel = _audioRightLevel = max(_audioBass, max(_audioMids, _audioTreble));',
-      ...(features.loudness ? MIC_LOUDNESS_CPP : []),
-    ]),
-    '  _audioBpm = _audioProcessor->getBPM();',
-    ...audioFeatureUpdateCpp(features),
+    ...(ownCore ? audioFeatureEdgesCpp(features) : [...levelReads, ...audioFeatureUpdateCpp(features)]),
     '  uint32_t beatCount = _audioBeatCount;',
     '  _audioBeat = beatCount != _audioBeatSeen;',
     '  _audioBeatSeen = beatCount;',
-    '  _audioBeatConfidence = _audioProcessor->getBeatConfidence();',
-    '  // FastLED Equalizer exposes 16 normalized bins. Duplicate each into the',
-    '  // established 32-slot Studio spectrum so existing generated nodes retain',
-    '  // their low/mid/high index ranges without maintaining a second FFT.',
-    '  for (int i = 0; i < 32; ++i) _audioSpectrum[i] = _audioProcessor->getEqBin(i >> 1);',
+    ...(ownCore ? [] : [confidenceRead, ...spectrumRead]),
     '#if MIC_DEBUG',
     '  static uint32_t _dbgLast = 0;',
     '  if (millis() - _dbgLast >= 100) {',
@@ -982,6 +1131,9 @@ export function audioCaptureAdapterCpp(
   ]
 }
 
+/** ESP32 chips with a second core to analyse audio on. */
+const DUAL_CORE_FAMILIES: ReadonlySet<string> = new Set(['esp32', 'esp32-s3', 'esp32-p4'])
+
 /**
  * The on-device FastLED audio processor for a graph that
  * contains an Audio capability backed by a physical capture provider, so a
@@ -995,7 +1147,9 @@ export function audioEngineForGraph(
   capabilityNodes: StudioNode[] = nodes,
   groups: GroupRegistry = {},
   edges: readonly StudioEdge[] = [],
-): { include: string; code: string[]; fqbn: string; backend: MicFirmwareBackend; switched?: CaptureSwitch } | null {
+  /** `ownCore` analyses off the LED loop where the board has a second core. */
+  opts: { ownCore?: boolean; stoppable?: boolean } = {},
+): { include: string; code: string[]; fqbn: string; backend: MicFirmwareBackend; ownCore: boolean; switched?: CaptureSwitch } | null {
   const capabilitySource = nodes
     .filter((node) => node.data.nodeType === 'Audio')
     .map((node) => resolveAudioCapabilitySource(capabilityNodes, (node.data.properties as Record<string, unknown>).sourceId)?.node)
@@ -1003,9 +1157,12 @@ export function audioEngineForGraph(
   const sourceNode = capabilitySource
   // The Board node is the sole target authority. MatrixOutput's legacy board
   // field and the upload store are intentionally not consulted here.
-  const fqbn = micFqbnForBoardProfile(selectedPhysicalBoardProfile(capabilityNodes))
+  const profile = selectedPhysicalBoardProfile(capabilityNodes)
+  const fqbn = micFqbnForBoardProfile(profile)
   const backend = fqbn ? micFirmwareBackendForBoard(fqbn) : undefined
   if (!fqbn || !backend) return null
+  const ownCore = opts.ownCore === true && backend === 'fastled-esp32'
+    && (profile?.targetFamilies ?? []).some((family) => DUAL_CORE_FAMILIES.has(family))
   // A wired Source switch between two capture parts opens both.
   const switched = captureSwitchForGraph(nodes, capabilityNodes, edges, fqbn)
   if (switched) {
@@ -1020,10 +1177,11 @@ export function audioEngineForGraph(
         switched.serialDebug,
         'microphone', adapter?.mclk ?? -1, null,
         graphUsesVibe(nodes, groups), graphUsesSongStructure(nodes, groups), graphUsesPitch(nodes, groups),
-        graphUsesWaveform(nodes, groups), graphUsesLoudness(nodes, edges, groups), switched,
+        graphUsesWaveform(nodes, groups), graphUsesLoudness(nodes, edges, groups), switched, ownCore, opts.stoppable,
       ),
       fqbn,
       backend,
+      ownCore,
       switched,
     }
   }
@@ -1092,9 +1250,13 @@ export function audioEngineForGraph(
       graphUsesPitch(nodes, groups),
       graphUsesWaveform(nodes, groups),
       graphUsesLoudness(nodes, edges, groups),
+      null,
+      ownCore,
+      opts.stoppable,
     ),
     fqbn,
     backend,
+    ownCore,
   }
 }
 

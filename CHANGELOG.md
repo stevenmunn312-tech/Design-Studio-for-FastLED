@@ -195,6 +195,11 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A **Pattern Slideshow** listening to a microphone or line input no longer drops to
+  about 10 fps on a dual-core ESP32. Listening now runs on the second core, so it
+  takes no time from the LEDs.
+- **Render resolution** works on a Pattern Slideshow. Half and 2x smooth showed in
+  the preview but the board always rendered at Full.
 - The LED Output preview follows a **Web Remote** as its controls move. It stayed
   on their starting values, so switching a wired Enabled on left it black.
 - A Web Remote Toggle starts where the switch it is wired to is set, in the preview

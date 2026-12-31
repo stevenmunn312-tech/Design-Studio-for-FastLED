@@ -36,6 +36,38 @@ export function upscaleIsQuarter(srcW: number, srcH: number, dstW: number, dstH:
 }
 
 /**
+ * Average each SS x SS block of `src` into one physical LED: the 2x smooth
+ * blit, shared by a normal sketch and a slideshow. The preview's twin is
+ * `routeFrame`.
+ */
+export function supersampleDownscaleCpp(e: { src: string; leds: string; dstIndex: string }): string[] {
+  return [
+    '  for (int _y = 0; _y < PANEL_H; _y++) for (int _x = 0; _x < PANEL_W; _x++) {',
+    '    uint16_t _r = 0, _g = 0, _b = 0;',
+    '    for (int _sy = 0; _sy < SS; _sy++) for (int _sx = 0; _sx < SS; _sx++) {',
+    `      CRGB _c = ${e.src}[(_y * SS + _sy) * WIDTH + (_x * SS + _sx)];`,
+    '      _r += _c.r; _g += _c.g; _b += _c.b;',
+    '    }',
+    `    ${e.leds}[${e.dstIndex}] = CRGB(_r / (SS * SS), _g / (SS * SS), _b / (SS * SS));`,
+    '  }',
+  ]
+}
+
+/** The size macros of a sketch that renders at another size than its panel. */
+export function renderScaleDefinesCpp(e: { supersample: boolean; panelW: number; panelH: number; renderW: number; renderH: number }): string[] {
+  return [
+    ...(e.supersample ? ['#define SS       2          // supersample factor: render at SS×, downscale'] : []),
+    `#define PANEL_W  ${e.panelW}`,
+    `#define PANEL_H  ${e.panelH}`,
+    '#define PANEL_LEDS (PANEL_W * PANEL_H)   // physical LED count',
+    // Literals, not PANEL_W * SS, so the cleanup pass folds tests on them.
+    `#define WIDTH    ${e.renderW}             // render size: ${e.supersample ? 'SS x the panel, averaged' : 'half the panel, upscaled'} at the output`,
+    `#define HEIGHT   ${e.renderH}`,
+    '#define NUM_LEDS (WIDTH * HEIGHT)        // render-buffer resolution',
+  ]
+}
+
+/**
  * Positioned string blit: each LED reads the render buffer bilinearly at the
  * (x, y) its table row holds, in 1/256 render pixels. The same taps as
  * `positionTap` in `src/state/output/stringPositions.ts`.

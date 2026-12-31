@@ -66,6 +66,36 @@ describe('showGenerator', () => {
     }
   })
 
+  it('renders the show at the Render resolution of its LED output', () => {
+    const at = (renderResolution: string, extra: Record<string, unknown> = {}) => generateShowSketch(nodes.map((n) => n.id === 'out'
+      ? node('out', 'MatrixOutput', { width: 8, height: 6, dataPin: 5, serpentine: true, ...extra, renderResolution }) : n), edges, groups as unknown as GroupRegistry)
+
+    const smooth = at('2x smooth')
+    expect(smooth).toContain('#define PANEL_W  8')
+    expect(smooth).toMatch(/#define WIDTH {4}16\b/)
+    expect(smooth).toMatch(/#define HEIGHT {3}12\b/)
+    expect(smooth).toContain('CRGB leds[NUM_LEDS];')
+    expect(smooth).toContain('CRGB ledsOut[PANEL_LEDS];')
+    expect(smooth).toContain('(ledsOut, PANEL_LEDS)')
+    // The wiring map covers the panel, not the canvas.
+    expect(smooth).toContain('_xytable[PANEL_LEDS]')
+    expect(smooth).toContain('(uint16_t)y * PANEL_W + x')
+    expect(smooth).toContain('ledsOut[XY(_x, _y)] = CRGB(_r / (SS * SS), _g / (SS * SS), _b / (SS * SS));')
+
+    const half = at('Half')
+    expect(half).toMatch(/#define WIDTH {4}4\b/)
+    expect(half).toMatch(/#define HEIGHT {3}3\b/)
+    expect(half).not.toContain('#define SS ')
+    expect(half).toContain('int _sx4 = constrain(2 * _x - 1, 0, 4 * (WIDTH - 1));')
+    expect(half).toContain('ledsOut[XY(_x, _y)] = _c;')
+
+    // Row-major wiring has no table, but the LEDs still need their own array.
+    expect(at('2x smooth', { serpentine: false })).toContain('ledsOut[_y * PANEL_W + _x] = ')
+    expect(at('Full')).not.toContain('PANEL_W')
+    // A strip has no 2 x 2 block to average.
+    expect(at('2x smooth', { form: 'strip', ledCount: 30 })).not.toContain('PANEL_W')
+  })
+
   it('detects a pattern show', () => {
     expect(isPatternShow(nodes, edges)).toBe(true)
     expect(isPatternShow([node('x', 'SolidColor')], [])).toBe(false)
@@ -959,7 +989,7 @@ describe('showGenerator', () => {
     it('hosts the audio engine and makes patterns read the selected live microphone', () => {
       const cpp = generateShowSketch(showNodes(true), [...showEdges, edge('ea', 'mic', 'audio', 'pm', 'audio')], audioGroups)
       expect(cpp).toContain('fl::audio::Config::CreateInmp441')
-      expect(cpp).toContain('_audioProcessor = FastLED.add(config);')
+      expect(cpp).toContain('_audioInput = fl::audio::IInput::create(config);')
       expect(cpp).not.toContain('#include <driver/i2s.h>')
       expect(cpp).toContain('void setupAudio()')
       expect(cpp).toContain('void updateAudio()')
@@ -989,10 +1019,35 @@ describe('showGenerator', () => {
       expect(cpp).toContain('class StudioPcm1802Input')
       expect(cpp).toContain('#define LINE_IN_MCLK 15')
       expect(cpp).toContain('_lineInput = fl::make_shared<StudioPcm1802Input>();')
-      expect(cpp).toContain('_audioProcessor = FastLED.add(_lineInput);')
+      expect(cpp).toContain('_audioInput = _lineInput;')
       // Nothing in this show reads the side levels.
       expect(cpp).not.toContain('_audioLeftLevel')
       expect(cpp).toContain('_sum += _audioSpectrum[_i];')
+    })
+
+    it('analyses the microphone on the core the LED loop does not use', () => {
+      const wires = [...showEdges, edge('ea', 'mic', 'audio', 'pm', 'audio')]
+      const cpp = generateShowSketch(showNodes(true), wires, audioGroups)
+      const body = (start: string) => cpp.slice(cpp.indexOf(start), cpp.indexOf('\n}\n', cpp.indexOf(start)))
+      const task = body('static void _audioAnalysisLoop(void *) {')
+      expect(cpp).toContain('xTaskCreatePinnedToCore(_audioAnalysisLoop, "audioAnalysis", 8192, nullptr, 1, nullptr, 0);')
+      expect(task).toContain('_audioProcessor->update(sample);')
+      expect(task).toContain('_liveSpectrum[i] = _audioProcessor->getEqBin(i >> 1);')
+      expect(task).toContain('vTaskDelay(1);')
+      // The task never writes what the loop zeroes while Audio Reactive is off.
+      expect(task).not.toMatch(/_audio(?:Bass|Mids|Treble|Spectrum|Bpm)\b/)
+      // After setup the loop side leaves the processor alone, and copies.
+      expect(cpp).not.toContain('fl::task::run(0);')
+      expect(cpp.slice(cpp.indexOf('void updateAudio() {'))).not.toContain('_audioProcessor->')
+      expect(body('void updateAudio() {')).toContain('_audioSpectrum[i] = _liveSpectrum[i];')
+      // FastLED.add() applied the part's correction; the task's input keeps it.
+      expect(cpp).toContain('setMicProfile(fl::audio::MicProfile::INMP441);')
+
+      // One core: the loop goes on analysing.
+      const single = generateShowSketch(showNodes(true).map((n) => n.id === 'board'
+        ? node('board', 'Board', { profileId: 'esp32-c3-super-mini' }) : n), wires, audioGroups)
+      expect(single).toContain('fl::task::run(0);')
+      expect(single).not.toContain('_audioAnalysisLoop')
     })
 
     const heard = [...showEdges, edge('ea', 'mic', 'audio', 'pm', 'audio')]
