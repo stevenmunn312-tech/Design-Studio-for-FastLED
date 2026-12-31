@@ -846,7 +846,7 @@ the player generator writes every sketch for an ESP32. See the
 
 ```powershell
 npm run gen:compile-fixtures -- web-remote
-python scripts/compile-fixtures/compile-matrix.py --only web-remote/designed
+python scripts/compile-fixtures/compile-matrix.py --only web-remote/designed --every
 ```
 
 ### Results, 1 January 2027
