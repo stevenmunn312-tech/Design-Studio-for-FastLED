@@ -118,7 +118,8 @@ export function webRemoteControlDataType(type: WebRemoteControlType): 'bool' | '
 }
 
 export function safeControlId(value: unknown): string {
-  return String(value ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '').slice(0, 32)
+  // Trimmed again after the cut, so an id made safe once stays as it is.
+  return String(value ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+/, '').slice(0, 32).replace(/-+$/, '')
 }
 
 const ID_STEM: Record<WebRemoteControlType, string> = {

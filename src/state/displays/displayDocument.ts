@@ -1,5 +1,6 @@
 import { normalizeDisplayWidgetProperties } from './displayRegistry'
 import { normalizeDisplayAssetId } from './displayAssets'
+import { normalizePhoneWidgets } from './phoneWidgets'
 
 /** Persisted, declarative custom-display documents.
  *
@@ -193,6 +194,8 @@ export interface DisplayScreen {
 export interface DisplayDocument {
   schemaVersion: typeof DISPLAY_DOCUMENT_SCHEMA_VERSION
   displayId: string
+  /** A Web Remote's page design; absent means a panel's screen. */
+  surface?: 'phone'
   /** Snapshot for detecting a hardware module/resolution change. */
   designSize: { width: number; height: number }
   orientation: DisplayOrientation
@@ -454,6 +457,23 @@ function normalizeScreens(value: unknown): DisplayScreen[] {
   return screens.length > 0 ? screens : [{ ...DEFAULT_DISPLAY_SCREEN }]
 }
 
+/**
+ * A phone page's widgets. A saved id is made port-safe rather than dropped for
+ * not being a document id, so each is read under a stand-in one first.
+ */
+function normalizePhoneDocumentWidgets(
+  raw: readonly unknown[],
+  width: number,
+  height: number,
+  screens: readonly DisplayScreen[],
+): DisplayWidget[] {
+  const read = raw.flatMap((source, index) => {
+    const widget = normalizeWidget({ ...record(source), id: `w${index}` }, width, height, screens)
+    return widget ? [{ source, widget }] : []
+  })
+  return normalizePhoneWidgets(read.map((entry) => entry.source), read.map((entry) => entry.widget))
+}
+
 export function normalizeDisplayDocument(value: unknown): DisplayDocument | null {
   const source = record(value)
   const size = record(source?.designSize)
@@ -462,19 +482,24 @@ export function normalizeDisplayDocument(value: unknown): DisplayDocument | null
   const width = boundedInteger(size.width, 240, 1, DISPLAY_DOCUMENT_LIMITS.designWidth)
   const height = boundedInteger(size.height, 320, 1, DISPLAY_DOCUMENT_LIMITS.designHeight)
   const screens = normalizeScreens(source.screens)
-  const seen = new Set<string>()
-  const widgets = (Array.isArray(source.widgets) ? source.widgets : [])
+  const surface = source.surface === 'phone' ? 'phone' : undefined
+  const raw = (Array.isArray(source.widgets) ? source.widgets : [])
     .slice(0, DISPLAY_DOCUMENT_LIMITS.widgetsPerDocument)
-    .map((widget) => normalizeWidget(widget, width, height, screens))
-    .filter((widget): widget is DisplayWidget => {
-      if (!widget || seen.has(widget.id)) return false
-      seen.add(widget.id)
-      return true
-    })
+  const seen = new Set<string>()
+  const widgets = surface
+    ? normalizePhoneDocumentWidgets(raw, width, height, screens)
+    : raw
+      .map((widget) => normalizeWidget(widget, width, height, screens))
+      .filter((widget): widget is DisplayWidget => {
+        if (!widget || seen.has(widget.id)) return false
+        seen.add(widget.id)
+        return true
+      })
   const orientation = String(source.orientation ?? '0')
   return {
     schemaVersion: DISPLAY_DOCUMENT_SCHEMA_VERSION,
     displayId,
+    ...(surface ? { surface } : {}),
     designSize: { width, height },
     orientation: orientation === '90' || orientation === '180' || orientation === '270' ? orientation : '0',
     gridSize: boundedInteger(source.gridSize, 8, 1, DISPLAY_DOCUMENT_LIMITS.gridSize),

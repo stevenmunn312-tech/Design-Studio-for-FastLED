@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest'
+import {
+  MAX_WEB_REMOTE_CONTROLS,
+  normalizeWebRemoteControls,
+  WEB_REMOTE_CONTROL_TYPES,
+} from '../../peripherals/webRemote'
+import {
+  DISPLAY_DOCUMENT_SCHEMA_VERSION,
+  normalizeDisplayDocument,
+  type DisplayDocument,
+} from '../displayDocument'
+import {
+  appendPhoneControl,
+  createPhoneDocument,
+  isPhoneDocument,
+  patchPhoneControl,
+  PHONE_CANVAS,
+  phoneDocumentControls,
+  resizePhoneDocument,
+} from '../phoneDocument'
+
+const panelDocument = {
+  schemaVersion: DISPLAY_DOCUMENT_SCHEMA_VERSION,
+  displayId: 'panel',
+  designSize: { width: 320, height: 240 },
+  widgets: [{ id: 'title', type: 'Text', label: 'L'.repeat(60), properties: { text: 't'.repeat(150) } }],
+}
+
+function phone(widgets: unknown[], overrides: Record<string, unknown> = {}) {
+  return {
+    schemaVersion: DISPLAY_DOCUMENT_SCHEMA_VERSION,
+    displayId: 'r1',
+    surface: 'phone',
+    designSize: { width: 360, height: 640 },
+    gridSize: 8,
+    widgets,
+    ...overrides,
+  }
+}
+
+const slider = (id: string, label = id) => ({ id, type: 'Slider', label, properties: {} })
+const phoneWith = (ids: string[]) => phone(ids.map((id) => slider(id)))
+const phoneWithSliders = (count: number, label: string) =>
+  phone(Array.from({ length: count }, (_, index) => slider(`s${index}`, label)))
+
+const read = (value: unknown) => normalizeDisplayDocument(value)!
+const ids = (document: DisplayDocument) => document.widgets.map((widget) => widget.id)
+
+/** Every control type, with properties a load has to clamp, cut or drop. */
+const everyControl = WEB_REMOTE_CONTROL_TYPES.map((type) => ({
+  id: `My ${type}`,
+  type,
+  label: `  ${type} ${'x'.repeat(60)}`,
+  properties: {
+    min: -2, max: 5, step: 0.5, initial: type === 'Toggle' ? true : 3, scale: 'linear',
+    text: 't'.repeat(200), placeholder: 'p'.repeat(50), maxLength: 500, options: 'o, '.repeat(60),
+    offLabel: 'No', onLabel: 'Yes', saturation: 4, brightness: 0.5, orientation: 'vertical', fontSize: 20,
+  },
+}))
+
+describe('phone surface documents', () => {
+  it('creates an unplaced widget per control and projects the same controls back', () => {
+    const controls = normalizeWebRemoteControls([
+      { id: 'level', type: 'Slider', label: 'Level', properties: { min: 0, max: 5, step: 1, initial: 3 } },
+      { id: 'on', type: 'Toggle', label: 'On', properties: { initial: true } },
+      { id: 'spin', type: 'Dial', label: 'Spin' }])
+    const document = normalizeDisplayDocument(createPhoneDocument('r1', controls))!
+    expect(document).toMatchObject({ surface: 'phone', gridSize: 8, designSize: { width: 360, height: 640 } })
+    expect(document.widgets.every((widget) => widget.bounds === undefined)).toBe(true)
+    expect(phoneDocumentControls(document)).toEqual(controls)
+    expect(isPhoneDocument(document)).toBe(true)
+  })
+
+  it('leaves a panel document exactly as it was', () => {
+    const panel = normalizeDisplayDocument(panelDocument)!
+    expect(panel).not.toHaveProperty('surface')
+    expect(panel.widgets[0].label).toHaveLength(60)
+    expect(panel.widgets[0].properties.text).toHaveLength(150)
+    expect(isPhoneDocument(panel)).toBe(false)
+    expect(isPhoneDocument(null)).toBe(false)
+    expect(DISPLAY_DOCUMENT_SCHEMA_VERSION).toBe(1)
+  })
+
+  it('drops any surface but phone', () => {
+    expect(read({ ...panelDocument, surface: 'tablet' })).not.toHaveProperty('surface')
+  })
+
+  it('keeps both controls when port-safe ids collide, and the first keeps its id', () => {
+    const result = phoneDocumentControls(normalizeDisplayDocument(phoneWith(['slider1', 'Slider 1']))!).map((c) => c.id)
+    expect(result).toEqual(['slider1', 'slider1-2'])
+    expect(ids(read(phoneWith(['Slider 1', 'slider1'])))).toEqual(['slider1', 'slider1-2'])
+  })
+
+  it('holds 32 controls, 40-character labels, 120-character text and 1024 px', () => {
+    const big = normalizeDisplayDocument(phoneWithSliders(40, 'x'.repeat(90)))!
+    expect(phoneDocumentControls(big)).toHaveLength(32)
+    expect(phoneDocumentControls(big)[0].label).toHaveLength(40)
+    expect(resizePhoneDocument(big, 5000).designSize.height).toBe(1024)
+    const text = read(phone([{ id: 'a', type: 'Text', label: 'y'.repeat(90), properties: { text: 'z'.repeat(150) } }]))
+    expect(text.widgets[0].label).toHaveLength(40)
+    expect(text.widgets[0].properties.text).toHaveLength(120)
+  })
+
+  it('keeps the first 32 controls and every other widget around them', () => {
+    const widgets: unknown[] = Array.from({ length: 34 }, (_, index) => slider(`s${index}`))
+    widgets.splice(10, 0, { id: 'heading', type: 'Text', label: 'Heading', properties: {} })
+    widgets.push({ id: 'after', type: 'Text', label: 'After', properties: {} })
+    const document = read(phone(widgets))
+    expect(phoneDocumentControls(document).map((control) => control.id))
+      .toEqual(Array.from({ length: MAX_WEB_REMOTE_CONTROLS }, (_, index) => `s${index}`))
+    expect(ids(document)).toContain('heading')
+    expect(ids(document).at(-1)).toBe('after')
+  })
+
+  it('projects every control type as the node list would read it, and stays there', () => {
+    const document = read(phone(everyControl))
+    expect(phoneDocumentControls(document)).toEqual(normalizeWebRemoteControls(everyControl))
+    expect(read(document)).toEqual(document)
+    expect(normalizeWebRemoteControls(phoneDocumentControls(document))).toEqual(phoneDocumentControls(document))
+  })
+
+  it('stays put when cutting an id to 32 characters leaves a hyphen at its end', () => {
+    const document = read(phoneWith([`${'a'.repeat(31)}-b`]))
+    expect(ids(document)).toEqual(['a'.repeat(31)])
+    expect(read(document)).toEqual(document)
+  })
+
+  it('keeps screen-only properties on the widget and out of the control', () => {
+    const document = read(phone([{ id: 'v', type: 'Slider', label: 'V', properties: { orientation: 'vertical' } }]))
+    expect(document.widgets[0].properties.orientation).toBe('vertical')
+    expect(phoneDocumentControls(document)[0].properties).not.toHaveProperty('orientation')
+  })
+
+  it('moves a renamed Container\'s children to its new id', () => {
+    const box = { id: 'My Box', type: 'Container', label: '', properties: {}, bounds: { x: 0, y: 0, width: 200, height: 120 } }
+    const child = { ...slider('Level'), parentId: 'My Box', bounds: { x: 8, y: 8, width: 120, height: 48 } }
+    const stray = { ...slider('stray'), parentId: 'mybox', bounds: { x: 8, y: 64, width: 120, height: 48 } }
+    const document = read(phone([box, child, stray]))
+    expect(ids(document)).toEqual(['mybox', 'level', 'stray'])
+    expect(document.widgets[1].parentId).toBe('mybox')
+    expect(document.widgets[2]).not.toHaveProperty('parentId')
+  })
+})
+
+describe('phone control edits', () => {
+  const start = () => read(createPhoneDocument('r1', []))
+
+  it('appends an unplaced control with the list\'s defaults', () => {
+    const { document, added } = appendPhoneControl(start(), 'Slider')
+    expect(added).toMatchObject({ id: 'slider', type: 'Slider', label: 'Slider 1' })
+    expect(phoneDocumentControls(document)).toEqual([added])
+    expect(document.widgets[0].bounds).toBeUndefined()
+    const toggle = appendPhoneControl(document, 'Toggle', 'Lamp', { initial: true })
+    expect(toggle.added).toEqual({ id: 'toggle', type: 'Toggle', label: 'Lamp', properties: { initial: true } })
+  })
+
+  it('takes an id no other widget on the page has', () => {
+    const document = read(phone([{ id: 'text', type: 'Text', label: 'Heading', properties: {} }]))
+    const next = appendPhoneControl(document, 'Text Entry')
+    expect(next.added?.id).toBe('text-2')
+    expect(ids(next.document)).toEqual(['text', 'text-2'])
+  })
+
+  it('refuses a 33rd control and a 65th widget', () => {
+    const full = read(phoneWithSliders(32, 'S'))
+    expect(appendPhoneControl(full, 'Button')).toEqual({ document: full, added: null })
+    const crowded = read(phone(Array.from({ length: 64 }, (_, index) => (
+      { id: `t${index}`, type: 'Text', label: '', properties: {} }))))
+    expect(appendPhoneControl(crowded, 'Button')).toEqual({ document: crowded, added: null })
+  })
+
+  it('patches one control by the list\'s rules', () => {
+    const { document } = appendPhoneControl(start(), 'Toggle')
+    const patched = patchPhoneControl(document, 'toggle', { label: 'n'.repeat(60), properties: { initial: true } })
+    expect(phoneDocumentControls(patched)[0]).toMatchObject({ id: 'toggle', properties: { initial: true } })
+    expect(phoneDocumentControls(patched)[0].label).toHaveLength(40)
+    expect(phoneDocumentControls(patchPhoneControl(patched, 'toggle', { label: '' }))[0].label).toBe('Toggle 1')
+    expect(patchPhoneControl(document, 'missing', { label: 'x' })).toBe(document)
+  })
+
+  it('resizes in 8 px steps and never cuts a placed widget', () => {
+    const document = start()
+    expect(resizePhoneDocument(document, 805).designSize.height).toBe(808)
+    expect(resizePhoneDocument(document, 100).designSize.height).toBe(PHONE_CANVAS.height)
+    expect(resizePhoneDocument(document, Number.NaN)).toBe(document)
+    const low = read(phone([{ ...slider('s'), bounds: { x: 0, y: 700, width: 120, height: 50 } }], {
+      designSize: { width: 360, height: 1024 },
+    }))
+    expect(resizePhoneDocument(low, 640).designSize.height).toBe(752)
+  })
+})
