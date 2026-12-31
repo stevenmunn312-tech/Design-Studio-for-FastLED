@@ -162,7 +162,10 @@ export function phonePageStyle(
       ? '.gv{position:absolute;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;text-align:center;font-variant-numeric:tabular-nums}' : '',
     has('chart', 'spectrum') ? '.ch{width:100%;height:100%;padding:4px;overflow:visible;fill:var(--in)}' : '',
     has('chart') ? '.ln{fill:none;stroke:var(--in);stroke-width:2px}.ln path{vector-effect:non-scaling-stroke}' : '',
+    // Each names what moves; a bar also eases to its warning colour.
     has('bar', 'gauge')
-      ? `@media(prefers-reduced-motion:no-preference){${selectors([has('bar'), '.tr i'], [has('gauge'), '.ga .dv'])}{transition:${LIVE_POLL_MS}ms linear}}` : '',
+      ? '@media(prefers-reduced-motion:no-preference){'
+        + (has('bar') ? `.tr i{transition:transform ${LIVE_POLL_MS}ms linear,background-color ${LIVE_POLL_MS}ms linear}` : '')
+        + `${has('gauge') ? `.ga .dv{transition:stroke-dasharray ${LIVE_POLL_MS}ms linear}` : ''}}` : '',
   ].join('')
 }

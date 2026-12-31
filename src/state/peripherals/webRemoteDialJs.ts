@@ -17,16 +17,27 @@ const TRAVEL_PX = 120
 /** The list page's ring, in its own 100 unit square; its stroke is in the style. */
 const LIST_RING = { size: 100, radius: 44, inside: '' }
 
+interface Ring {
+  size: number
+  radius: number
+  inside: string
+  /** Turn the two arcs as one group, so they cannot be painted apart. */
+  grouped?: boolean
+}
+
 /**
  * The track and the value arc, `position` (0 to 1) along it. A page that
  * draws its own ring gives its size and radius, and what else goes in it.
  */
-export function webRemoteDialSvg(position: number, { size, radius, inside } = LIST_RING): string {
+export function webRemoteDialSvg(position: number, { size, radius, inside, grouped }: Ring = LIST_RING): string {
   const held = Number.isFinite(position) ? Math.max(0, Math.min(1, position)) : 0
   const centre = size / 2
+  // The list page turns each arc itself, and serves the bytes it always has.
+  const turn = `transform="rotate(135 ${centre} ${centre})"`
   const arc = (name: string, sweep: number) => `<circle class="${name}" cx="${centre}" cy="${centre}" r="${radius}" pathLength="360"`
-    + ` stroke-dasharray="${Math.round(sweep * 1e6) / 1e6} 360" transform="rotate(135 ${centre} ${centre})"></circle>`
-  return `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${arc('dk', SWEEP)}${arc('dv', SWEEP * held)}${inside}</svg>`
+    + ` stroke-dasharray="${Math.round(sweep * 1e6) / 1e6} 360"${grouped ? '' : ` ${turn}`}></circle>`
+  const arcs = `${arc('dk', SWEEP)}${arc('dv', SWEEP * held)}`
+  return `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${grouped ? `<g ${turn}>${arcs}</g>` : arcs}${inside}</svg>`
 }
 
 export const WEB_REMOTE_DIAL_STYLE = [

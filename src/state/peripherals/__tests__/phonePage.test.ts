@@ -282,6 +282,24 @@ describe('a designed phone page', () => {
     expect(ring.getAttribute('style')).toContain(`stroke-width:${stroke}`)
   })
 
+  it('turns the two arcs of a gauge and of a Dial together, never one by one', () => {
+    const { page } = render(design([
+      { id: 'g', type: 'Arc Gauge', bounds: at(0, 0, 120, 120) },
+      { id: 'd', type: 'Dial', bounds: at(0, 128, 120, 120) },
+    ]))
+    const drawings = [...page.querySelectorAll('.d svg')]
+    expect(drawings).toHaveLength(2)
+    for (const svg of drawings) {
+      const centre = Number(svg.getAttribute('viewBox')!.split(' ')[2]) / 2
+      const turned = svg.querySelector('g')!
+      expect(turned.getAttribute('transform')).toBe(`rotate(135 ${centre} ${centre})`)
+      expect([...turned.children].map((arc) => [arc.getAttribute('class'), arc.getAttribute('transform')]))
+        .toEqual([['dk', null], ['dv', null]])
+    }
+    // The Dial's knob turns by its own rule, outside the arcs' group.
+    expect(drawings[1].querySelector('.kn')!.parentElement).toBe(drawings[1])
+  })
+
   it('binds the row of every live item to its box, captioned or not', () => {
     const live = (Object.keys(DISPLAY_WIDGET_LIBRARY) as DisplayWidget['type'][]).filter((type) => (
       phoneLiveItems(design([{ id: 'w', type, properties: type === 'Text' || type === 'Marquee' ? { source: 'title' } : {} }]), new Set()).length > 0))

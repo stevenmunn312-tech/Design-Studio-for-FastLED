@@ -282,7 +282,7 @@ function controlHtml(
         const { size, stroke } = displayGaugeGeometry(content.width, content.height, document.theme.borderWidth)
         const radius = Math.max(0.5, (size - stroke) / 2)
         const knob = `<circle class="kn" cx="${num(size / 2 + radius)}" cy="${num(size / 2)}" r="${num(stroke / 2 + DISPLAY_DIAL_KNOB_PAD_PX)}"></circle>`
-        const ring = webRemoteDialSvg(rangePosition(start, range.min, range.max, range.scale), { size, radius, inside: knob })
+        const ring = webRemoteDialSvg(rangePosition(start, range.min, range.max, range.scale), { size, radius, inside: knob, grouped: true })
         const fontSize = Math.max(8, Math.min(tokens.fontSize, Math.floor(size / 4)))
         return shell(
           widget,
@@ -396,7 +396,7 @@ function readingHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): strin
       parts.add('gauge')
       const content = displayWidgetContentBounds(widget, tokens.fontSize)
       const { inset, size, stroke } = displayGaugeGeometry(content.width, content.height, document.theme.borderWidth)
-      const ring = webRemoteDialSvg(0, { size, radius: Math.max(0.5, (size - stroke) / 2), inside: '' })
+      const ring = webRemoteDialSvg(0, { size, radius: Math.max(0.5, (size - stroke) / 2), inside: '', grouped: true })
       const { decimals, text } = number()
       // The number may be wider than the ring, as wide as the box.
       const beside = (size - (content.width - 2 * inset)) / 2

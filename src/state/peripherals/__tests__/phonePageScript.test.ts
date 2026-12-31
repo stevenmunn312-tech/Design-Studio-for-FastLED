@@ -858,9 +858,19 @@ describe('live readings', () => {
     const eased = /@media\(prefers-reduced-motion:no-preference\)\{(.*?)\}\}/.exec(style)![1]
     expect(eased).toContain('transition:')
     expect(style.replace(eased, '')).not.toContain('transition')
-    const [selectors] = eased.split('{')
+    const selectors = [...`${eased}}`.matchAll(/([^{}]+)\{[^}]*\}/g)].map(([, selector]) => selector).join(',')
     expect(drawn('heat').querySelector('.dv')!.matches(selectors)).toBe(true)
     expect(drawn('bar').querySelector('i')!.matches(selectors)).toBe(true)
+  })
+
+  it('eases only what moves, and the colour a bar warns with', async () => {
+    await openLive([GAUGE, { id: 'bar', type: 'Progress', properties: {} }], [50, 0.5])
+    const style = page.document.querySelector('style')!.textContent!
+    const eased = [...style.matchAll(/([^{}]+)\{transition:([^}]+)\}/g)].map(([, selector, value]) => [selector, value])
+    expect(eased).toEqual([
+      ['.tr i', 'transform 250ms linear,background-color 250ms linear'],
+      ['.ga .dv', 'stroke-dasharray 250ms linear'],
+    ])
   })
 
   it('moves new text on from where the old had come to', async () => {
