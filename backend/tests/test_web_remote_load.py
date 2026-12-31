@@ -1,9 +1,11 @@
 """The simulated phones of the Web Remote load measurement (scripts/bench/web-remote-load.py)."""
 
+import http.client
 import importlib.util
 import re
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import ModuleType
@@ -62,6 +64,35 @@ def test_keeps_the_waits_the_page_script_has() -> None:
     assert load.WAIT_MS == {"spectrum": waits["SPECTRUM_POLL_MS"], "live": waits["LIVE_POLL_MS"], "idle": waits["POLL_MS"]}
 
 
+@pytest.mark.parametrize("part", ["head", "body"])
+def test_gives_up_on_the_whole_request_as_the_page_does(part: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A board that keeps trickling bytes never trips a timeout on any one read."""
+    monkeypatch.setattr(load, "TIMEOUT_S", 0.5)
+    stop = threading.Event()
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        def trickle() -> None:
+            client, _ = server.accept()
+            with client:
+                client.recv(1024)
+                client.sendall(b"HTTP/1.1 200 OK\r\n" + (b"Content-Length: 50\r\n\r\n" if part == "body" else b"X-Slow: "))
+                for _ in range(50):
+                    if stop.wait(0.1):
+                        return
+                    try:
+                        client.sendall(b"x")
+                    except OSError:
+                        return
+
+        thread = threading.Thread(target=trickle, daemon=True)
+        thread.start()
+        started = time.monotonic()
+        with pytest.raises((OSError, http.client.HTTPException)):
+            load.fetch(f"127.0.0.1:{server.getsockname()[1]}", "/s")
+        assert time.monotonic() - started < 1.5
+        stop.set()
+        thread.join()
+
+
 def test_sums_up_reply_times() -> None:
     assert load.summary([float(ms) for ms in range(1, 21)]) == "median 10 ms, 95th percentile 19 ms, maximum 20 ms"
     assert load.summary([7.0]) == "median 7 ms, 95th percentile 7 ms, maximum 7 ms"
@@ -109,4 +140,24 @@ def test_prints_what_it_has_on_ctrl_c(board: str, monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(load, "wait_out", interrupted)
     assert load.main(["--host", board, "--phones", "1", "--seconds", "60"]) == 130
+    assert re.search(r"polls: [1-9]\d* answered", capsys.readouterr().out)
+
+
+def test_ends_quietly_on_ctrl_c_before_it_has_found_the_board(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def interrupted(host: str, path: str) -> float:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(load, "fetch", interrupted)
+    assert load.main(["--host", "192.0.2.1", "--phones", "1"]) == 130
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ("", "")
+
+
+def test_prints_what_it_has_on_ctrl_c_while_it_waits_for_the_last_replies(
+        board: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def interrupted(thread: threading.Thread, timeout: float | None = None) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(load.threading.Thread, "join", interrupted)
+    assert load.main(["--host", board, "--phones", "2", "--seconds", "0.3"]) == 130
     assert re.search(r"polls: [1-9]\d* answered", capsys.readouterr().out)

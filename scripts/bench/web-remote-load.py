@@ -14,6 +14,7 @@ reads: nothing on the board is changed.
 """
 import argparse
 import http.client
+import socket
 import statistics
 import sys
 import threading
@@ -36,17 +37,39 @@ class Results:
     failed: int = 0
 
 
+def cut(sock: socket.socket) -> None:
+    """End a connection from another thread, which wakes a read waiting on it."""
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
 def fetch(host: str, path: str) -> float:
-    """One GET, read to its end. Returns the time it took in ms."""
+    """One GET, read to its end. Returns the time it took in ms.
+
+    The page gives up on a request after its timeout however the bytes arrive; a
+    socket timeout alone would start again with each of them.
+    """
     started = time.monotonic()
     connection = http.client.HTTPConnection(host, timeout=TIMEOUT_S)
+    limit = None
     try:
+        connection.connect()
+        limit = threading.Timer(max(0.0, TIMEOUT_S - (time.monotonic() - started)), cut, [connection.sock])
+        limit.daemon = True
+        limit.start()
         connection.request("GET", path)
         response = connection.getresponse()
         response.read()
+        # A cut reply of no stated length reads as a whole one.
+        if time.monotonic() - started >= TIMEOUT_S:
+            raise TimeoutError("timed out")
         if response.status != 200:
             raise http.client.HTTPException(f"HTTP {response.status}")
     finally:
+        if limit is not None:
+            limit.cancel()
         connection.close()
     return (time.monotonic() - started) * 1000
 
@@ -111,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, http.client.HTTPException) as error:
         print(f"No answer from {host}: {error}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        return 130
 
     polls = Results()
     pages = Results() if args.load_page else None
@@ -131,9 +156,13 @@ def main(argv: list[str] | None = None) -> int:
     seconds = time.monotonic() - started
     stop.set()
     if not interrupted:
-        # A request on its way is let finish, within its own timeout.
-        for thread in threads:
-            thread.join(TIMEOUT_S + 1)
+        # A request on its way is let finish, within its own timeout; another
+        # Ctrl-C ends the wait for it.
+        try:
+            for thread in threads:
+                thread.join(TIMEOUT_S + 1)
+        except KeyboardInterrupt:
+            interrupted = True
     report(args, seconds, polls, pages)
     return 130 if interrupted else 0
 
