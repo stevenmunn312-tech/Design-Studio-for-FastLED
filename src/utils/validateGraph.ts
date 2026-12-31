@@ -61,6 +61,7 @@ import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
 import { usesNetwork } from '../codegen/peripherals/networkCpp'
 import { boardSyncsClock } from '../codegen/peripherals/boardSyncCpp'
 import { findSignalLoops, reachableFromOutputs } from '../codegen/emitOrder'
+import { hasUncrossableWire } from '../build/power/sharedSupply'
 import {
   boardHostnameProblem, boardNetworkCredentialsIn, boardNetworkIdentity, networkBoardIn,
 } from '../state/peripherals/boardNetwork'
@@ -2420,7 +2421,8 @@ export function buildGraphDiagnostics(
     // which names the one wire it needs; a second card would say it again.
     if (node.data.nodeType === 'StereoVuMeter'
       && (node.data.properties as Record<string, unknown>).enabled !== false) continue
-    if (diagnostics.some((issue) => issue.id === webRemoteNotServedId(node.id))) continue
+    // Nor is a remote whose only wire cannot cross boards: that card says it.
+    if (hasUncrossableWire(node) || diagnostics.some((issue) => issue.id === webRemoteNotServedId(node.id))) continue
     // A microphone is hidden on the canvas and reaches the graph through an
     // Audio node, so with none there is nothing to locate or wire — say what to add.
     if ((node.data.nodeType === 'MicInput' || node.data.nodeType === 'LineInput')

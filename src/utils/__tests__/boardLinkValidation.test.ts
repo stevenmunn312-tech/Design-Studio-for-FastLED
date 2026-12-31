@@ -223,6 +223,8 @@ describe('board link validation', () => {
       .find((issue) => issue.id === 'board-link-text-board-2')).toMatchObject({
       severity: 'error', title: 'Board 2 sends too much text over the link',
       message: `Board 2 sends ${BOARD_LINK_MAX_TEXT_SLOTS + 1} text values over the link, and one board can send at most ${BOARD_LINK_MAX_TEXT_SLOTS}.`,
+      // Whatever reads them is named; it need not be a panel.
+      fix: 'Show fewer text readings on the linked boards, or move what reads them (BrightnessMod) onto Board 2.',
     })
   })
 

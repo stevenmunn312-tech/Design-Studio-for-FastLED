@@ -398,8 +398,9 @@ from it.
 - **Checks before a build** (`webRemoteValidationIssues`). Errors: more than 16 live items or one
   Spectrum, counted from the page and from the saved `phoneLive` list, and, until shows and players
   send live values, any fed live item in one of those builds. Warnings: a bound item its source cannot
-  answer, a designed page with no wire (the sketch leaves it out), and on an ESP8266 a reply that
-  could pass 8 KB. A page of live items alone still needs an LED output.
+  answer, a designed page the sketch leaves out (no wire, or in a normal sketch wires that reach
+  nothing it builds), and on an ESP8266 a reply that could pass 8 KB. A page of live items alone
+  still needs an LED output. A wire no board link carries gets the cross-board error alone.
 - **Network.** A `usesNetwork` user: one connection, joined as the Board. The server and mDNS
   (`<hostname>.local`, sanitised by `webRemoteMdnsName`) start the first time `_netConnected()` is
   true; a wired link on an ESP32 serves the page too.

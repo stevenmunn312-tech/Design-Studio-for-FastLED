@@ -3,6 +3,7 @@ import { NODE_LIBRARY, isSinkDefinition } from '../state/nodeLibrary'
 import { withoutTransientNodes } from '../state/debug/debugNode'
 import { withWiredWebRemoteStarts } from '../state/peripherals/webRemoteWiredStart'
 import { isHardwareNodeType, ROOT_BOARD_NODE_ID } from './hardware'
+import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
 import { powerSupplies, powerSupplyRating, supplyForLoad } from '../state/peripherals/powerSupply'
 import { benchPwmStrips } from '../state/peripherals/pwmLedLoad'
 import { parseChannelRef } from '../state/peripherals/contactor'
@@ -11,7 +12,7 @@ import { ledLoads } from './power/powerCap'
 import { crossBoardChannelIssues, supplySwitchRef } from './power/mainsBanks'
 import {
   emptySharedSupplyInfo, remoteChannelConflicts, remoteCoilDriver, setRemoteChannelConflicts,
-  setRemoteCoilDriver, setSharedSupplyInfo, sharedSupplyInfo,
+  setRemoteCoilDriver, setSharedSupplyInfo, setUncrossableWire, sharedSupplyInfo,
 } from './power/sharedSupply'
 import { CONTACTOR_NODE_TYPE } from '../state/peripherals/contactor'
 import { boardLinkSettings } from '../state/peripherals/boardLinkKey'
@@ -673,6 +674,19 @@ function withRemoteCoilDriver(state: Membership, members: ReadonlySet<string>, n
 }
 
 /**
+ * A Web Remote with a wire no link carries: a copy marked so, because its
+ * board's graph cannot tell that wire from one never made, and the cross-board
+ * card already says what is wrong. Any other node is returned as it is.
+ */
+function withUncrossableWire(state: Membership, node: StudioNode): StudioNode {
+  if (node.data.nodeType !== WEB_REMOTE_NODE_TYPE
+    || !state.issues.some((issue) => issue.sourceNodeId === node.id || issue.targetNodeId === node.id)) return node
+  const copy = { ...node }
+  setUncrossableWire(copy)
+  return copy
+}
+
+/**
  * Board `id`'s Board node, carrying the relay channels wired to two things
  * across boards that it is part of (planMainsBanks reports them). Any other
  * Board is returned as it is.
@@ -761,7 +775,7 @@ export function boardPartition(
         linkId ? { ...node, data: { ...node.data, properties: { ...node.data.properties, linkId } } } : node)
     }
     if (boards.length === 1 && sharedSupplyInfo(node)) return { ...node }
-    return copies.get(node.id) ?? withRemoteCoilDriver(state, members, node)
+    return copies.get(node.id) ?? withUncrossableWire(state, withRemoteCoilDriver(state, members, node))
   })
   for (const [supplyId, copy] of copies) if (!members.has(supplyId)) partNodes.push(copy)
   const partEdges: StudioEdge[] = []

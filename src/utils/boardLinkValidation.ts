@@ -192,11 +192,15 @@ export function boardLinkFindings(
     const text = sent.filter((slot) => textIndexesOf(slot) > 0)
     const textCount = text.reduce((sum, slot) => sum + textIndexesOf(slot), 0)
     if (textCount > BOARD_LINK_MAX_TEXT_SLOTS) {
+      const readers = [...new Set(text.flatMap((slot) => slot.receivers).flatMap(({ nodeId }) => {
+        const reader = byId.get(nodeId)
+        return reader ? [nodeLabel(reader)] : []
+      }))]
       issues.push({
         id: `board-link-text-${run.board.id}`, severity: 'error', category: 'board',
         title: `${run.label} sends too much text over the link`,
         message: `${run.label} sends ${textCount} text values over the link, and one board can send at most ${BOARD_LINK_MAX_TEXT_SLOTS}.`,
-        fix: `Show fewer text readings on the linked boards, or move a panel that shows them onto ${run.label}.`,
+        fix: `Show fewer text readings on the linked boards, or move what reads them (${readers.join(', ')}) onto ${run.label}.`,
         nodeIds: [...new Set(text.map((slot) => slot.sourceNodeId))].filter((id) => byId.has(id)),
         nodeLabel: run.label,
       })

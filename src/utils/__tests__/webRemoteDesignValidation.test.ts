@@ -271,6 +271,38 @@ describe('live items', () => {
     expect(about(nodes.map((entry) => (entry.id === 'r' ? remoteFor(page, { displayId: undefined }) : entry)))).toEqual(['r-disconnected'])
   })
 
+  it('warns that a page wired only to what the sketch never builds is not served', () => {
+    const page = design([
+      { id: 'level', type: 'Slider', label: 'Level', bounds }, { id: 'spare', type: 'Slider', label: 'Spare', bounds: at(1) }])
+    const dead = graph(page, [node('unused', 'BrightnessMod')], [edge('r', 'remote:level', 'unused', 'brightness')])
+    expect(generateCpp(dead.nodes, dead.edges, {}, { displayDocuments: dead.displayDocuments })).not.toContain('_wr')
+    expect(dead.cards().map(({ id }) => id)).toEqual(['r-web-remote-not-served'])
+    // The same wire into what the LED output draws is served.
+    const used = graph(page, [], [edge('r', 'remote:level', 'out', 'brightness')])
+    expect(used.cards().map(({ id }) => id)).toEqual(['r-web-remote-unused'])
+  })
+
+  it('names a widget with no label by its type', () => {
+    const blank = (entry: Placed): Placed => ({ ...entry, label: '' })
+    const page = design([
+      blank({ ...words('Song'), bounds: at(0), properties: { source: 'title' } }),
+      blank({ id: 'spare', type: 'Slider', bounds: at(1) }),
+      { id: 'level', type: 'Slider', label: 'Level', bounds: at(2) },
+      blank({ id: 'hidden', type: 'Dial' }),
+    ])
+    const content = graph(page, [], [edge('r', 'remote:level', 'out', 'brightness'), edge('r', 'remote:hidden', 'out', 'enabled')])
+    const messages = content.cards().map(({ message }) => message)
+    expect(messages).toEqual([
+      // A control with no label is numbered by the page; a reading stays blank.
+      'Nobody can reach these from the phone: Dial 3.',
+      'These are on the page and drive nothing: Slider 1.',
+      'A normal sketch cannot supply what these read: Text ("title").',
+    ])
+    const listed = design(Array.from({ length: 17 }, (_, index) => blank({ id: `n${index}`, type: 'Numeric Readout', bounds: at(index) })))
+    const over = graph(listed, [math()], listed.widgets.map(({ id }) => edge('math', 'result', 'r', `widget:${id}:value`)))
+    expect(over.cards().find(({ id }) => id === 'r-web-remote-live-items')?.message).toContain('stay blank: Numeric Readout.')
+  })
+
   it('in this stage refuses live items in a slideshow or SD player by name', () => {
     const page = design([
       ...readouts(2), { id: 'level', type: 'Slider', bounds: at(2) }, { ...words('Clock'), bounds: at(3), properties: { source: 'time' } }])

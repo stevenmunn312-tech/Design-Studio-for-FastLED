@@ -6,7 +6,7 @@ import { useUiStore } from '../uiStore'
 import { ROOT_BOARD_NODE_ID } from '../../build/hardware'
 import { boardLinkSchema } from '../../build/boardPartition'
 import { generateCpp } from '../../codegen/cppGenerator'
-import { buildBoardDiagnostics, findDeployBlockingErrorsForBoard, validateBoards } from '../../utils/multiBoardValidation'
+import { buildBoardDiagnostics, buildDiagnosticsForBoard, findDeployBlockingErrorsForBoard, validateBoards } from '../../utils/multiBoardValidation'
 import type { DisplayDocument, DisplayWidget } from '../displays/displayDocument'
 import { createPhoneDocument } from '../displays/phoneDocument'
 import { syncDisplayNodesInContent } from '../displayNodeSync'
@@ -299,6 +299,31 @@ describe('a phone page fed from another board', () => {
     for (const id of ['board-root', 'board-2']) {
       expect(findDeployBlockingErrorsForBoard(heard.nodes, heard.edges, id, ESP32, heard.displayDocuments).some((error) => error.includes(text)), id).toBe(true)
     }
+  })
+
+  it('says only that the wire cannot cross of a page that has no other', () => {
+    const page = linkedPage([{ id: 'lit', type: 'Status Indicator', label: '', source: 'lit' }],
+      [node('fill2', 'SolidColor'), node('porch', 'MatrixOutput', { ...on2, width: 8, height: 8 })],
+      [edge('f', 'fill2', 'frame', 'porch', 'frame'), edge('w', 'porch', 'display', 'r', 'display')])
+    const about = (cards: ReturnType<typeof page.cards>) => cards.filter(({ nodeIds }) => nodeIds.includes('r')).map(({ id }) => id)
+    const only = ['cross-board-porch-r']
+    expect(about(page.cards())).toEqual(only)
+    for (const id of ['board-root', 'board-2']) {
+      expect(about(buildDiagnosticsForBoard(page.nodes, page.edges, id, { targets, displayDocuments: page.displayDocuments })), id)
+        .toEqual(only)
+    }
+    expect(validateBoards(page.nodes, page.edges, targets, page.displayDocuments).warnings.filter((warning) => /not served/.test(warning)))
+      .toEqual([])
+    expect(page.cards().find(({ id }) => id === only[0])?.message).toContain(': Status Indicator.')
+  })
+
+  it('asks for a Web Remote to run where an uncarried source is computed', () => {
+    const page = linkedPage([{ id: 'bars', type: 'Spectrum', label: 'Bars' }],
+      [node('set', 'PatternCollection', { patternIds: ['a'] }), node('show', 'PatternSlideshow'), node('porch', 'MatrixOutput', { ...on2, width: 8, height: 8 })],
+      [edge('s', 'set', 'patternset', 'show', 'patternset'), edge('f', 'show', 'frame', 'porch', 'frame'), edge('w', 'show', 'frame', 'r', 'widget:bars:value')])
+    expect(page.cards().filter(({ id }) => id.startsWith('cross-board'))).toEqual([expect.objectContaining({
+      title: 'A pattern frame cannot cross boards', fix: 'Run the Web Remote on Board 2.',
+    })])
   })
 
   it('names what reads an LED output on another board, which sends nothing', () => {

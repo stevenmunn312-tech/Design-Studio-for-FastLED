@@ -85,7 +85,8 @@ import {
   pwmStripsSupplyCurrentIssue, pwmStripSupplyId, pwmStripSupplyVoltageIssue,
 } from '../state/peripherals/pwmLedLoad'
 import { powerSupplyName, powerSupplyRating, stripSupplyFor } from '../state/peripherals/powerSupply'
-import { sharedSupplyInfo } from '../build/power/sharedSupply'
+import { hasUncrossableWire, sharedSupplyInfo } from '../build/power/sharedSupply'
+import { reachableFromOutputs } from '../codegen/emitOrder'
 import { type GraphDiagnostic, nodeLabel, validationIssueMessage } from './graphDiagnostics'
 
 /** Architectures the pinned Arduino-IRremote 4.7.1 release supports and
@@ -293,7 +294,7 @@ function phoneLiveErrors(
   const longer = <T,>(a: readonly T[], b: readonly T[]) => (b.length > a.length ? b : a)
   const nameOf = (widgetId: unknown) => {
     const widget = document.widgets.find((entry) => entry.id === widgetId)
-    return widget ? widget.label || widget.id : typeof widgetId === 'string' ? widgetId : 'an unknown item'
+    return widget ? widget.label || widget.type : typeof widgetId === 'string' ? widgetId : 'an unknown item'
   }
   const names = (over: readonly (Partial<PhoneLiveItem> | null | undefined)[]) => over.map((item) => nameOf(item?.widgetId)).join(', ')
   const issues: GraphDiagnostic[] = []
@@ -352,7 +353,7 @@ function phoneLiveWarnings(
   ]).map(({ widgetId }) => widgetId))
   const unanswered = items.filter((item) => isBound(item) && placed.has(item.widgetId) && !fed.has(item.widgetId))
   if (unanswered.length > 0) {
-    const labels = new Map(document.widgets.map((widget) => [widget.id, widget.label || widget.id]))
+    const labels = new Map(document.widgets.map((widget) => [widget.id, widget.label || widget.type]))
     issues.push({
       ...about, id: `${node.id}-web-remote-live-unanswered`, severity: 'warning',
       title: `${label}’s page has live items with no reading`,
@@ -411,8 +412,12 @@ function phonePageIssues(
       fix: 'Open the page design and place its controls, or remove the design to serve the list page.',
     }]
   }
-  // The sketch is built back from what the graph drives, and this is not on the way.
-  if (!edges.some((edge) => edge.source === node.id || edge.target === node.id)) {
+  // A wire no board link carries is missing from this board's graph, and the card naming it says enough.
+  const wired = edges.some((edge) => edge.source === node.id || edge.target === node.id)
+  if (!wired && hasUncrossableWire(node)) return issues
+  // The sketch is built back from what the graph drives, and this is not on
+  // the way. A show or player sketch is put together its own way.
+  if (!wired || (!build.engine && !reachableFromOutputs([...nodes], [...edges]).includes(node))) {
     return [...issues, {
       ...about, id: webRemoteNotServedId(node.id), severity: 'warning',
       title: `${label}’s page is not served`,
@@ -420,10 +425,10 @@ function phonePageIssues(
       fix: 'Connect one of its controls to what it should change, or feed one of its live items.',
     }]
   }
-  const wired = new Set(edges.filter((edge) => edge.source === node.id).map((edge) => parseWebRemotePortId(edge.sourceHandle)))
+  const driven = new Set(edges.filter((edge) => edge.source === node.id).map((edge) => parseWebRemotePortId(edge.sourceHandle)))
   const controls = document.widgets.filter((widget) => isWebRemoteControlType(widget.type))
   const names = (widgets: readonly DisplayWidget[]) => widgets.map((widget) => widget.label || widget.id).join(', ')
-  const unplaced = controls.filter((widget) => wired.has(widget.id) && !placed.has(widget.id))
+  const unplaced = controls.filter((widget) => driven.has(widget.id) && !placed.has(widget.id))
   if (unplaced.length > 0) {
     issues.push({
       ...about, id: `${node.id}-web-remote-unplaced`, severity: 'warning',
@@ -432,7 +437,7 @@ function phonePageIssues(
       fix: 'Open the page design and place them, or disconnect their wires.',
     })
   }
-  const unused = controls.filter((widget) => placed.has(widget.id) && !wired.has(widget.id) && !displayWidgetGoTo(document, widget))
+  const unused = controls.filter((widget) => placed.has(widget.id) && !driven.has(widget.id) && !displayWidgetGoTo(document, widget))
   if (unused.length > 0) {
     issues.push({
       ...about, id: `${node.id}-web-remote-unused`, severity: 'warning',
