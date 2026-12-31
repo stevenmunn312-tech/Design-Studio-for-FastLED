@@ -1,4 +1,4 @@
-import { normalizeDisplayWidgetProperties } from './displayRegistry'
+import { normalizeDisplayWidgetProperties, stripDisplayControlChars } from './displayRegistry'
 import { normalizeDisplayAssetId } from './displayAssets'
 import { normalizePhoneWidgets, PHONE_CANVAS, phoneCanvasHeight } from './phoneWidgets'
 
@@ -428,7 +428,7 @@ function normalizeWidget(
     id,
     type: source.type as DisplayWidgetType,
     label: typeof source.label === 'string'
-      ? [...source.label].slice(0, DISPLAY_DOCUMENT_LIMITS.labelLength).join('')
+      ? [...stripDisplayControlChars(source.label)].slice(0, DISPLAY_DOCUMENT_LIMITS.labelLength).join('')
       : '',
     ...(placedBounds ? { bounds: placedBounds, screenId } : {}),
     ...(parentId ? { parentId } : {}),
@@ -450,7 +450,7 @@ function normalizeScreens(value: unknown): DisplayScreen[] {
       if (!source || !id || seen.has(id)) return []
       seen.add(id)
       const name = typeof source.name === 'string'
-        ? [...source.name.trim()].slice(0, DISPLAY_DOCUMENT_LIMITS.screenNameLength).join('')
+        ? [...stripDisplayControlChars(source.name).trim()].slice(0, DISPLAY_DOCUMENT_LIMITS.screenNameLength).join('')
         : ''
       return [{ id, name: name || id }]
     })

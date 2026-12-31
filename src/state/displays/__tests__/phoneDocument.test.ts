@@ -23,6 +23,7 @@ import {
   phoneWidgetGroup,
   resizePhoneDocument,
 } from '../phoneDocument'
+import { webRemotePageHtml } from '../../peripherals/webRemotePage'
 
 const panelDocument = {
   schemaVersion: DISPLAY_DOCUMENT_SCHEMA_VERSION,
@@ -274,5 +275,39 @@ describe('the widgets a phone page offers', () => {
     expect(phoneControlRefusal(page(30), buttons(3))).toMatch(/32 controls.*2 more, not 3/)
     expect(phoneControlRefusal(page(32), buttons(1))).toContain('32 controls')
     expect(phoneControlRefusal(page(32), [{ type: 'Container' }])).toBeNull()
+  })
+})
+
+describe('control characters in a damaged or hand-edited design', () => {
+  // NUL, start of heading, backspace, vertical tab, form feed, escape, unit separator.
+  const JUNK = '\u0000\u0001\u0008\u000b\u000c\u001b\u001f'
+  const dirty = (words: string) => `${JUNK}${[...words].join(JUNK)}${JUNK}`
+  const widgets = (text: (words: string) => string) => [
+    { id: 'words', type: 'Text', label: text('Heading'), screenId: 'main',
+      bounds: { x: 0, y: 0, width: 200, height: 40 }, properties: { text: text('two\tparts\r\nlines') } },
+    { id: 'bare', type: 'Marquee', label: text('Bare'), screenId: 'main',
+      bounds: { x: 0, y: 48, width: 200, height: 40 }, properties: {} },
+    // A phone control's label has its own rule, which leaves spaces, so it is clean here.
+    { id: 'pick', type: 'Choice Strip', label: 'Pick', screenId: 'main',
+      bounds: { x: 0, y: 96, width: 200, height: 56 }, properties: { options: text('One, Two') } },
+  ]
+  const saved = (text: (words: string) => string, surface: 'phone' | undefined) => ({
+    ...phone(widgets(text), { screens: [{ id: 'main', name: text('Home') }] }), surface,
+  })
+
+  it.each([['a phone page', 'phone' as const], ['a touch screen', undefined]])(
+    'are cut from the words of %s, keeping tabs and line breaks', (_what, surface) => {
+      const document = read(saved(dirty, surface))
+      expect(document).toEqual(read(saved((words) => words, surface)))
+      expect(document.widgets[0].properties.text).toBe('two\tparts\r\nlines')
+      expect(document.widgets[0].label).toBe('Heading')
+      expect(document.screens[0].name).toBe('Home')
+    })
+
+  it('never reach the page the board serves', () => {
+    const document = read(saved(dirty, 'phone'))
+    const html = webRemotePageHtml(dirty('Title'), phoneDocumentControls(document), { document, art: {} })
+    expect([...html].filter((ch) => ch < ' ' && !'\t\r\n'.includes(ch))).toEqual([])
+    expect(html).toContain('two\tparts')
   })
 })

@@ -889,6 +889,15 @@ function normalizeNumber(value: number, control: Extract<DisplayWidgetPropertyCo
   return control.integer ? Math.round(clamped) : clamped
 }
 
+/**
+ * Saved words without the control characters a damaged or hand-edited file can
+ * carry: a NUL would end the C string holding a sketch's text or page. Tab and
+ * the line breaks are whitespace, and stay.
+ */
+export function stripDisplayControlChars(text: string): string {
+  return [...text].filter((char) => char >= ' ' || char === '\t' || char === '\n' || char === '\r').join('')
+}
+
 /** Validate and bound the declarative property bag at the import boundary. */
 export function normalizeDisplayWidgetProperties(
   type: DisplayWidgetType,
@@ -954,7 +963,8 @@ export function normalizeDisplayWidgetProperties(
         if (id.length > 0 || (control.optional && raw.trim() === '')) result[key] = id
       }
     } else if (typeof raw === 'string') {
-      result[key] = [...raw].slice(0, Math.min(control.maxLength ?? maximumStringLength, maximumStringLength)).join('')
+      result[key] = [...stripDisplayControlChars(raw)]
+        .slice(0, Math.min(control.maxLength ?? maximumStringLength, maximumStringLength)).join('')
     }
   }
   return result
