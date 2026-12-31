@@ -172,17 +172,26 @@ export function heldPhoneLive(phoneLive: unknown): (PhoneLiveItem | null)[] {
 }
 
 /**
- * The readings a sketch can send for these items. A damaged file can bind an
- * item to a field of another type, which the preview shows as no reading and
- * no compiler takes; and a pattern is sent with its place and count, so
- * without both it has no reading either.
+ * Whether an item can show the field it is bound to. The designer offers only
+ * fields of the item's own type, so any other pair is a damaged file, shown as
+ * no reading. A switch field in a number item is 1 or 0, as on a panel.
+ */
+export function phoneLiveFieldFits({ field, dataType }: PhoneLiveItem): boolean {
+  if (field === null) return true
+  const type = displaySourceFieldType(field)
+  return type === dataType || (type === 'bool' && dataType === 'float')
+}
+
+/**
+ * The readings a sketch can send for these items. An item bound to a field it
+ * cannot show has none, as in the preview; and a pattern is sent with its
+ * place and count, so without both it has no reading either.
  */
 export function shownPhoneLiveReadings<T extends { widgetId: string; role: string }>(
   items: readonly (PhoneLiveItem | null)[], readings: readonly T[],
 ): T[] {
-  const number = (type: string | null) => (type === 'bool' ? 'float' : type)
   const shown = new Set(items.flatMap((item) => {
-    if (!item || (item.field !== null && number(displaySourceFieldType(item.field)) !== number(item.dataType))) return []
+    if (!item || !phoneLiveFieldFits(item)) return []
     const roles = item.dataType === 'patternselect' ? ['value', 'patternIndex', 'patternCount'] : ['value']
     return roles.every((role) => readings.some((entry) => entry.widgetId === item.widgetId && entry.role === role)) ? [item.widgetId] : []
   }))

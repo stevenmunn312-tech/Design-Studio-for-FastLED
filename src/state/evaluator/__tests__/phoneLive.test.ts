@@ -163,6 +163,15 @@ describe('live items in the graph preview', () => {
     expect(live(run({ ...content, edges: [] }))!.l).toEqual([null, null, null])
   })
 
+  it('has no reading for a switch bound to a number', () => {
+    const content = designed(
+      [widget('Status Indicator', 'st', { source: 'brightness' }), widget('Progress', 'bar', { source: 'lit' })],
+      [node('fill', 'SolidColor'), node('out', 'MatrixOutput', { width: 4, height: 4 })],
+      [edge('fill', 'frame', 'out', 'frame'), edge('out', 'display', 'r', 'display')],
+    )
+    expect(live(run(content))!.l).toEqual([null, 1])
+  })
+
   it('goes by the evaluator\'s trust: an untrusted Expression runs nothing', () => {
     const content = designed([widget('Numeric Readout', 'sum')], [node('own', 'Expression', { formula: '6 * 7' })],
       [edge('own', 'result', 'r', into('sum'))])

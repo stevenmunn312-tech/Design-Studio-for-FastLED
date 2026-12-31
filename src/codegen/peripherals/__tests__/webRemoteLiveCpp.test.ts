@@ -69,9 +69,45 @@ describe('live values in a normal sketch', () => {
     const loop = loopOf(cpp)
     const gate = loop.indexOf('  if ((uint32_t)(millis() - _wrLiveMs_r) >= 50u) {')
     expect(gate).toBeGreaterThan(loop.indexOf('n_math_result ='))
-    expect(gate).toBeGreaterThan(loop.lastIndexOf('fill_solid('))
+    const show = loop.indexOf('FastLED.show();')
+    expect(show).toBeGreaterThan(0)
+    expect(gate).toBeGreaterThan(show)
     expect(loop.slice(gate)).toContain('    _wrLiveMs_r = millis();\n    _wrLive_r[0] = (float)(n_math_result);\n  }')
     expect(cpp).toContain('static float _wrLive_r[1] = { NAN };')
+  })
+
+  it('stores once for two LED outputs of different shapes', () => {
+    const cpp = graph(design({ id: 'lit', type: 'Status Indicator', properties: { source: 'lit' } }, READOUT),
+      [math(), node('strip', 'MatrixOutput', { form: 'string', width: 30, height: 1, dataPin: 5 })],
+      [edge('fill', 'frame', 'strip', 'frame'), edge('strip', 'display', 'r', 'display'), edge('math', 'result', 'r', 'widget:temp:value')]).cpp()
+    // One body renders every shape in turn. Its store is outside both outputs' own blocks and at file scope, so one gate holds for all.
+    const body = cpp.slice(cpp.indexOf('float renderOutputPass(float t) {')).split('\n}')[0]
+    const gate = '  }\n  // Web Remote: what its page shows, stored for the next request.\n  if ((uint32_t)(millis() - _wrLiveMs_r) >= 50u) {'
+    expect(body.split(gate)).toHaveLength(2)
+    for (const output of ['leds_strip[', 'leds_out[']) expect(body.lastIndexOf(output)).toBeGreaterThan(0)
+    for (const output of ['leds_strip[', 'leds_out[']) expect(body.indexOf(gate)).toBeGreaterThan(body.lastIndexOf(output))
+    expect(cpp.split('static float _wrLive_r[2] = { NAN, NAN };')).toHaveLength(2)
+    expect(loopOf(cpp)).not.toContain('_wrLive')
+  })
+
+  it('keeps the live values of two Web Remotes apart', () => {
+    const pages = { page: design(READOUT), other: { ...design({ id: 'title', type: 'Text', properties: { source: 'time' } }, READOUT), displayId: 'other' } }
+    const content = syncDisplayNodesInContent({ nodes: [
+      node('board', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }), node('r', 'WebRemoteInput', { displayId: 'page' }),
+      node('r2', 'WebRemoteInput', { displayId: 'other' }), math(), node('rtc', 'RTCInput'), node('fill', 'SolidColor'),
+      node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4 }),
+    ], edges: [edge('fill', 'frame', 'out', 'frame'), edge('math', 'result', 'r', 'widget:temp:value'),
+      edge('math', 'result', 'r2', 'widget:temp:value'), edge('rtc', 'display', 'r2', 'display')] }, pages)
+    const cpp = generateCpp(content.nodes, content.edges, {}, { displayDocuments: pages })
+    expect(cpp).toContain('static float _wrLive_r[1] = { NAN };')
+    expect(cpp).toContain('static float _wrLive_r2[1] = { NAN };')
+    expect(cpp).toContain('static char _wrLiveText_r2_0[64]')
+    expect(cpp).not.toContain('_wrLiveText_r_')
+    const loop = loopOf(cpp)
+    expect(loop).toContain('    _wrLiveMs_r = millis();\n    _wrLive_r[0] = (float)(n_math_result);\n  }')
+    expect(loop).toContain('    _wrLiveMs_r2 = millis();\n    _wrSetLive_r2(_wrLiveText_r2_0, _rtcClockText(n_rtc_dateTime));\n    _wrLive_r2[0] = (float)(n_math_result);\n  }')
+    expect(functionOf(cpp, '_wrSendState_r')).not.toContain('_r2')
+    expect(functionOf(cpp, '_wrSendState_r2')).toContain('_wrJsonNumber_r2(body, _wrLive_r2[0]);')
   })
 
   it('keeps what feeds only the page, and nothing for a page nothing feeds', () => {
@@ -171,6 +207,15 @@ describe('live values in a normal sketch', () => {
   it('takes a number wired into a switch as on from a half, as the preview does', () => {
     const cpp = graph(design({ id: 'st', type: 'Status Indicator' }), [math()], [edge('math', 'result', 'r', 'widget:st:value')]).cpp()
     expect(loopOf(cpp)).toMatch(/_wrLive_r\[0\] = \(.*n_math_result.*>= 0\.5f.*\) \? 1\.0f : 0\.0f;/)
+  })
+
+  it('has no reading for a switch bound to a number, as the preview has none', () => {
+    // A damaged file: the designer offers a switch only fields that are one.
+    const cpp = graph(design({ id: 'st', type: 'Status Indicator', properties: { source: 'brightness' } }, { id: 'bar', type: 'Progress', properties: { source: 'lit' } }),
+      [], [edge('out', 'display', 'r', 'display')]).cpp()
+    expect(functionOf(cpp, '_wrSendState_r')).toContain(String.raw`\"l\":[null,`)
+    expect(cpp).toContain('static float _wrLive_r[1] = { NAN };')
+    expect(loopOf(cpp)).toContain('    _wrLive_r[0] = (float)(')
   })
 
   it('blanks a value from a board that stopped answering', () => {

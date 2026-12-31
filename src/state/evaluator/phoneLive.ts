@@ -10,7 +10,7 @@ import { isDisplaySignal } from '../displays/displaySignal'
 import { readDisplaySourceField } from '../displays/displaySourceFields'
 import { displayWidgetPortId } from '../displays/displayRegistry'
 import {
-  encodePhoneLiveBars, encodePhoneLiveValue, heldPhoneLive, PHONE_LIVE_SOURCE_INPUT, type PhoneLiveValues,
+  encodePhoneLiveBars, encodePhoneLiveValue, heldPhoneLive, PHONE_LIVE_SOURCE_INPUT, phoneLiveFieldFits, type PhoneLiveValues,
 } from '../displays/phoneLive'
 import type { StudioNode } from '../graphStore'
 import { WEB_REMOTE_NODE_TYPE } from '../peripherals/webRemote'
@@ -34,7 +34,7 @@ export function evaluatePhoneLive(node: StudioNode, input: (portId: string) => P
   const signal = isDisplaySignal(source) ? source : null
   const values: PhoneLiveValues = { l: [], f: null }
   for (const item of items) {
-    const value = !item ? null
+    const value = !item || !phoneLiveFieldFits(item) ? null
       : item.field !== null ? readDisplaySourceField(signal, item.field) : input(displayWidgetPortId(item.widgetId, 'value'))
     values.l.push(item && encodePhoneLiveValue(item, value))
     if (item?.type === 'Spectrum') values.f = encodePhoneLiveBars(item, value)
