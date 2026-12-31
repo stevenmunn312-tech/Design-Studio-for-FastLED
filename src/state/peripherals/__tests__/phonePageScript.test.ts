@@ -1082,6 +1082,60 @@ describe('a chart on the page', () => {
     expect(points().at(-1)).toBe('7 0.0000')
   })
 
+  describe('on its time grid while the phone sleeps', () => {
+    const slow = { ...CHART, properties: { ...CHART.properties, interval: 60 } }
+    const sleep = async (ms: number) => { hidePage(); await advance(ms); showPage() }
+    /** Opens the chart, its first reading taken at once, at 0 s. */
+    const start = async (widget: Placed) => {
+      page = open([widget], 360, 640, undefined, false, [5])
+      await settle()
+      expect(points()).toEqual(['7 0.5000'])
+    }
+
+    it('samples a slow chart on time however often the page is hidden', async () => {
+      await start(slow)
+      for (let second = 0; second < 55; second += 5) { await advance(4000); await sleep(1000) }
+      await advance(4999)
+      expect(points()).toHaveLength(1)
+      await advance(1)
+      expect(points()).toHaveLength(2)
+      for (let second = 60; second < 115; second += 5) { await advance(4000); await sleep(1000) }
+      await advance(4999)
+      expect(points()).toHaveLength(2)
+      await advance(1)
+      expect(points()).toEqual(['5 0.5000', '6 0.5000', '7 0.5000'])
+      expect(lines()).toHaveLength(1)
+    })
+
+    it('leaves one gap for each reading missed, and goes on where the next was due', async () => {
+      await start(slow)
+      await advance(20_000)
+      // Asleep from 20 s to 210 s: 60, 120 and 180 s are missed.
+      await sleep(190_000)
+      await settle()
+      expect(points()).toEqual(['4 0.5000'])
+      await advance(29_999)
+      expect(points()).toEqual(['4 0.5000'])
+      await advance(1)
+      expect(points()).toEqual(['3 0.5000', '7 0.5000'])
+    })
+
+    it('keeps the pace of a fast chart, with one timer after many rounds', async () => {
+      await start(CHART)
+      const timers = vi.getTimerCount()
+      await advance(200)
+      for (let round = 0; round < 20; round++) await sleep(0)
+      await settle()
+      expect(vi.getTimerCount()).toBe(timers)
+      await advance(299)
+      expect(points()).toHaveLength(1)
+      await advance(1)
+      expect(points()).toHaveLength(2)
+      await advance(1000)
+      expect(points()).toHaveLength(4)
+    })
+  })
+
   it('draws no reading as a gap, and bars when asked for them', async () => {
     await openLive([{ ...CHART, properties: { ...CHART.properties, style: 'bar' } }], [2.5])
     page.board.l = [null]

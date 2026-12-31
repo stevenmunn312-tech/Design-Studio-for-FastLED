@@ -12,8 +12,9 @@
  * A chart keeps its own history in `x`, a reading for each interval of the wall
  * clock with null for a gap; `v` is the latest reading, forgotten when the board
  * or the phone is away. `tick` takes as many as the time since the last one is
- * worth, so a phone that was locked shows how long. Its timer `h` stops while the
- * page is hidden.
+ * worth, so a phone that was locked shows how long. `t` is the last point of the
+ * chart's time grid, and the timer `h` always waits for the next one: hiding the
+ * page stops the timer but never moves the grid.
  */
 
 import { DISPLAY_SWATCH_DARK_INK_LUMA } from '../../displays/displayRegistry'
@@ -30,7 +31,7 @@ const SPECTRUM_POLL_MS = 100
 /** The board or the phone is away: a chart has nothing to read. */
 export const FORGET_LATEST_JS = 'ls.forEach(function(e){e.v=null;});'
 /** The page is hidden: no chart wakes the phone, and none has anything to read. */
-export const STOP_CHARTS_JS = 'ls.forEach(function(e){e.v=null;clearInterval(e.h);e.h=0;});'
+export const STOP_CHARTS_JS = 'ls.forEach(function(e){e.v=null;clearTimeout(e.h);});'
 /** The page is back: the time away goes into each chart before a new reading does. */
 export const CATCH_UP_JS = 'ls.forEach(function(e){if(e.t)tick(e);});'
 
@@ -96,9 +97,9 @@ export function phonePageLiveScript(parts: ReadonlySet<PhonePagePart>): string {
     `function draw(){ls.forEach(paint);${moving ? 'if(mv){mv=0;roll();}' : ''}}`,
 
     ...(charts ? [
-      'function tick(e){if(away)return;var t=Date.now(),d=e.b.dataset,k=e.t?Math.round((t-e.t)/d.t):1;',
-      // The count starts here with the timer, or when the clock is set back.
-      'if(e.h&&k>=0)e.t+=k*d.t;else e.t=t;if(!e.h)e.h=setInterval(function(){tick(e);},d.t);',
+      'function tick(e){if(away)return;var t=Date.now(),d=e.b.dataset,k=e.t?Math.floor((t-e.t)/d.t):1;',
+      // The first reading sets the grid, and so does a clock set back.
+      'if(e.t&&k>=0)e.t+=k*d.t;else e.t=t;clearTimeout(e.h);e.h=setTimeout(function(){tick(e);},e.t+ +d.t-t);',
       'for(k=Math.min(k,d.n);k-->0;)e.x.push(e.v);e.x=e.x.slice(-d.n);paint(e);}',
     ] : []),
     // An answer asked for before one already shown says nothing newer.
