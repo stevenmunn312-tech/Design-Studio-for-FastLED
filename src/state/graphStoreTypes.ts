@@ -138,6 +138,11 @@ export interface GraphState {
   adoptScreenDesign: (panelId: string, documentId: string) => void
   /** Give this panel its own copy of a design other panels also show. */
   detachScreenDesign: (panelId: string) => void
+  /** Give a main-graph Web Remote a page design holding its controls, none of
+   *  them placed. From here the design owns the controls. */
+  createPhoneDesign: (nodeId: string) => void
+  /** Go back to the list page. The controls and their wires stay. */
+  removePhoneDesign: (nodeId: string) => void
   pinProperty: (nodeId: string, propertyKey: string) => void
   unpinProperty: (pinId: string) => void
   renamePin: (pinId: string, label: string) => void

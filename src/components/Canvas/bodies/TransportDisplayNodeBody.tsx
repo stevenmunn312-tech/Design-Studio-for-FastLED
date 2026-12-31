@@ -55,7 +55,8 @@ export default function TransportDisplayNodeBody({ nodeId }: { nodeId: string })
     const ids = new Set<string>()
     if (namedId && documents[namedId]) ids.add(namedId)
     for (const [id, document] of Object.entries(documents)) {
-      if (panelsNamingDocument(id, rootNodes).length === 0) continue
+      // A Web Remote's page is not a screen design, whatever its size.
+      if (document.surface === 'phone' || panelsNamingDocument(id, rootNodes).length === 0) continue
       if (geometryWidth !== undefined && document.designSize.width === geometryWidth && document.designSize.height === geometryHeight) {
         ids.add(id)
       }

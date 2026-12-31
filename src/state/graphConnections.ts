@@ -32,8 +32,8 @@ import {
 } from './peripherals/webRemote'
 import { webRemoteWiredStart } from './peripherals/webRemoteWiredStart'
 import { partDerivedInputs } from '../build/parts/partPorts'
-import { type GraphState, type StudioEdge, type StudioNode, type StudioNodeData } from './graphStoreTypes'
-import { syncDisplayNodesInContent, withDisplaysResynced } from './displayNodeSync'
+import { type GraphState, ROOT_GRAPH_ID, type StudioEdge, type StudioNode, type StudioNodeData } from './graphStoreTypes'
+import { syncDisplayNodesInContent, withDisplaysResynced, withRemoteStartsInDocuments } from './displayNodeSync'
 
 /**
  * Wiring a frame into a second LED output puts it on the first one's pin.
@@ -221,9 +221,15 @@ export function completeConnection(s: GraphState, connection: Connection): Parti
   // `reconnectable: 'target'` lets a noodle be unplugged/re-routed from
   // the input (target) end only — grab it at the input port and drag.
   const edges = addEdge({ ...resolved, type: 'glowEdge', reconnectable: 'target', style: { stroke: color } }, replaced)
+  const pinned = withAdoptedMirrorPin(grown.nodes, edges, resolved)
+  const nodes = withRemoteControlStart(pinned, resolved)
+  // Page designs belong to the main graph, and hold the start as well.
+  const displayDocuments = nodes !== pinned && s.activeGraphId === ROOT_GRAPH_ID
+    ? withRemoteStartsInDocuments(nodes, s.displayDocuments)
+    : s.displayDocuments
   const adopted = withAdoptedDisplayControl(
-    s,
-    withRemoteControlStart(withAdoptedMirrorPin(grown.nodes, edges, resolved), resolved),
+    { ...s, displayDocuments },
+    nodes,
     edges,
     resolved,
   )

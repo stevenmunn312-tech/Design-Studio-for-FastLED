@@ -1,6 +1,7 @@
 /*
  * Keeping display nodes in step with their documents and panels: derived
- * ports, the display projection, and document ids on duplicate and prune.
+ * ports, a Web Remote's controls, the display projection, and document ids on
+ * duplicate and prune.
  * Split from graphStore.ts, which still exports the public names.
  */
 import type { NodePort } from '../types'
@@ -17,7 +18,10 @@ import {
 } from './displays/displayRegistry'
 import { tftControllerForProps } from './nodeLibrary'
 import { resizeDisplayDocument } from './displays/displayEditor'
-import { mountedPanelGeometry, panelsNamingDocument } from './displays/mountedDisplays'
+import { mountedPanelGeometry, namedDesign, namedDesignId, panelsNamingDocument } from './displays/mountedDisplays'
+import { patchPhoneControl, phoneDocumentControls } from './displays/phoneDocument'
+import { normalizeWebRemoteControls, WEB_REMOTE_NODE_TYPE, webRemoteOutputs } from './peripherals/webRemote'
+import { orderPorts } from '../utils/portOrder'
 import { displayHasTouch } from '../build/parts/partCatalogue'
 import { DISPLAY_SOURCE_NODE_TYPES } from './displays/displaySignal'
 import { shownDesignId, asTransportDisplayLayout, transportLayoutForKind } from './displays/transportDisplay'
@@ -55,8 +59,8 @@ export function displayDocumentsForMountedPanel(
 ): DisplayDocumentRegistry {
   const panel = nodes.find((node) => node.id === panelId && node.data.nodeType === 'TransportDisplay')
   if (!panel) return documents
-  const displayId = String(panel.data.properties.displayId ?? '')
-  const document = displayId ? documents[displayId] : undefined
+  const displayId = namedDesignId(panel)
+  const document = namedDesign(panel, documents)
   if (!document) return documents
   // A shared drawing is sized by the editor, which rotates every glass that
   // shows it together. One panel's module or rotation change must not re-fit
@@ -83,10 +87,11 @@ export function displayDocumentsForMountedPanel(
  * Node types whose ports are derived onto the node rather than declared in the
  * library, and so must be read from `node.data`, never from `NODE_LIBRARY`.
  *
- * Exactly the two branches of `syncDisplayNodesInContent` below: a panel gains
- * one input per widget its screen design draws, and the Touch node paired with
- * it gains one output per widget a finger can operate. Reading the library for
- * either shows only what was declared — for a Touch node that is the `controls`
+ * Exactly the branches of `syncDisplayNodesInContent` below: a panel gains
+ * one input per widget its screen design draws, the Touch node paired with
+ * it gains one output per widget a finger can operate, and a Web Remote gains
+ * one output per control, from its page design when it has one. Reading the
+ * library for any of them shows only what was declared — for a Touch node that is the `controls`
  * bundle alone, so every named control a screen design publishes is invisible
  * on the canvas while being present in the saved file, wired correctly by the
  * store, and honoured by the generators. Derived rather than listed per reader,
@@ -94,7 +99,73 @@ export function displayDocumentsForMountedPanel(
  * canvas was not taught.
  */
 export function hasDerivedDisplayPorts(nodeType: string): boolean {
-  return nodeType === 'TransportDisplay' || nodeType === 'TouchInput'
+  return nodeType === 'TransportDisplay' || nodeType === 'TouchInput' || nodeType === WEB_REMOTE_NODE_TYPE
+}
+
+/**
+ * A Web Remote with the controls its page design holds, placed or not, in
+ * widget order. One direction only, as a panel's `widgetSources` below. The
+ * order Tidy gave its sockets is kept while the controls stay the same ones.
+ */
+function withPageControls(node: StudioNode, document: DisplayDocument): StudioNode {
+  const controls = phoneDocumentControls(document)
+  const held = normalizeWebRemoteControls(node.data.properties.controls)
+  const sameControls = held.length === controls.length && held.every(({ id }, index) => id === controls[index].id)
+  const outputs = webRemoteOutputs(controls)
+  return {
+    ...node,
+    data: {
+      ...node.data,
+      properties: { ...node.data.properties, controls },
+      outputs: sameControls ? orderPorts(outputs, node.data.outputs as NodePort[] | undefined) : outputs,
+    },
+  }
+}
+
+/**
+ * The page designs holding the starts their remotes' controls were just given
+ * by a wire (`withRemoteControlStart`, `withWiredWebRemoteStarts`). Without
+ * this the next projection would take them off again. A start the design
+ * already has stays. Returns `documents` itself when nothing changes.
+ */
+export function withRemoteStartsInDocuments(
+  nodes: readonly StudioNode[],
+  documents: DisplayDocumentRegistry,
+): DisplayDocumentRegistry {
+  let next = documents
+  for (const node of nodes) {
+    if (node.data.nodeType !== WEB_REMOTE_NODE_TYPE) continue
+    const document = namedDesign(node, next)
+    if (!document) continue
+    const starts = new Map(normalizeWebRemoteControls(node.data.properties.controls)
+      .map((control) => [control.id, control]))
+    let page = document
+    for (const control of phoneDocumentControls(document)) {
+      const start = starts.get(control.id)
+      if (start?.type !== control.type || start.properties.initial === undefined
+        || control.properties.initial !== undefined) continue
+      page = patchPhoneControl(page, control.id, { properties: { initial: start.properties.initial } })
+    }
+    if (page !== document) next = { ...next, [namedDesignId(node)]: page }
+  }
+  return next
+}
+
+/**
+ * Root nodes as loaded, without a `displayId` the node cannot use: a panel
+ * naming a phone page, or a Web Remote naming a screen design or a page that
+ * is gone. The remote keeps its controls and serves its list.
+ */
+export function withoutUnusableDesigns(nodes: StudioNode[], documents: DisplayDocumentRegistry): StudioNode[] {
+  return nodes.map((node) => {
+    const displayId = namedDesignId(node)
+    if (!displayId || namedDesign(node, documents)) return node
+    // A panel naming a missing design is left as it was saved.
+    if (node.data.nodeType !== WEB_REMOTE_NODE_TYPE && !documents[displayId]) return node
+    const properties = { ...node.data.properties }
+    delete properties.displayId
+    return { ...node, data: { ...node.data, properties } }
+  })
 }
 
 /** Keep a panel's React Flow port metadata and cables derived
@@ -112,13 +183,28 @@ export function syncDisplayNodesInContent(
   const panelsById = new Map(content.nodes
     .filter((node) => node.data.nodeType === 'TransportDisplay')
     .map((node) => [node.id, node]))
+  // Handles of the controls each designed remote's page no longer has, or
+  // has as another type. Only wires from those go.
+  const lostControlPorts = new Map<string, (handle: string) => boolean>()
   const nodes = content.nodes.map((node) => {
+    if (node.data.nodeType === WEB_REMOTE_NODE_TYPE) {
+      const document = namedDesign(node, documents)
+      if (!document) return node
+      const projected = withPageControls(node, document)
+      const types = (entry: StudioNode) => new Map(
+        ((entry.data.outputs as NodePort[] | undefined) ?? []).map((port) => [port.id, port.dataType]))
+      const before = types(node)
+      const after = types(projected)
+      lostControlPorts.set(node.id, (handle) => !after.has(handle)
+        || (before.has(handle) && before.get(handle) !== after.get(handle)))
+      return projected
+    }
     const library = LIBRARY_DEF.get(node.data.nodeType)
     let ports: { inputs: NodePort[]; outputs: NodePort[] } | null = null
     let properties = node.data.properties
     if (node.data.nodeType === 'TransportDisplay') {
-      const displayId = String(node.data.properties.displayId ?? '')
-      const document = displayId ? documents[displayId] : undefined
+      const displayId = namedDesignId(node)
+      const document = namedDesign(node, documents)
       /*
        * Widget inputs stay on the panel because the panel draws values into
        * widgets. Widget outputs belong to the paired Touch node below, because
@@ -140,8 +226,7 @@ export function syncDisplayNodesInContent(
     } else if (node.data.nodeType === 'TouchInput') {
       const panelId = String(node.data.properties.panelId ?? '')
       const panel = panelsById.get(panelId)
-      const displayId = panel ? String(panel.data.properties.displayId ?? '') : ''
-      const document = displayId ? documents[displayId] : undefined
+      const document = namedDesign(panel, documents)
       /*
        * Fixed-layout control outputs: when the panel has no custom design, the
        * Touch node exposes one output per control in the current layout.
@@ -240,8 +325,9 @@ export function syncDisplayNodesInContent(
       },
     }
   })
-  if (portsByNode.size === 0) return content
+  if (portsByNode.size === 0 && lostControlPorts.size === 0) return content
   const edges = content.edges.filter((edge) => {
+    if (lostControlPorts.get(edge.source)?.(edge.sourceHandle ?? '')) return false
     const source = portsByNode.get(edge.source)
     if (source && (source.changedOutputTypes.has(edge.sourceHandle ?? '')
       || !source.ports.outputs.some((port) => port.id === edge.sourceHandle))) return false
@@ -286,12 +372,12 @@ export function syncDisplayProjection(
   displayId?: string,
 ): GraphContent {
   // The panel carrying this design, plus the Touch node that publishes that
-  // panel's widget controls: their document-derived ports and cables are what
-  // a display-history step owns.
+  // panel's widget controls, or the Web Remote whose page it is: their
+  // document-derived ports and cables are what a display-history step owns.
+  // A remote without a page design keeps its own.
   const displayNodeIds = new Set(content.nodes
-    .filter((node) => node.data.nodeType === 'TransportDisplay'
-      && (displayId === undefined
-        || String(node.data.properties.displayId ?? '') === displayId))
+    .filter((node) => (node.data.nodeType === 'TransportDisplay' || namedDesign(node, documents) !== undefined)
+      && (displayId === undefined || namedDesignId(node) === displayId))
     .map((node) => node.id))
   for (const node of content.nodes) {
     if (node.data.nodeType !== 'TouchInput') continue
@@ -318,18 +404,16 @@ export function syncDisplayProjection(
   )
 }
 
-/** Display documents are the persisted payload of physical Display parts. A
- * loaded workspace may predate that ownership rule or contain a partially
- * exported part, so discard registry entries that no root-scoped Display node
- * can resolve. Live creation deliberately does not use this helper: adding a
+/** Display documents are the persisted payload of physical Display parts and
+ * of Web Remotes with a page design. A loaded workspace may predate that
+ * ownership rule or contain a partially exported part, so discard registry
+ * entries that no root-scoped node of either kind can resolve. Live creation deliberately does not use this helper: adding a
  * part and its initial document spans two store actions. */
 export function pruneOrphanDisplayDocuments(
   documents: DisplayDocumentRegistry,
   rootNodes: StudioNode[],
 ): DisplayDocumentRegistry {
-  const owned = new Set(rootNodes
-    .filter((node) => node.data.nodeType === 'TransportDisplay')
-    .map((node) => String(node.data.properties.displayId ?? '')))
+  const owned = new Set(rootNodes.map(namedDesignId))
   const entries = Object.entries(documents).filter(([displayId]) => owned.has(displayId))
   return entries.length === Object.keys(documents).length ? documents : Object.fromEntries(entries)
 }
@@ -365,11 +449,19 @@ export function duplicateNodeDocument(
 ): { node: StudioNode; document?: DisplayDocument } {
   // Duplicating a panel duplicates the screen drawn on it: the design belongs
   // to the panel, so a copy of the panel is a copy of the screen, with widgets
-  // of its own rather than two panels arguing over one set.
-  if (node.data.nodeType !== 'TransportDisplay') return { node: { ...node, id: newId } }
-  const sourceDisplayId = String(node.data.properties.displayId ?? '')
-  const source = documents[sourceDisplayId]
+  // of its own rather than two panels arguing over one set. The same goes for
+  // a Web Remote and its page.
+  const isRemote = node.data.nodeType === WEB_REMOTE_NODE_TYPE
+  if (isRemote ? !namedDesignId(node) : node.data.nodeType !== 'TransportDisplay') return { node: { ...node, id: newId } }
+  const source = namedDesign(node, documents)
   const document = source ? { ...structuredClone(source), displayId: newId } : undefined
+  if (isRemote) {
+    // With no page to copy, the controls come along as a list.
+    const properties = { ...node.data.properties, displayId: newId }
+    if (!document) Reflect.deleteProperty(properties, 'displayId')
+    const copy = { ...node, id: newId, data: { ...node.data, properties } }
+    return document ? { node: withPageControls(copy, document), document } : { node: copy }
+  }
   const ports = document ? displayDocumentPorts(document) : { inputs: [], outputs: [] }
   const library = LIBRARY_DEF.get('TransportDisplay')
   // With no design to copy, the panel has none: an id naming no document

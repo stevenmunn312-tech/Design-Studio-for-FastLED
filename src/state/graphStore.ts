@@ -60,6 +60,7 @@ import { ledIdleMilliamps } from '../codegen/output/powerLimitCpp'
 import { withPanicRestored } from './panicValues'
 import { captureWorkspace, type PersistedWorkspace } from './workspacePersistence'
 import {
+  DISPLAY_DOCUMENT_LIMITS,
   isPlacedWidget,
   normalizeDisplayDocument,
   normalizeDisplayDocuments,
@@ -70,7 +71,14 @@ import {
 } from './displays/displayDocument'
 import { displayControlRestValue, displayWidgetPortId } from './displays/displayRegistry'
 import { gpioRequirementForProperty, libraryDefaults, spliceTargetPorts } from './nodeLibrary'
-import { createDisplayDocument, displayWidgetLimitMessage, displayWidgetRoom, nextDisplayWidgetId } from './displays/displayEditor'
+import {
+  createDisplayDocument,
+  displayWidgetLimitMessage,
+  displayWidgetRoom,
+  nextDisplayWidgetId,
+  removeDisplayWidget,
+} from './displays/displayEditor'
+import { appendPhoneControl, createPhoneDocument, patchPhoneControl, phoneDocumentControls } from './displays/phoneDocument'
 import {
   placeTouchControlIn,
   touchControlDisplayId,
@@ -79,7 +87,15 @@ import {
   type TouchControlRefusal,
   type TouchControlSpec,
 } from './player/wireFirstControls'
-import { displayRuntimeId, mountedPanelGeometry, panelsNamingDocument, panelsShowingDocument } from './displays/mountedDisplays'
+import {
+  displayRuntimeId,
+  mountedPanelGeometry,
+  namedDesign,
+  namedDesignId,
+  panelsNamingDocument,
+  panelsShowingDocument,
+  takesDesign,
+} from './displays/mountedDisplays'
 import { useDisplayRuntimeStore } from './displays/displayRuntimeStore'
 import { useUploadStore } from './upload/uploadStore'
 import { assignPartPins } from '../build/parts/partPinAssignment'
@@ -153,6 +169,8 @@ import {
   syncDisplayProjection,
   unwiresPanel,
   withDisplaysResynced,
+  withoutUnusableDesigns,
+  withRemoteStartsInDocuments,
 } from './displayNodeSync'
 import {
   boardClockSync,
@@ -444,11 +462,18 @@ function deletedFromCanvas(s: GraphState, ids: ReadonlySet<string>): Partial<Gra
     // A deleted Group takes its pinned nodes with it.
     const lost = nodeIdsLostWith(s, targets, removed.nodes)
     next = { ...removed, performanceDeck: withoutDeadBindings(withoutPinsOn(removed.performanceDeck, lost)) }
+    // A Web Remote is deleted here too, and takes its page design with it.
+    // Designs belong to the main graph, so nothing inside a group holds one.
+    if (s.activeGraphId === ROOT_GRAPH_ID) {
+      const displayDocuments = targets.filter((node) => removeIds.has(node.id)).reduce(
+        (documents, node) => releaseUnnamedDocument(documents, removed.nodes, namedDesignId(node)), s.displayDocuments)
+      if (displayDocuments !== s.displayDocuments) next = { ...next, displayDocuments }
+    }
   }
   return unwiresPanel(s.nodes, s.edges.filter((edge) => !kept.includes(edge))) ? withDisplaysResynced(s, next) : next
 }
 
-/** Drop a drawing once no panel names it. A shared drawing stays. */
+/** Drop a drawing once no panel or Web Remote names it. A shared drawing stays. */
 function releaseUnnamedDocument(
   documents: DisplayDocumentRegistry,
   nodes: readonly StudioNode[],
@@ -880,7 +905,7 @@ export const useGraphStore = create<GraphState>()(
         const nodes = rootGraphNodes(s)
         const panel = nodes.find((node) => node.id === panelId && node.data.nodeType === 'TransportDisplay')
         const document = s.displayDocuments[documentId]
-        if (!panel || !document) return {}
+        if (!panel || !document || !takesDesign(panel, document)) return {}
         const current = String(panel.data.properties.displayId ?? '')
         if (current === documentId && String(panel.data.properties.tftLayout ?? '') === CUSTOM_DESIGN_LAYOUT) return {}
         const geometry = mountedPanelGeometry(panel.data.properties)
@@ -925,6 +950,51 @@ export const useGraphStore = create<GraphState>()(
           displayDocuments,
         )
         return { displayDocuments, ...withRootContent(s, root) }
+      }),
+
+      createPhoneDesign: (nodeId) => set((s) => {
+        const nodes = rootGraphNodes(s)
+        const remote = nodes.find((node) => node.id === nodeId && node.data.nodeType === WEB_REMOTE_NODE_TYPE)
+        if (!remote || namedDesign(remote, s.displayDocuments)) return {}
+        // Its own id, over a page an undo left behind, as a panel's is.
+        const documentId = panelsNamingDocument(nodeId, nodes).some((node) => node.id !== nodeId)
+          ? freshDocumentId(nodeId, s.displayDocuments, nodes)
+          : nodeId
+        const others = Object.keys(s.displayDocuments).filter((id) => id !== documentId)
+        if (others.length >= DISPLAY_DOCUMENT_LIMITS.documents) {
+          queueMicrotask(() => useUiStore.getState().setStatus(
+            `This project already has ${DISPLAY_DOCUMENT_LIMITS.documents} screen designs, the most it can hold. `
+              + 'Remove one to design this page.',
+            'info',
+          ))
+          return {}
+        }
+        stashedDisplayHistory.delete(documentId)
+        const document = createPhoneDocument(
+          documentId, normalizeWebRemoteControls(remote.data.properties.controls))
+        return {
+          displayDocuments: { ...s.displayDocuments, [documentId]: document },
+          ...withRootNodes(s, nodes.map((node) => (node.id === nodeId
+            ? { ...node, data: { ...node.data, properties: { ...node.data.properties, displayId: documentId } } }
+            : node))),
+        }
+      }),
+
+      removePhoneDesign: (nodeId) => set((s) => {
+        const nodes = rootGraphNodes(s)
+        const remote = nodes.find((node) => node.id === nodeId && node.data.nodeType === WEB_REMOTE_NODE_TYPE)
+        const documentId = remote ? namedDesignId(remote) : ''
+        if (!documentId) return {}
+        const nextNodes = nodes.map((node) => {
+          if (node.id !== nodeId) return node
+          const properties = { ...node.data.properties }
+          delete properties.displayId
+          return { ...node, data: { ...node.data, properties } }
+        })
+        return {
+          displayDocuments: releaseUnnamedDocument(s.displayDocuments, nextNodes, documentId),
+          ...withRootNodes(s, nextNodes),
+        }
       }),
 
       panicActive: false,
@@ -1102,7 +1172,10 @@ export const useGraphStore = create<GraphState>()(
             ? base.selectedNodeId
             : null
           if (deleted.size === 0) return { nodes, selectedNodeId }
-          return { nodes, edges: base.edges, graphData: base.graphData, performanceDeck: base.performanceDeck, selectedNodeId }
+          return {
+            nodes, edges: base.edges, graphData: base.graphData, performanceDeck: base.performanceDeck,
+            displayDocuments: base.displayDocuments, selectedNodeId,
+          }
         })
         if (measuredOnly) withHistoryPaused(apply)
         else apply()
@@ -1834,12 +1907,14 @@ export const useGraphStore = create<GraphState>()(
             const loadedGraphData = pruned?.graphData ?? graphData
             const buildProfile = normalizeBuildProfile(workspace?.buildProfile)
             let displayDocuments = normalizeDisplayDocuments(workspace?.displayDocuments)
+            const loadedRoot = activeGraphId === ROOT_GRAPH_ID
+              ? { nodes: active.nodes, edges: active.edges }
+              : loadedGraphData[ROOT_GRAPH_ID] ?? { nodes: [], edges: [] }
+            const designedNodes = withoutUnusableDesigns(loadedRoot.nodes, displayDocuments)
+            // The starts the load just read off the wires, before projecting.
+            displayDocuments = withRemoteStartsInDocuments(designedNodes, displayDocuments)
             const rootContent = syncDisplayNodesInContent(
-              activeGraphId === ROOT_GRAPH_ID
-                ? { nodes: active.nodes, edges: active.edges }
-                : loadedGraphData[ROOT_GRAPH_ID] ?? { nodes: [], edges: [] },
-              displayDocuments,
-            )
+              { nodes: designedNodes, edges: loadedRoot.edges }, displayDocuments)
             displayDocuments = pruneOrphanDisplayDocuments(displayDocuments, rootContent.nodes)
             if (activeGraphId !== ROOT_GRAPH_ID) loadedGraphData[ROOT_GRAPH_ID] = rootContent
             const rootNodes = activeGraphId === ROOT_GRAPH_ID
@@ -1971,10 +2046,9 @@ export const useGraphStore = create<GraphState>()(
         const node = (inActive ? state.nodes : rootGraphNodes(state)).find((entry) => entry.id === id)
         if (!node || node.data.nodeType === 'Board' || node.data.nodeType === 'GroupOutput') return
         // The last panel that names a design takes it. A design another panel
-        // still shows stays, because the drawing is not the glass.
-        const displayId = node.data.nodeType === 'TransportDisplay'
-          ? String(node.data.properties.displayId ?? '') || null
-          : null
+        // still shows stays, because the drawing is not the glass. A Web
+        // Remote takes its page the same way.
+        const displayId = namedDesignId(node) || null
         /*
          * A panel takes its glass with it.
          *
@@ -3576,13 +3650,27 @@ export function connectTouchControl(
  * group is open still has to reach it, so the open graph is asked first and
  * the root second. Outputs are re-derived in the same write, so a port and
  * its wires change together.
+ *
+ * A page design owns the controls, so with one `editPage` changes the design
+ * and the node and its wires follow from that. It returns the page it was
+ * given when nothing changed, which writes nothing.
  */
 function editWebRemoteIn(
-  state: { nodes: StudioNode[]; edges: StudioEdge[]; graphData: Record<string, GraphContent> },
+  state: GraphState,
   nodeId: string,
+  editPage: (page: DisplayDocument) => DisplayDocument,
   edit: (controls: WebRemoteControl[]) => WebRemoteControl[],
   edgesOf: (edges: StudioEdge[]) => StudioEdge[] = (edges) => edges,
 ): Partial<GraphState> {
+  const page = webRemotePage(state, nodeId)
+  if (page) {
+    const next = editPage(page)
+    if (next === page) return {}
+    const displayDocuments = { ...state.displayDocuments, [page.displayId]: next }
+    const root = syncDisplayNodesInContent(
+      { nodes: rootGraphNodes(state), edges: rootGraphEdges(state) }, displayDocuments)
+    return { displayDocuments, ...withRootContent(state, root) }
+  }
   const apply = (content: GraphContent): GraphContent => ({
     nodes: content.nodes.map((node) => {
       if (node.id !== nodeId || node.data.nodeType !== WEB_REMOTE_NODE_TYPE) return node
@@ -3598,10 +3686,23 @@ function editWebRemoteIn(
   return { graphData: { ...state.graphData, [ROOT_GRAPH_ID]: apply(root) } }
 }
 
+/** The page design of a Web Remote in the main graph, when it has one. */
+function webRemotePage(
+  state: GraphScope & Pick<GraphState, 'displayDocuments'>,
+  nodeId: string,
+): DisplayDocument | undefined {
+  const remote = rootGraphNodes(state).find((node) => node.id === nodeId && node.data.nodeType === WEB_REMOTE_NODE_TYPE)
+  return namedDesign(remote, state.displayDocuments)
+}
+
 /** Add a control of a type from the node's own menu. Null when the remote is full. */
 export function addWebRemoteControl(nodeId: string, type: WebRemoteControlType): string | null {
   let added: string | null = null
-  useGraphStore.setState((s) => editWebRemoteIn(s, nodeId, (controls) => {
+  useGraphStore.setState((s) => editWebRemoteIn(s, nodeId, (page) => {
+    const result = appendPhoneControl(page, type)
+    added = result.added?.id ?? null
+    return result.document
+  }, (controls) => {
     const result = appendWebRemoteControl(controls, type)
     added = result.added?.id ?? null
     return result.controls
@@ -3615,7 +3716,16 @@ export function updateWebRemoteControl(
   controlId: string,
   patch: { label?: string; properties?: Record<string, DisplayWidgetProperty> },
 ): void {
-  useGraphStore.setState((s) => editWebRemoteIn(s, nodeId, (controls) => patchWebRemoteControl(controls, controlId, patch)))
+  useGraphStore.setState((s) => editWebRemoteIn(
+    s,
+    nodeId,
+    (page) => {
+      // A patch always returns a new page, so what it holds is compared.
+      const next = patchPhoneControl(page, controlId, patch)
+      return JSON.stringify(next) === JSON.stringify(normalizeDisplayDocument(page)) ? page : next
+    },
+    (controls) => patchWebRemoteControl(controls, controlId, patch),
+  ))
 }
 
 /** Remove a control and the wires leaving it, in one undo step. */
@@ -3624,6 +3734,7 @@ export function removeWebRemoteControl(nodeId: string, controlId: string): void 
   useGraphStore.setState((s) => editWebRemoteIn(
     s,
     nodeId,
+    (page) => removeDisplayWidget(page, controlId),
     (controls) => controls.filter((control) => control.id !== controlId),
     (edges) => edges.filter((edge) => !(edge.source === nodeId && edge.sourceHandle === port)),
   ))
@@ -3637,7 +3748,8 @@ export function removeWebRemoteControl(nodeId: string, controlId: string): void 
  * The control is derived from the property exactly as a touch control is
  * (`touchControlPlan`, including its refusal of a second control on one
  * value), added to the remote and wired in one `set`, so one undo removes
- * both. There is no placement step: the page lists every control.
+ * both. There is no placement step: the page lists every control, and with a
+ * page design the control waits unplaced in it.
  */
 export function connectWebRemoteControl(
   remoteNodeId: string,
@@ -3670,7 +3782,15 @@ export function connectWebRemoteControl(
   if (!isWebRemoteControlType(plan.spec.type)) {
     return { ok: false, refusal: { code: 'unsupported-type', message: `A Web Remote has no ${plan.spec.type} control.` } }
   }
-  const appended = appendWebRemoteControl(existing, plan.spec.type, plan.spec.label, plan.spec.properties)
+  const page = webRemotePage(state, remoteNodeId)
+  if (page && displayWidgetRoom(page) < 1) {
+    return { ok: false, refusal: { code: 'design-full', message: displayWidgetLimitMessage(page, 1) } }
+  }
+  const { type, label, properties } = plan.spec
+  const onPage = page && appendPhoneControl(page, type, label, properties)
+  const appended = onPage
+    ? { controls: phoneDocumentControls(onPage.document), added: onPage.added }
+    : appendWebRemoteControl(existing, type, label, properties)
   const control = appended.added
   if (!control) {
     return { ok: false, refusal: { code: 'not-a-property-input', message: 'This Web Remote has no room for another control.' } }
@@ -3709,7 +3829,10 @@ export function connectWebRemoteControl(
       reconnectable: 'target',
       style: { stroke: portColor(webRemoteControlDataType(control.type)) },
     } as unknown as StudioEdge]
-    return { nodes, edges }
+    if (!onPage) return { nodes, edges }
+    const displayDocuments = withRemoteStartsInDocuments(
+      nodes, { ...s.displayDocuments, [onPage.document.displayId]: onPage.document })
+    return { displayDocuments, ...syncDisplayNodesInContent({ nodes, edges }, displayDocuments) }
   })
 
   // Start where the property already is, so wiring does not jump the effect.

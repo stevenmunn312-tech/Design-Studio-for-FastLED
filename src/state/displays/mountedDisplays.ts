@@ -15,6 +15,8 @@ import { DISPLAY_SOURCE_LABELS, DISPLAY_SOURCE_NODE_TYPES, type DisplaySignalKin
 import { nodeDisplayLabel, tftControllerForProps } from '../nodeLibrary'
 import { asTftRotation, tftRotatedSize, type TftController, type TftRotation } from './tftSurface'
 import { shownDesignId } from './transportDisplay'
+import { WEB_REMOTE_NODE_TYPE } from '../peripherals/webRemote'
+import type { DisplayDocument, DisplayDocumentRegistry } from './displayDocument'
 
 export interface MountedPanelGeometry {
   controller: TftController
@@ -152,8 +154,43 @@ export function panelsShowingDocument(
     .map((mounted) => mounted.panel)
 }
 
+/** The design this node names in its `displayId`, or '' for none and for a node that cannot have one. */
+export function namedDesignId(node: StudioNode): string {
+  const { nodeType, properties } = node.data
+  return nodeType === 'TransportDisplay' || nodeType === WEB_REMOTE_NODE_TYPE
+    ? String(properties.displayId ?? '')
+    : ''
+}
+
+/** A panel shows screen designs and a Web Remote phone pages, never each other's. */
+export function takesDesign(node: StudioNode, document: DisplayDocument): boolean {
+  return node.data.nodeType === (document.surface === 'phone' ? WEB_REMOTE_NODE_TYPE : 'TransportDisplay')
+}
+
+/** Whether this node names this design and is of the kind it was drawn for. */
+export function ownsDesign(node: StudioNode, document: DisplayDocument): boolean {
+  return takesDesign(node, document) && namedDesignId(node) === document.displayId
+}
+
+/** The design a panel or a Web Remote names, when it exists and is of its kind. */
+export function namedDesign(
+  node: StudioNode | undefined,
+  documents: DisplayDocumentRegistry,
+): DisplayDocument | undefined {
+  const displayId = node ? namedDesignId(node) : ''
+  const document = displayId ? documents[displayId] : undefined
+  return node && document && takesDesign(node, document) ? document : undefined
+}
+
+/** The Web Remote whose page this is. */
+export function phoneRemoteFor(documentId: string, nodes: readonly StudioNode[]): StudioNode | null {
+  if (!documentId) return null
+  return nodes.find((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE && namedDesignId(node) === documentId) ?? null
+}
+
 /**
- * Panels that name this design, whether or not they are drawing it.
+ * Panels that name this design, whether or not they are drawing it, and the
+ * Web Remote whose page it is.
  *
  * A fixed layout sets the design aside and still names it, so deleting the
  * panel that happens to be showing it must not throw the drawing away while
@@ -164,8 +201,7 @@ export function panelsNamingDocument(
   nodes: readonly StudioNode[],
 ): StudioNode[] {
   if (!documentId) return []
-  return nodes.filter((node) => node.data.nodeType === 'TransportDisplay'
-    && String(node.data.properties.displayId ?? '') === documentId)
+  return nodes.filter((node) => namedDesignId(node) === documentId)
 }
 
 /**

@@ -55,6 +55,14 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   field any source offers, so moving a design keeps its binding.
   `displayTemplatesForSource` orders the shelf: a template is mapped when every
   field it binds is published; it promotes, never filters.
+- **A phone page owns its Web Remote's controls.** A document with
+  `surface: 'phone'` is named by a main-graph Web Remote's `displayId`, never
+  by a panel (`takesDesign`, `namedDesign`). `syncDisplayNodesInContent`
+  projects its controls, placed or not, onto the node's `controls` and
+  outputs, one direction only. A control edit goes to the document and
+  projects in the same `set` (`editWebRemoteIn`); a write to `controls` alone
+  is lost at the next projection, so a start read off a wire goes through
+  `withRemoteStartsInDocuments`. A remote without a page is returned untouched.
 - **Geometry and Enabled** belong to the owning panel.
   `mountedDisplays.ts` answers the mounted size; Enabled is one signal (see
   [displays](../../design/displays.md#panel-ownership)).
