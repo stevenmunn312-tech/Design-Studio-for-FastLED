@@ -1,12 +1,30 @@
 /**
- * Generate the Web Remote compile fixtures: `list-32`, a full remote (32
- * controls, all eight types, three of them Dials, one of those log) on the
- * list page, for one ESP32 and one ESP8266. See docs/design/networking.md#web-remote.
+ * Generate the Web Remote compile fixtures. See docs/design/networking.md#web-remote.
+ *
+ * - `list-32`: a full remote (32 controls, all eight types, three of them
+ *   Dials, one of those log) on the list page, for one ESP32 and one ESP8266.
+ * - `designed-normal`, `designed-show`, `designed-player`: a designed page
+ *   (two screens, a theme background, a tinted icon, a Container, all eight
+ *   control types, pack art) in a normal sketch, a Pattern Slideshow and an SD
+ *   player, for an ESP32. `designed-normal-esp8266` adds pack art until the
+ *   page is close under an ESP8266's limit, and `designed-show-esp8266` is the
+ *   slideshow: which sketch a graph builds (`resolveBuildMode`) does not ask
+ *   the board. There is no ESP8266 player, because the player generator writes
+ *   every sketch for an ESP32.
  */
 import { createHash } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { generateCpp } from '../../src/codegen/cppGenerator'
+import { webRemotePageCpp } from '../../src/codegen/peripherals/webRemoteCpp'
+import { generateShowSketch } from '../../src/codegen/showGenerator'
+import {
+  normalizeDisplayDocument, type DisplayDocument, type DisplayWidget,
+} from '../../src/state/displays/displayDocument'
+import { addDisplayScreen, displayLayoutIssues } from '../../src/state/displays/displayEditor'
+import { applyDisplayThemePreset, displayThemePreset } from '../../src/state/displays/displayThemePresets'
+import { createPhoneDocument, phoneDocumentControls } from '../../src/state/displays/phoneDocument'
+import type { GroupRegistry } from '../../src/state/evaluator/types'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
 import { useNetworkCredentialsStore } from '../../src/state/peripherals/networkCredentials'
@@ -14,6 +32,12 @@ import {
   MAX_WEB_REMOTE_CONTROLS, WEB_REMOTE_CONTROL_TYPES, webRemoteOutputs, webRemotePortId,
   type WebRemoteControlType,
 } from '../../src/state/peripherals/webRemote'
+import { phonePageArtComplete } from '../../src/state/peripherals/phonePage/phonePageAssets'
+import { webRemotePageHtml } from '../../src/state/peripherals/webRemotePage'
+import { webRemotePageLimit } from '../../src/state/peripherals/networkCapability'
+import { loadPhonePageArt } from '../../src/utils/phonePageArt'
+import { buildShowPlayerForMeasurement } from '../../src/utils/showUpload'
+import { findDeployBlockingErrors } from '../../src/utils/validateGraph'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
@@ -60,9 +84,206 @@ const sketch = (profileId: string, dataPin: number) => generateCpp([
 
 useNetworkCredentialsStore.getState().setCredentials('board-root', { ssid: 'bench-network', password: 'fixture-only' })
 
+/*
+ * The designed page. Every design is the same two screens; `extraArt` puts
+ * more of the pack's button art on the second, to make the page large.
+ */
+const DESIGN_ID = 'page'
+const TITLE = 'Lumière remote'
+const THEME = '01-neon-orbit'
+// Art no widget above draws, so each one adds its own bytes to the page.
+const EXTRA_ART = [
+  'play-pause', 'previous', 'next', 'volume', 'volume-up', 'volume-down', 'led-toggle', 'brightness',
+  'brightness-up', 'brightness-down', 'freeze', 'shuffle', 'auto-advance', 'pattern-next',
+  'pattern-previous', 'pattern-select', 'confirm',
+].map((name) => `control:${THEME}:${name}`)
+
+function design(extraArt: number): DisplayDocument {
+  const two = addDisplayScreen(createPhoneDocument(DESIGN_ID, []), 'More')
+  const [first, second] = [two.document.screens![0].id, two.screenId!]
+  const widget = (
+    screenId: string, id: string, type: DisplayWidget['type'], label: string,
+    [x, y, width, height]: number[], properties: DisplayWidget['properties'] = {}, parentId?: string,
+  ): DisplayWidget => ({
+    id, type, label, bounds: { x, y, width, height }, screenId, properties, ...(parentId ? { parentId } : {}),
+  })
+  const background = displayThemePreset(`theme:${THEME}`)?.backgroundAssets.portrait
+  if (!background) throw new Error(`Theme ${THEME} has no portrait background`)
+  const document = normalizeDisplayDocument({
+    ...two.document,
+    theme: {
+      ...applyDisplayThemePreset(two.document.theme, `theme:${THEME}`),
+      background: { kind: 'image', assetId: background },
+    },
+    widgets: [
+      widget(first, 'words', 'Text', 'Words', [8, 8, 344, 48], { text: 'Lumière 漢字 ✓' }),
+      widget(first, 'mark', 'Image/Icon', 'Mark', [8, 64, 48, 48], { assetId: 'icon:power', tint: true }),
+      widget(first, 'go', 'Button', 'More', [64, 64, 144, 48], { text: 'Plus →', goTo: second }),
+      widget(first, 'box', 'Container', 'Box', [8, 120, 344, 184]),
+      widget(first, 'level', 'Slider', 'Éclat ☀', [24, 136, 312, 72], { min: 0, max: 1, step: 0.01, initial: 0.6, showLabel: true }, 'box'),
+      widget(first, 'mode', 'Toggle', 'Mode', [24, 224, 168, 56], {}, 'box'),
+      widget(first, 'ring', 'Dial', 'Ring', [8, 312, 168, 168], { min: 0, max: 1, step: 0.01, initial: 0.8 }),
+      widget(first, 'steps', 'Step Control', 'Steps', [184, 312, 168, 64], { min: 1, max: 8, step: 1, initial: 2 }),
+      widget(first, 'pick', 'Choice Strip', 'Pick', [8, 488, 344, 56], { options: 'Calm,Warm,Fête' }),
+      widget(second, 'tint', 'Colour Picker', 'Tint', [8, 8, 344, 64], { initial: 200 }),
+      widget(second, 'name', 'Text Entry', 'Name', [8, 80, 344, 64], { text: 'Été' }),
+      widget(second, 'back', 'Button', 'Back', [8, 152, 144, 48], { text: 'Back', goTo: first }),
+      ...EXTRA_ART.slice(0, extraArt).map((assetId, index) => widget(
+        second, `art-${index}`, 'Image/Icon', `Art ${index + 1}`,
+        [8 + (index % 6) * 56, 208 + Math.floor(index / 6) * 56, 48, 48], { assetId },
+      )),
+    ],
+  })
+  if (!document) throw new Error('The phone design did not normalise')
+  const issues = displayLayoutIssues(document)
+  if (issues.length > 0) throw new Error(`The phone design has layout issues: ${issues.map((issue) => issue.message).join(' ')}`)
+  return document
+}
+
+/** The pack art a design draws, read from the installed pack by the app's own loader. */
+async function packArt(document: DisplayDocument) {
+  const { art, issues } = await loadPhonePageArt(document,
+    async (url) => readFileSync(resolve('public', `.${url}`), 'utf8'))
+  if (issues.length > 0 || !phonePageArtComplete(document, art)) throw new Error(`Page art is missing: ${issues.join(' ')}`)
+  return art
+}
+
+/** A remote's control as the graph names it, by widget id. */
+const wire = (control: string, target: string, port: string) => edge('remote', webRemotePortId(control), target, port)
+
+const board = (profileId: string) => node('board-root', 'Board', { profileId })
+const output = (dataPin: number) => node('out', 'MatrixOutput', { width: 8, height: 8, dataPin })
+// Two patterns, so the dwell and transition times have something to time.
+const collection = () => node('pc', 'PatternCollection', { patternIds: ['g0', 'g1'] })
+
+type Options = { displayDocuments: Record<string, DisplayDocument>; phonePageArt: Record<string, Record<string, string>> }
+
+interface Kind {
+  nodes: (profileId: string, dataPin: number) => StudioNode[]
+  edges: StudioEdge[]
+  generate: (nodes: StudioNode[], edges: StudioEdge[], options: Options, fqbn: string) => string
+  /** The controls this kind of sketch can carry to something. */
+  wired: string[]
+}
+
+const pattern = (r: number, g: number) => ({
+  nodes: [node('sc', 'SolidColor', { r, g }), node('go', 'GroupOutput')],
+  edges: [edge('sc', 'frame', 'go', 'frame')],
+})
+const groups = { g0: pattern(255, 0), g1: pattern(0, 255) } as unknown as GroupRegistry
+
+const NORMAL: Kind = {
+  nodes: (profileId, dataPin) => [
+    board(profileId), node('fill', 'SolidColor'), node('dim', 'BrightnessMod'), node('dim2', 'BrightnessMod'),
+    node('dim3', 'BrightnessMod'), node('text', 'Text'), node('pick', 'Switch', { b: 1 }),
+    node('press', 'Switch', { a: 1, b: 0.3 }), output(dataPin),
+  ],
+  edges: [
+    wire('tint', 'fill', 'color'),
+    edge('fill', 'frame', 'dim', 'frame'),
+    wire('level', 'dim', 'brightness'),
+    edge('dim', 'frame', 'dim2', 'frame'),
+    wire('ring', 'dim2', 'brightness'),
+    edge('dim2', 'frame', 'text', 'base'),
+    wire('name', 'text', 'text'),
+    edge('text', 'frame', 'dim3', 'frame'),
+    wire('pick', 'pick', 'a'),
+    wire('mode', 'pick', 'select'),
+    edge('pick', 'result', 'dim3', 'brightness'),
+    edge('dim3', 'frame', 'out', 'frame'),
+    wire('go', 'press', 'select'),
+    edge('press', 'result', 'out', 'brightness'),
+    wire('steps', 'text', 'x'),
+  ],
+  generate: (nodes, edges, options) => generateCpp(nodes, edges, {}, options),
+  wired: ['go', 'mode', 'level', 'ring', 'steps', 'pick', 'tint', 'name'],
+}
+
+// A show takes numbers and switches from the page; it has nowhere for text, and
+// this one has nothing that takes the page's colour.
+const SHOW: Kind = {
+  nodes: (profileId, dataPin) => [
+    board(profileId), collection(), node('pm', 'PatternSlideshow'), node('speed', 'MasterSpeed'), output(dataPin),
+  ],
+  edges: [
+    edge('pc', 'patternset', 'pm', 'patternset'),
+    edge('pm', 'frame', 'out', 'frame'),
+    wire('go', 'pm', 'patternNext'),
+    wire('mode', 'out', 'enabled'),
+    wire('level', 'speed', 'speed'),
+    wire('ring', 'out', 'brightness'),
+    wire('steps', 'pm', 'transitionSec'),
+    wire('pick', 'pm', 'minTime'),
+  ],
+  generate: (nodes, edges, options) => generateShowSketch(nodes, edges, groups, options),
+  wired: ['go', 'mode', 'level', 'ring', 'steps', 'pick'],
+}
+
+const PLAYER: Kind = {
+  nodes: (profileId, dataPin) => [
+    board(profileId), collection(), node('pm', 'PatternMaster'), node('map', 'ControlMap', { controls: ['brightness'] }),
+    node('sd', 'SDCard', { sdCsPin: 5, sdSckPin: 18, sdMisoPin: 19, sdMosiPin: 23 }), node('amp', 'Amplifier'), output(dataPin),
+  ],
+  edges: [
+    edge('pc', 'patternset', 'pm', 'patternset'),
+    edge('pm', 'frame', 'out', 'frame'),
+    wire('level', 'map', 'brightness'),
+    edge('map', 'controls', 'pm', 'controls'),
+    wire('go', 'pm', 'patternNext'),
+    wire('mode', 'out', 'enabled'),
+    wire('ring', 'pm', 'volume'),
+    wire('steps', 'pm', 'transitionSec'),
+    wire('pick', 'pm', 'minTime'),
+  ],
+  generate: (nodes, edges, options, fqbn) => buildShowPlayerForMeasurement(nodes, edges, groups, fqbn, false, '', options) ?? '',
+  wired: ['go', 'mode', 'level', 'ring', 'steps', 'pick'],
+}
+
+const ESP32 = { fqbn: 'esp32:esp32:esp32', profileId: 'esp32-generic-devkit-38pin', dataPin: 27, minPage: 0, extraArt: 0 }
+// Large enough that the compile proves a page of this size, under the 32 KB limit.
+const ESP8266 = { fqbn: 'esp8266:esp8266:d1_mini', profileId: 'esp8266-lolin-d1-mini', dataPin: 5, minPage: 28 * 1024, extraArt: 5 }
+const pages: Record<string, number> = {}
+
+async function designedSketch(name: string, kind: Kind, target: typeof ESP32): Promise<string> {
+  const document = design(target.extraArt)
+  const art = await packArt(document)
+  const controls = phoneDocumentControls(document)
+  const missingTypes = WEB_REMOTE_CONTROL_TYPES.filter((type) => !controls.some((control) => control.type === type))
+  if (missingTypes.length > 0) throw new Error(`${name}: the design has no ${missingTypes.join(', ')}`)
+
+  const page = webRemotePageHtml(TITLE, controls, { document, art })
+  pages[name] = Buffer.byteLength(page)
+  const limit = webRemotePageLimit(target.fqbn)
+  if (pages[name] > limit || pages[name] < target.minPage) {
+    throw new Error(`${name}: the page is ${pages[name]} bytes, wanted ${target.minPage} to ${limit}`)
+  }
+
+  const nodes = [
+    node('remote', 'WebRemoteInput', { title: TITLE, controls, displayId: DESIGN_ID }),
+    ...kind.nodes(target.profileId, target.dataPin),
+  ]
+  const options = { displayDocuments: { [DESIGN_ID]: document }, phonePageArt: { [DESIGN_ID]: art } }
+  const errors = findDeployBlockingErrors(nodes, kind.edges, target.fqbn, options.displayDocuments, groups, options.phonePageArt)
+  if (errors.length > 0) throw new Error(`${name}: ${errors.join(' ')}`)
+
+  const source = kind.generate(nodes, kind.edges, options, target.fqbn)
+  if (!source.includes('data:image/svg+xml')) throw new Error(`${name}.ino has no page art`)
+  if (!source.includes(webRemotePageCpp(page))) throw new Error(`${name}.ino does not serve the designed page`)
+  const unread = kind.wired.filter((id) => (
+    (source.match(new RegExp(`\\bn_remote_remote_${id}\\b`, 'g'))?.length ?? 0) < 2
+  ))
+  if (unread.length > 0) throw new Error(`${name}.ino does not read ${unread.join(', ')}`)
+  return source
+}
+
 const sketches: Record<string, string> = {
   'list-32': sketch('esp32-generic-devkit-38pin', 27),
   'list-32-esp8266': sketch('esp8266-lolin-d1-mini', 5),
+  'designed-normal': await designedSketch('designed-normal', NORMAL, ESP32),
+  'designed-normal-esp8266': await designedSketch('designed-normal-esp8266', NORMAL, ESP8266),
+  'designed-show': await designedSketch('designed-show', SHOW, ESP32),
+  'designed-show-esp8266': await designedSketch('designed-show-esp8266', SHOW, { ...ESP8266, minPage: 0, extraArt: 0 }),
+  'designed-player': await designedSketch('designed-player', PLAYER, ESP32),
 }
 
 const outDir = resolve(process.argv[2] ?? 'artifacts/web-remote-compile')
@@ -70,10 +291,10 @@ mkdirSync(outDir, { recursive: true })
 const manifest: Record<string, { bytes: number; sha256: string }> = {}
 for (const [name, source] of Object.entries(sketches)) {
   // Every control reaches the firmware, or the compile would prove less than it says.
-  const missing = controls.filter((control) => !source.includes(`// ${control.label}\n`))
+  const missing = name.startsWith('list-') ? controls.filter((control) => !source.includes(`// ${control.label}\n`)) : []
   if (!source.includes('_wrPage_') || missing.length > 0) throw new Error(`${name}.ino is missing controls`)
   writeFileSync(resolve(outDir, `${name}.ino`), source, 'utf8')
   manifest[name] = { bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') }
-  console.log(`${name}.ino  ${manifest[name].bytes} bytes`)
+  console.log(`${name}.ino  ${manifest[name].bytes} bytes${pages[name] ? `, page ${pages[name]} bytes` : ''}`)
 }
 writeFileSync(resolve(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
