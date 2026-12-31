@@ -12,10 +12,11 @@ const f = (value: number) => `${value.toFixed(4)}f`
  * replaces its fixed `rotateMs` with a lead (the transition, when one runs)
  * plus `paceHoldMs()`, read every loop so a normal hold shortens as the music
  * builds; the slideshow compares its hold against it directly. Only what the
- * options use is emitted.
+ * options use is emitted. `gate` is a C++ condition that switches both options
+ * off while it is false, leaving the plain random hold.
  */
 export function patternPacingCpp(
-  o: { energyPacing: boolean; dwellsAndBursts: boolean },
+  o: { energyPacing: boolean; dwellsAndBursts: boolean; gate?: string | null },
   clock = 'posMs',
   /** Emit `paceReset()`. A caller with no seek or step to restart from leaves it out. */
   withReset = true,
@@ -51,9 +52,8 @@ export function patternPacingCpp(
       '      : constrain((paceLevel - paceLo) / paceRange, 0.0f, 1.0f);',
     )
   }
-  const normalFraction = o.energyPacing
-    ? `holdU * ${f(1 - ENERGY_LEAN)} + (1.0f - intensity) * ${f(ENERGY_LEAN)}`
-    : 'holdU'
+  const lean = `holdU * ${f(1 - ENERGY_LEAN)} + (1.0f - intensity) * ${f(ENERGY_LEAN)}`
+  const normalFraction = !o.energyPacing ? 'holdU' : o.gate ? `${o.gate} ? ${lean} : holdU` : lean
   lines.push('    auto paceHoldMs = [&]() -> uint32_t {')
   if (o.dwellsAndBursts) {
     lines.push(
@@ -76,7 +76,8 @@ export function patternPacingCpp(
       '    // The hold after a change. A burst runs out first, and a dwell or a',
       '    // burst is always followed by a normal hold.',
       '    auto paceNext = [&]() {',
-      '      if (burstLeft > 0) { burstLeft--; holdKind = 2; }',
+      ...(o.gate ? [`      if (!${o.gate}) { holdKind = 0; burstLeft = 0; }`] : []),
+      `      ${o.gate ? 'else ' : ''}if (burstLeft > 0) { burstLeft--; holdKind = 2; }`,
       '      else if (holdKind != 0) holdKind = 0;',
       '      else {',
       '        const float r = random(10000) / 10000.0f;',

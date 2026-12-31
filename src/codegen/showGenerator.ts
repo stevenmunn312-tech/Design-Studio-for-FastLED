@@ -139,7 +139,7 @@ import {
   clampMasterSpeed, MASTER_SPEED_DEFAULT, MASTER_SPEED_MAX, MASTER_SPEED_MIN,
 } from '../state/player/masterSpeed'
 import { engineFrameOutputs, resolveBuildMode } from '../state/upload/buildMode'
-import { audioFeaturesInCode } from './audio/audioEngineCpp'
+import { audioFeaturesInCode, mutedAudioCpp } from './audio/audioEngineCpp'
 import { cppCode } from './cppReachability'
 import { finishCpp } from './cppCleanup'
 import { withQualifiedMinMax } from './cppMinMax'
@@ -212,6 +212,8 @@ function showInfo(nodes: StudioNode[], edges: StudioEdge[], engineId?: string): 
     // neither the node shows the row disabled, and the show runs on its timer.
     beatSource: edges.some((edge) => edge.target === master.id
       && (edge.targetHandle === 'beat' || edge.targetHandle === 'audio')),
+    // Wired, everything that listens is compiled in and the wire gates it live.
+    audioReactive: edges.some((edge) => edge.target === master.id && edge.targetHandle === 'audioReactive') || null,
   })
   // A sequence walks one list, so it does not run across two sets. Validation
   // refuses the pair; the preview plays Random too.
@@ -325,6 +327,8 @@ const SHARED_HELPER_BLOCKS: Record<string, string> = {
 // host supplies audio globals, it follows the mean of the three bands, as the
 // browser preview does (showPreview.ts renderStateFrame).
 const REACTIVITY_FROM_AUDIO = '((_audioBass + _audioMids + _audioTreble) / 3.0f)'
+/** The sketch's name for a Pattern Slideshow's wired Audio Reactive. */
+const SHOW_REACTIVE = '_showReactive'
 
 /**
  * How a compiled unit is named and where its buffers live. A collected
@@ -695,6 +699,19 @@ export function showAudioEngine(
 /** The C++ call that runs a compiled post-chain on this pass's `leds`. */
 export function postFrameCallCpp(post: PostFrameRenderer, msExpr: string): string {
   return `  postFrame(${[msExpr, ...post.args.map((arg) => `(float)(${arg})`)].join(', ')});  // the frame nodes after the engine`
+}
+
+/**
+ * Whether a Pattern Slideshow's patterns hear its Audio wire: one is wired, and
+ * Audio Reactive is on or wired. Otherwise they are compiled deaf, as the
+ * preview plays them, whatever else in the graph hosts the microphone.
+ */
+export function slideshowPatternsListen(nodes: StudioNode[], edges: StudioEdge[], engineId: string): boolean {
+  const into = edges.filter((edge) => edge.target === engineId)
+  const engine = nodes.find((node) => node.id === engineId)
+  return into.some((edge) => edge.targetHandle === 'audio'
+    && nodes.some((node) => node.id === edge.source && nodeType(node) === 'Audio'))
+    && ((!!engine && props(engine).audioReactive === true) || into.some((edge) => edge.targetHandle === 'audioReactive'))
 }
 
 /** The reusable C++ pieces for a set of collected patterns: per-pattern frame
@@ -1227,7 +1244,9 @@ export function generateShowSketch(
     edge.target === info.masterId
     && edge.targetHandle === 'audio'
     && nodes.some((node) => node.id === edge.source && nodeType(node) === 'Audio'))
-  const slideshowAudioAvailable = info.audioReactive && slideshowAudioConnected && !!audio
+  const slideshowAudioAvailable = !!audio && slideshowPatternsListen(nodes, edges, info.masterId)
+  // A wired Audio Reactive switches everything that listens while the show runs.
+  const reactiveWired = edges.some((edge) => edge.target === info.masterId && edge.targetHandle === 'audioReactive')
   // Two sets may share a pattern. It takes a slot in each, and one function.
   const { sets } = info
   const slotIds = info.patternIds
@@ -1235,12 +1254,18 @@ export function generateShowSketch(
   const slotFunction = slotIds.map((id, slot) => (sets ? compiledIds.indexOf(id) : slot))
   const sequenceActive = info.order === 'Sequence' && info.steps.length > 0
   // The group inputs the steps drive; live audio keeps the ones it fills.
-  const stepInputs = sequenceActive ? sequenceRoleNames(info.steps, !!audio) : []
-  const renderers = buildPatternRenderers(compiledIds, groups, stepInputs, !!audio, !!audio, compiledIds.map((_, fn) =>
+  // A gated Reactivity is live audio while the gate is on and the step's value while it is off.
+  const liveStepInputs = sequenceActive ? sequenceRoleNames(info.steps, slideshowAudioAvailable) : []
+  const stepInputs = sequenceActive && slideshowAudioAvailable && reactiveWired
+    ? sequenceRoleNames(info.steps).filter((role) => role === 'reactivity' || liveStepInputs.includes(role))
+    : liveStepInputs
+  const renderers = buildPatternRenderers(compiledIds, groups, stepInputs, slideshowAudioAvailable, slideshowAudioAvailable, compiledIds.map((_, fn) =>
     (slotFunction.some((entry, slot) => entry === fn && info.entry[slot] !== 'resume') ? 'restart' : 'resume')))
   // Only the inputs a compiled pattern reads are kept.
   const sequenceRoles = sequenceRolesCpp(info.steps, renderers.params)
-  const roleArgs = renderers.params.map((role) => `, ${sequenceRoleVar(role)}`).join('')
+  const roleArgs = renderers.params.map((role) => (role === 'reactivity' && slideshowAudioAvailable
+    ? `, ${SHOW_REACTIVE} ? ${REACTIVITY_FROM_AUDIO} : ${sequenceRoleVar(role)}`
+    : `, ${sequenceRoleVar(role)}`)).join('')
   const slotCount = slotIds.length
   // A collection of one never transitions — the dwell simply never ends — so
   // the whole transition apparatus (showA/showB, the style pool, and the
@@ -1289,7 +1314,13 @@ export function generateShowSketch(
   // and Max Time, paced as the Music Player paces it.
   const countBeats = sequenceActive && info.beatTransitions
   const holdTiming = advances && !sequenceActive
-  const pacingOptions = { energyPacing: info.energyPacing && timingAudio, dwellsAndBursts: info.dwellsAndBursts }
+  const gateExpr = controls.timingInputs.audioReactive
+  const reactive = gateExpr && (slideshowAudioAvailable || beatGated || countBeats || (holdTiming && info.dwellsAndBursts))
+    ? SHOW_REACTIVE : null
+  const pacingOptions = { energyPacing: info.energyPacing && timingAudio, dwellsAndBursts: info.dwellsAndBursts, gate: reactive }
+  const muted = reactive && slideshowAudioAvailable
+    ? mutedAudioCpp([...renderers.helpers, ...renderers.functions], reactive)
+    : { before: [], after: [] }
   // Player Particles bursts on the same beat, with Audio Reactive on or off:
   // wiring an enabled bundle is itself the ask. The preview reads the same
   // wires the same way, and a wired Enabled can switch the overlay on.
@@ -1576,6 +1607,7 @@ export function generateShowSketch(
   }
   for (const helper of new Set([...selectionCpp.helpers, ...displays.helpers, ...customDisplays.helpers])) { L.push(helper); L.push('') }
 
+  if (reactive) L.push(`static bool ${reactive} = false;   // the wired Audio Reactive`, '')
   // Pattern dispatch table (renders pattern i into `leds`).
   const entryOn = renderers.entryReset?.some(Boolean) === true
   // By slot: a pattern both sets share may restart in one and resume in the other.
@@ -1673,7 +1705,8 @@ export function generateShowSketch(
   // Read every pass, so a wired Min, Max or Transition moves the show live.
   const transDur = controls.timingInputs.transitionSec ? 'transitionMs' : String(transMs)
   const holdDue = pacing ? 'paceHoldMs()' : String(dwellMs)
-  const beatDue = beatGated ? ' && beatEdge' : ''
+  // With the gate off a hold ends on its timer, as it does without Audio Reactive.
+  const beatDue = beatGated ? (reactive ? ` && (beatEdge || !${reactive})` : ' && beatEdge') : ''
   const paceNext = pacing ? ` ${pacing.next}` : ''
   const paceReset = pacing ? ' paceReset();' : ''
   // Sequential starts at the top of the collection, because a slideshow whose
@@ -1707,7 +1740,7 @@ export function generateShowSketch(
     L.push('')
   }
   if (sequenceActive) {
-    L.push(sequenceTableCpp(info.steps, countBeats))
+    L.push(sequenceTableCpp(info.steps, countBeats && reactive ? 'gated' : countBeats))
     L.push('')
   }
   const weightedNext = pick.needsTable ? inSet(`patternPick(${curInSet}, 1, 0, 0)`) : nextPattern
@@ -1740,6 +1773,7 @@ export function generateShowSketch(
   L.push(...customDisplays.enable)
   for (const [id, variable] of controls.outputs) L.push(...ledOutputLatchCpp({ id: safeId(id), controls: variable }))
   if (audio) L.push('  updateAudio();   // refresh audio band levels once per frame')
+  if (reactive) L.push(`  ${reactive} = ${gateExpr};`)
   if (particleFx) {
     // _audioBeat is a one-pass pulse (audioEngineCpp), so it needs no edge.
     // The same moves as the preview's particleVolleyFire and the player.
@@ -1856,6 +1890,7 @@ export function generateShowSketch(
       '  }',
     ]
   }
+  if (muted.before.length > 0) L.push('  // Audio Reactive off: the patterns hear silence, and nothing else does.', ...muted.before)
   const slotListens = (slot: string) => `(float)pgm_read_byte(&SLOT_LISTENS[${slot}])`
   const patternNow = masterSpeedEmit.present ? 'animNow' : 'now'
   const renderCall = (indexExpr: string, slot: number, allowNew: boolean) => entryOn
@@ -1893,12 +1928,14 @@ export function generateShowSketch(
     L.push(...syncAdopt(boardSyncFollowerAdoptSequenceCpp()))
     L.push(`  int16_t seqDelta = (int16_t)(${stepExpr});`)
     // A beat-counted hold counts beats while it holds and ignores the clock.
-    const seqHoldDue = countBeats
-      ? 'beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&seqHoldMs[seqStep])'
-      : 'now - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])'
+    const seqTimeDue = 'now - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])'
+    const seqBeatDue = (table: string) => `beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&${table}[seqStep])`
+    const seqHoldDue = !countBeats ? seqTimeDue
+      : reactive ? `(${reactive} ? (${seqBeatDue('seqHoldBeats')}) : (${seqTimeDue}))`
+        : seqBeatDue('seqHoldMs')
     // Next and Previous do not wait out a transition; a hold coming due does.
     L.push(`  bool seqDue = ${locked(`(seqDelta != 0 || (!transitioning && ${seqHoldDue}))`)};`)
-    if (countBeats) L.push('  if (!seqDue && !transitioning && beatEdge) seqBeats++;')
+    if (countBeats) L.push(`  if (!seqDue && !transitioning && beatEdge${reactive ? ` && ${reactive}` : ''}) seqBeats++;`)
     L.push('  if (seqDue) {')
     L.push('    if (seqDelta != 0) {')
     L.push('      int nextStep = (int)seqStep + seqDelta;')
@@ -1994,6 +2031,7 @@ export function generateShowSketch(
       L.push('')
     }
   }
+  L.push(...muted.after)
   // Sparks go on before the silence fade, so they fade with the pattern as
   // the preview's do.
   if (particleFx) {
@@ -2014,6 +2052,7 @@ export function generateShowSketch(
     L.push('  float _slideshowFadeStep = _slideshowFadeDt / _slideshowFadeSec;')
     L.push('  if (_slideshowFadeTarget < _slideshowFade) _slideshowFade = max(_slideshowFadeTarget, _slideshowFade - _slideshowFadeStep);')
     L.push('  else _slideshowFade = min(_slideshowFadeTarget, _slideshowFade + _slideshowFadeStep);')
+    if (reactive) L.push(`  if (!${reactive}) _slideshowFade = 1.0f;   // not listening, so silence is not a reason to go dark`)
     L.push(fadeBySlot
       ? '  uint8_t _slideshowFade8 = (uint8_t)((1.0f - (1.0f - _slideshowFade) * showListens) * 255.0f + 0.5f);'
       : '  uint8_t _slideshowFade8 = (uint8_t)(_slideshowFade * 255.0f + 0.5f);')

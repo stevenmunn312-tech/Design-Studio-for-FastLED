@@ -270,9 +270,11 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
       { id: 'minTime',     label: 'Min Time',    dataType: 'float' },
       { id: 'maxTime',     label: 'Max Time',    dataType: 'float' },
       { id: 'transitionSec', label: 'Transition', dataType: 'float' },
+      // A live gate: a Toggle here makes the patterns stop and start listening.
+      { id: 'audioReactive', label: 'Audio Reactive', dataType: 'bool' },
       ...playerControlActionPortsFor('engine'),
     ],
-    propertyInputs: { minTime: 'minTime', maxTime: 'maxTime', transitionSec: 'transitionSec' },
+    propertyInputs: { minTime: 'minTime', maxTime: 'maxTime', transitionSec: 'transitionSec', audioReactive: 'audioReactive' },
     actionInputs: playerControlActionPortsFor('engine').map((port) => port.id),
     outputs: [
       { id: 'frame', label: 'Frame', dataType: 'frame' },

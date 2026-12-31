@@ -19,6 +19,7 @@ import {
   type OnConnectStart,
   type OnDelete,
   type OnConnect,
+  type HandleType,
   type OnReconnect,
   type OnMove,
   type Viewport,
@@ -890,7 +891,21 @@ function NodeGraphCanvasInner() {
   )
 
   const onReconnectEnd = useCallback(
-    (_e: MouseEvent | TouchEvent, edge: Edge) => {
+    (event: MouseEvent | TouchEvent, edge: Edge, fixedEnd: HandleType) => {
+      // The end that plugs into an input can land on a property row whose
+      // socket is hidden, as a new noodle can: expose it, then move the noodle.
+      if (!reconnectLanded.current && fixedEnd === 'source') {
+        const pt = 'changedTouches' in event ? event.changedTouches[0] : event
+        const property = propertyInputUnder(pt.clientX, pt.clientY)
+        const connection = property && {
+          source: edge.source, sourceHandle: edge.sourceHandle ?? null,
+          target: property.nodeId, targetHandle: property.portId,
+        }
+        if (connection && isValidConnection(connection)) {
+          setNodeInputExposed(property.nodeId, property.portId, true)
+          onReconnect(edge, connection)
+        }
+      }
       if (!reconnectLanded.current) {
         removeEdge(edge.id)
         playNoodleDisconnectSfx()
@@ -899,7 +914,7 @@ function NodeGraphCanvasInner() {
       reconnecting.current = false
       setConnectionDrag(null)
     },
-    [removeEdge, setStatus, setConnectionDrag]
+    [removeEdge, setStatus, setConnectionDrag, setNodeInputExposed, onReconnect, isValidConnection]
   )
 
   const onNodeClick: NodeMouseHandler = useCallback(

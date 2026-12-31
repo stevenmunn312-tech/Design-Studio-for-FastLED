@@ -164,6 +164,13 @@ Differences from Music Player, each with its reason:
   pacing has range. The preview and
   `showGenerator.ts` both read `slideshowSettings`; the inline editor disables the
   listening rows without Audio Reactive.
+- **Audio Reactive is a live gate.** Its socket starts hidden; expose it, or drop a
+  wire on the row. Off, wired or not, the patterns hear silence, nothing fades, and
+  holds run on their timer (a Sequence hold counts seconds, not beats). Unwired and
+  off, the sketch compiles the patterns deaf (`slideshowPatternsListen`). Wired, it
+  compiles everything that listens and gates it on `_showReactive`: `mutedAudioCpp`
+  zeroes the audio globals the patterns read around their render and restores them,
+  so VU rails, particles and frame nodes after the show still hear the room.
 - **A built-in fade.** Transition 0 is a cut; above it, with nothing wired, a fade,
   so the one everybody wants first needs no `TransitionPool`.
 - **Audio is live-only and off by default.** No decoder to tap, so `audio` accepts a

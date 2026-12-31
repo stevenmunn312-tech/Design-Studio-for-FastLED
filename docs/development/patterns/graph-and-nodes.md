@@ -342,7 +342,8 @@ list ports in `defaultExposedInputs`. Colour and palette ports stay rows.
   stays drawn through save, reload and collapse, and `setNodeInputExposed` refuses
   to hide one. A hidden socket is still a drop target: a noodle dropped on the
   property row (`data-property-input`, read by `NodeGraphCanvas`'s `onConnectEnd`)
-  exposes and connects in one undo step.
+  exposes and connects in one undo step. So does the input end of an existing
+  noodle dragged onto the row (`onReconnectEnd`).
 - Three derived readers follow the same rule, not `def.inputs`: `StudioNode`'s port
   rows, the canvas's accessible input count and `scripts/assets/node-cards.ts`. An
   exposed *action* input (`actionInputs`, a press with no property row, such as

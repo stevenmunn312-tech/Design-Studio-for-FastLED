@@ -21,14 +21,17 @@ function styleId(name: string): number {
   return transitionStyleIds([name])[0] ?? 0
 }
 
-export function sequenceTableCpp(steps: readonly PatternStep[], countBeats = false): string {
+/** `countBeats` 'gated' keeps each hold both ways, for a show that switches between them while it runs. */
+export function sequenceTableCpp(steps: readonly PatternStep[], countBeats: boolean | 'gated' = false): string {
   const cell = (values: readonly string[]) => values.join(', ')
-  const hold = (step: PatternStep) => countBeats
-    ? String(Math.max(1, Math.round(Math.max(0.05, step.hold))))
+  const beats = (step: PatternStep) => String(Math.max(1, Math.round(Math.max(0.05, step.hold))))
+  const hold = (step: PatternStep) => countBeats === true
+    ? beats(step)
     : String(Math.max(1, Math.round(Math.max(0.05, step.hold) * 1000)))
   return [
     `static const int16_t seqIndex[] PROGMEM = { ${cell(steps.map((step) => String(step.index === undefined ? -1 : Math.max(0, Math.round(step.index)))))} };`,
     `static const uint32_t seqHoldMs[] PROGMEM = { ${cell(steps.map(hold))} };`,
+    ...(countBeats === 'gated' ? [`static const uint32_t seqHoldBeats[] PROGMEM = { ${cell(steps.map(beats))} };`] : []),
     `static const uint8_t seqTrans[] PROGMEM = { ${cell(steps.map((step) => String(styleId(step.transition))))} };`,
     `static const uint32_t seqTransMs[] PROGMEM = { ${cell(steps.map((step) => String(Math.max(0, Math.round(step.transitionSec * 1000)))))} };`,
     `static const uint8_t seqBand[] PROGMEM = { ${cell(steps.map((step) => String(energyMask((step.energy ?? []) as EnergyBand[]))))} };`,

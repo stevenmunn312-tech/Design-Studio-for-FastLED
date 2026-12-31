@@ -74,7 +74,7 @@ until the evaluator and every generator read the property through that port.
   firmware alike.
 - Live versus bake-time: `src/state/player/runtimeControlScope.ts` lists live
   fields (Music Player `volume`/`minTime`/`maxTime`/`transitionSec`; Slideshow
-  `minTime`/`maxTime`/`transitionSec`; Player Particles fields; LED output
+  `minTime`/`maxTime`/`transitionSec`/`audioReactive`; Player Particles fields; LED output
   `enabled`/`outputBrightness`; every display's `enabled`). Authoring knobs
   baked at Generate stay off it, so a socket never works in preview and
   compiles to a frozen value. Group instances' published ports stay visible.

@@ -455,6 +455,18 @@ describe('NodeGraphCanvas start screen', () => {
       { source: 'pot', sourceHandle: 'value', target: 'juggle', targetHandle: 'count' },
     ])
 
+    // The input end of that noodle, dragged on to another hidden row, moves there.
+    row.setAttribute('data-property-input', 'juggle|speed')
+    act(() => {
+      ;(reactFlowProps.onReconnectStart as () => void)()
+      ;(reactFlowProps.onReconnectEnd as (event: MouseEvent, edge: unknown, fixedEnd: string) => void)(
+        new MouseEvent('mouseup', { clientX: 30, clientY: 30 }), useGraphStore.getState().edges[0], 'source')
+    })
+    expect(useGraphStore.getState().edges).toMatchObject([
+      { source: 'pot', sourceHandle: 'value', target: 'juggle', targetHandle: 'speed' },
+    ])
+    expect(useGraphStore.getState().nodes.find((node) => node.id === 'juggle')?.data.exposedInputs).toContain('speed')
+
     // A palette cannot drive a number, and saying so beats wiring it anyway.
     row.setAttribute('data-property-input', 'juggle|paletteIn')
     row.setAttribute('data-property-type', 'palette')

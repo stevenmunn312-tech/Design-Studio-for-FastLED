@@ -1780,6 +1780,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       // Audio wire's own detector. With neither it is off, as the node's
       // disabled row says, and the slideshow runs on its timer.
       beatSource: beatWired || incoming.has(`${id}:audio`),
+      audioReactive: incoming.has(`${id}:audioReactive`) ? Boolean(input(id, 'audioReactive', false)) : null,
     })
     const audioSignal = input(id, 'audio', null)
     // Reactivity is a switch, not a consequence of wiring: a slideshow with

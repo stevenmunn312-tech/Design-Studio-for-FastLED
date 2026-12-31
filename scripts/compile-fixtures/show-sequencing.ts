@@ -15,6 +15,7 @@ import { generateShowSketch } from '../../src/codegen/showGenerator'
 import { buildShowPlayer } from '../../src/utils/showUpload'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
 import { resolveDefaultProperties } from '../../src/state/nodeDefaults'
+import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../src/state/player/buttonBank'
 import type { GroupRegistry } from '../../src/state/graphEvaluator'
 import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
 import type { ShowFile } from '../../src/types/showFile'
@@ -95,6 +96,41 @@ function sequencedSlideshow(): string {
     [edge('set', 'pc', 'patternset', 'pm', 'patternset'), edge('frame', 'pm', 'frame', 'out', 'frame')],
     groups,
   )
+}
+
+/** Audio Reactive on a button: every kind of audio read is silenced and restored, and each timing has its gated form. */
+function gatedSlideshow(order: 'Random' | 'Sequence'): string {
+  const listening = (body: StudioNode[], edges: StudioEdge[]) => ({
+    nodes: [node('in', 'GroupInput', { paramId: 'param0' }, [], [{ id: 'out', dataType: 'audio' }]), ...body, node('go', 'GroupOutput')], edges,
+  })
+  const groups = {
+    beat: listening([node('fft', 'FFTAnalyzer'), node('bd', 'BeatDetect'), node('bp', 'BassPulse')], [
+      edge('a', 'in', 'out', 'fft', 'audio'), edge('b', 'in', 'out', 'bd', 'audio'),
+      edge('c', 'fft', 'bass', 'bp', 'bass'), edge('d', 'bp', 'frame', 'go', 'frame')]),
+    wave: listening([node('wv', 'Waveform')], [edge('a', 'in', 'out', 'wv', 'audio'), edge('b', 'wv', 'frame', 'go', 'frame')]),
+    react: {
+      nodes: [node('in', 'GroupInput', { paramId: 'reactivity' }, [], [{ id: 'out', dataType: 'float' }]), node('bp', 'BassPulse'), node('go', 'GroupOutput')],
+      edges: [edge('a', 'in', 'out', 'bp', 'bass'), edge('b', 'bp', 'frame', 'go', 'frame')],
+    },
+  } as unknown as GroupRegistry
+  return generateShowSketch([
+    board, led,
+    node('mic', 'MicInput', { i2sWs: 39, i2sSck: 40, i2sSd: 41 }), node('audio', 'Audio', { sourceId: 'mic' }),
+    node('btn', 'ButtonBank', { buttons: singleButtonRow(12) }), node('toggle', 'Trigger', { triggerOp: 'toggle' }),
+    node('pc', 'PatternCollection', { patternIds: ['beat', 'wave', 'react'] }),
+    node('pm', 'PatternSlideshow', {
+      order, minTime: 5, maxTime: 20, beatTransitions: true, energyPacing: true, dwellsAndBursts: true,
+      sequence: [
+        { patternId: 'beat', hold: 4, transition: 'crossfade', transitionSec: 1 },
+        { patternId: 'react', hold: 6, transition: 'wipe', transitionSec: 0.5, energyValue: 0.5 },
+        { patternId: 'wave', hold: 6, transition: 'crossfade', transitionSec: 1 },
+      ],
+    }),
+  ], [
+    edge('set', 'pc', 'patternset', 'pm', 'patternset'), edge('frame', 'pm', 'frame', 'out', 'frame'),
+    edge('ea', 'audio', 'audio', 'pm', 'audio'), edge('press', 'btn', FIRST_BUTTON_HANDLE, 'toggle', 'trigger'),
+    edge('gate', 'toggle', 'out', 'pm', 'audioReactive'),
+  ], groups)
 }
 
 function sequencedPlayer(): string {
@@ -211,6 +247,8 @@ const sketches: Record<string, () => string> = {
   'tagged-dwells-player': () => weightedPlayer({ dwellsAndBursts: true, energyPacing: false }),
   'sequenced-slideshow': sequencedSlideshow,
   'sequenced-player': sequencedPlayer,
+  'gated-slideshow': () => gatedSlideshow('Random'),
+  'gated-sequence': () => gatedSlideshow('Sequence'),
   'ramped-show': rampedShow,
   'baked-spectrum-show': bakedSpectrumShow,
 }

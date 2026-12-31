@@ -29,7 +29,7 @@ export const MAIN_SUBSTANCE_TYPES = new Set([
 /** Live runtime fields that already have a verified property input. */
 export const LIVE_PLAYER_SHOW_PROPERTIES: Record<string, readonly string[]> = {
   PatternMaster: ['volume', 'minTime', 'maxTime', 'transitionSec'],
-  PatternSlideshow: ['minTime', 'maxTime', 'transitionSec'],
+  PatternSlideshow: ['minTime', 'maxTime', 'transitionSec', 'audioReactive'],
   PatternSetSwitch: ['select'],
   PlayerParticles: ['enabled', 'intensity', 'randomStyle', 'randomColor'],
   MatrixOutput: ['enabled', 'outputBrightness'],
@@ -48,7 +48,7 @@ export const LIVE_PLAYER_SHOW_PROPERTIES: Record<string, readonly string[]> = {
  */
 export const BAKE_TIME_PROPERTIES: Record<string, readonly string[]> = {
   PatternMaster: ['seed', 'beatTransitions', 'energyPacing', 'dwellsAndBursts'],
-  PatternSlideshow: ['order', 'beatTransitions', 'energyPacing', 'dwellsAndBursts', 'audioReactive', 'seed'],
+  PatternSlideshow: ['order', 'beatTransitions', 'energyPacing', 'dwellsAndBursts', 'seed'],
   PerformanceGenerator: [
     'beatIntensity',
     'beatFlashes',

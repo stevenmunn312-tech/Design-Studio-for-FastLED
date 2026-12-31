@@ -103,6 +103,11 @@ function withTarget(engine: Engine, nodeType: string, port: string, wired: boole
   } else {
     target = target === 'target' ? engineId : target
   }
+  // Audio Reactive gates the show's Audio wire, so there has to be one.
+  if (port === 'audioReactive') {
+    nodes.push(node('mic', 'MicInput', { i2sWs: 25, i2sSck: 26, i2sSd: 33 }), node('audio', 'Audio', { sourceId: 'mic' }))
+    edges.push(edge('audio', 'audio', engineId, 'audio'))
+  }
   const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
   const dataType = definition.inputs.find((input) => input.id === port)?.dataType
   // A bool takes a button, a number a knob: a physical control whose read the

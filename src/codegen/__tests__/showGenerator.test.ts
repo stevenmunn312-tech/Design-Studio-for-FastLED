@@ -950,14 +950,14 @@ describe('showGenerator', () => {
     } as unknown as GroupRegistry
     const showNodes = (withMic: boolean) => [
       node('pc', 'PatternCollection', { patternIds: ['ga'] }),
-      node('pm', 'PatternSlideshow', { minTime: 8, maxTime: 8, transitionSec: 1 }),
+      node('pm', 'PatternSlideshow', { minTime: 8, maxTime: 8, transitionSec: 1, audioReactive: true }),
       node('out', 'MatrixOutput', { width: 8, height: 8 }),
       ...(withMic ? [micBoard, ...audioSource('mic', 'MicInput', { i2sWs: 39, i2sSck: 40, i2sSd: 41 })] : []),
     ]
     const showEdges = [edge('e1', 'pc', 'patternset', 'pm', 'patternset'), edge('e2', 'pm', 'frame', 'out', 'frame')]
 
     it('hosts the audio engine and makes patterns read the selected live microphone', () => {
-      const cpp = generateShowSketch(showNodes(true), showEdges, audioGroups)
+      const cpp = generateShowSketch(showNodes(true), [...showEdges, edge('ea', 'mic', 'audio', 'pm', 'audio')], audioGroups)
       expect(cpp).toContain('fl::audio::Config::CreateInmp441')
       expect(cpp).toContain('_audioProcessor = FastLED.add(config);')
       expect(cpp).not.toContain('#include <driver/i2s.h>')
@@ -984,7 +984,7 @@ describe('showGenerator', () => {
           i2sDout: 18,
           channel: 'Both',
         }),
-      ], showEdges, audioGroups)
+      ], [...showEdges, edge('ea', 'line', 'audio', 'pm', 'audio')], audioGroups)
 
       expect(cpp).toContain('class StudioPcm1802Input')
       expect(cpp).toContain('#define LINE_IN_MCLK 15')
@@ -993,6 +993,52 @@ describe('showGenerator', () => {
       // Nothing in this show reads the side levels.
       expect(cpp).not.toContain('_audioLeftLevel')
       expect(cpp).toContain('_sum += _audioSpectrum[_i];')
+    })
+
+    const heard = [...showEdges, edge('ea', 'mic', 'audio', 'pm', 'audio')]
+    const gate = node('btn', 'ButtonBank', { buttons: singleButtonRow(12) })
+    const gated = [...heard, edge('eg', 'btn', FIRST_BUTTON_HANDLE, 'pm', 'audioReactive')]
+    const withShow = (properties: Record<string, unknown>) => showNodes(true).map((n) => n.id === 'pm'
+      ? node('pm', 'PatternSlideshow', { minTime: 5, maxTime: 30, transitionSec: 1, ...properties }) : n)
+
+    it('compiles the patterns deaf with Audio Reactive off, as the preview plays them', () => {
+      const cpp = generateShowSketch(withShow({}), heard, audioGroups)
+      expect(cpp).toContain('_sum += 0.0f;')
+      expect(cpp).not.toContain('_sum += _audioSpectrum[_i];')
+    })
+
+    it('gates the patterns, and only them, on a wired Audio Reactive', () => {
+      const cpp = generateShowSketch([...withShow({}), gate], gated, audioGroups)
+      expect(cpp).toContain('_sum += _audioSpectrum[_i];')
+      const loop = cpp.slice(cpp.indexOf('void loop() {'))
+      const at = (text: string) => { expect(loop, text).toContain(text); return loop.indexOf(text) }
+      // Read after the engine, silenced before the render, restored before the fade reads the bands.
+      expect(at('_showReactive = ')).toBeGreaterThan(at('updateAudio();'))
+      const render = loop.search(/renderCollected\(|renderPattern\(|render_p0\(/)
+      expect(at('::memset(_audioSpectrum, 0,')).toBeLessThan(render)
+      const restored = at('::memcpy(_audioSpectrum, _heldSpectrum,')
+      expect(restored).toBeGreaterThan(render)
+      expect(at('float _slideshowEnergy')).toBeGreaterThan(restored)
+      expect(loop).toContain('if (!_showReactive) _slideshowFade = 1.0f;')
+      // Unwired, none of it ships.
+      expect(generateShowSketch(withShow({ audioReactive: true }), heard, audioGroups)).not.toContain('_showReactive')
+    })
+
+    it('runs holds on their timer while a wired Audio Reactive is off', () => {
+      const two = { ...audioGroups, gb: audioGroups.ga }
+      const show = (properties: Record<string, unknown>) => generateShowSketch([
+        ...withShow({ beatTransitions: true, energyPacing: true, dwellsAndBursts: true, ...properties })
+          .map((n) => n.id === 'pc' ? node('pc', 'PatternCollection', { patternIds: ['ga', 'gb'] }) : n), gate], gated, two)
+      const cpp = show({})
+      expect(cpp).toContain('if (now - phaseStart >= paceHoldMs() && (beatEdge || !_showReactive)) {')
+      expect(cpp).toContain('if (!_showReactive) { holdKind = 0; burstLeft = 0; }')
+      expect(cpp).toMatch(/\(_showReactive \? .*intensity.* : holdU\)/)
+      const steps = show({ order: 'Sequence', sequence: [
+        { patternId: 'ga', hold: 4, transition: 'crossfade', transitionSec: 1, energyValue: 0.5 },
+        { patternId: 'gb', hold: 2, transition: 'crossfade', transitionSec: 1 }] })
+      expect(steps).toContain('seqHoldMs[] PROGMEM = { 4000, 2000 };')
+      expect(steps).toContain('seqHoldBeats[] PROGMEM = { 4, 2 };')
+      expect(steps).toContain('_showReactive ? (beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&seqHoldBeats[seqStep])) : (now - seqAt')
     })
 
     it('keeps audio silent when Audio has no selected source', () => {

@@ -320,6 +320,51 @@ describe('a running Pattern Slideshow', () => {
   })
 })
 
+describe('a wired Audio Reactive', () => {
+  beforeEach(() => resetEvaluatorState())
+  const press = (on: boolean) => useHardwareInputStore.getState().setButton(buttonPressKey('btn'), on)
+  const sound = (level: number): AudioSignal => ({
+    active: true, micActive: true, beat: false,
+    micBass: level, micMids: level, micTreble: level, spectrum: [], detectorSpectrum: [],
+  })
+  const wired = (level: number) => ({
+    nodes: [node('mic-provider', 'MicInput'), node('audio', 'Audio', { sourceId: 'mic-provider' }),
+      node('btn', 'ButtonBank', { buttons: singleButtonRow(12) })],
+    edges: [edge('ea', 'audio', 'audio', 'show', 'audio'), edge('eg', 'btn', FIRST_BUTTON_HANDLE, 'show', 'audioReactive')],
+    audioOverride: sound(level),
+  })
+
+  it('has no socket until it is exposed', () => {
+    const show = NODE_LIBRARY.find((entry) => entry.type === 'PatternSlideshow')!
+    expect(show.propertyInputs).toMatchObject({ audioReactive: 'audioReactive' })
+    expect(show.defaultExposedInputs ?? []).not.toContain('audioReactive')
+  })
+
+  it('stops and starts the silence fade, over the switch on the node', () => {
+    const props = { audioReactive: true, order: 'Sequential', minTime: 9999, maxTime: 9999, transitionSec: 0 }
+    press(false)
+    runSlideshow(props, 0, wired(0))
+    expect(runSlideshow(props, 1, wired(0))![0][0].b).toBe(10)
+    press(true)
+    runSlideshow(props, 1.1, wired(0))
+    expect(runSlideshow(props, 2, wired(0))![0][0].b).toBe(0)
+    press(false)
+    expect(runSlideshow(props, 2.1, wired(0))![0][0].b).toBe(10)
+  })
+
+  it('waits for beats only while it is on', () => {
+    const props = { order: 'Sequential', minTime: 1, maxTime: 1, transitionSec: 0, beatTransitions: true }
+    press(true)
+    runSlideshow(props, 0, wired(0.5))
+    runSlideshow(props, 2, wired(0.5))
+    expect(playingIndex()).toBe(0)
+    press(false)
+    runSlideshow(props, 2.1, wired(0.5))
+    runSlideshow(props, 2.2, wired(0.5))
+    expect(playingIndex()).toBe(1)
+  })
+})
+
 describe('what the graph refuses', () => {
   const collection = node('coll', 'PatternCollection', { patternIds: IDS })
   const out = node('out', 'MatrixOutput', {})

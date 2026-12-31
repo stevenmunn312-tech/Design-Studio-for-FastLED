@@ -1742,7 +1742,8 @@ export function isPropertyEnabled(
   }
   // Audio Reactive turns on the timing that listens; the hold always applies.
   if (nodeType === 'PatternSlideshow') {
-    const reactive = properties.audioReactive === true
+    // A wired Audio Reactive can turn on at any moment, so its rows stay live.
+    const reactive = properties.audioReactive === true || wiredInputs?.has('audioReactive') === true
     // Beat Transitions waits on a beat and Energy Pacing measures a level, so
     // each row is live only once the wire that feeds it is plugged in: Beat
     // or Audio for the one, Audio for the other. The resolver and both

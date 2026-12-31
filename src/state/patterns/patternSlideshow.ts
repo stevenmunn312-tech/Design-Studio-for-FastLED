@@ -90,6 +90,8 @@ export interface SlideshowWiredTiming {
    * its timer. Omitted means the property alone decides.
    */
   beatSource?: boolean
+  /** A wired Audio Reactive, which takes over from the switch on the node. */
+  audioReactive?: boolean | null
 }
 
 /** The longest hold the firmware's unsigned millisecond clock can count. */
@@ -105,7 +107,7 @@ export function slideshowSettings(
   props: Record<string, unknown>,
   wired: SlideshowWiredTiming = {},
 ): SlideshowSettings {
-  const audioReactive = props.audioReactive === true
+  const audioReactive = wired.audioReactive ?? props.audioReactive === true
   // The hold is always Min to Max Time; only the timing that listens (Beat
   // Transitions, Energy Pacing, Dwells & Bursts) is switched off with the
   // sound it would follow.

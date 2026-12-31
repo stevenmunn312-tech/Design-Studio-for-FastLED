@@ -152,8 +152,12 @@ export function showEngineIssues(nodes: StudioNode[], edges: StudioEdge[]): Show
     const audioNode = audioEdge
       && nodes.find((node) => node.id === audioEdge.source && node.data.nodeType === 'Audio')
     // Audio Reactive fades on silence. With nothing to listen to, every frame
-    // is silence, so the slideshow fades to black and stays there.
-    if (!audioNode && (slideshow.data.properties as Record<string, unknown>).audioReactive === true) {
+    // is silence, so the slideshow fades to black and stays there. A wired
+    // Audio Reactive does the same whenever its wire is on.
+    const reactiveWired = edges.some((edge) =>
+      edge.target === slideshow.id && edge.targetHandle === 'audioReactive')
+    if (!audioNode && (reactiveWired
+      || (slideshow.data.properties as Record<string, unknown>).audioReactive === true)) {
       issues.push({
         id: `${slideshow.id}-audio-reactive-unwired`,
         severity: 'error',
@@ -161,7 +165,7 @@ export function showEngineIssues(nodes: StudioNode[], edges: StudioEdge[]): Show
         message: 'Audio Reactive fades the slideshow to black during silence. With no Audio node '
           + 'wired to it, the slideshow hears only silence and stays black.',
         fix: 'Wire an Audio node set to Microphone or Line Input into the slideshow\'s Audio input, '
-          + 'or turn Audio Reactive off.',
+          + (reactiveWired ? 'or disconnect the Audio Reactive wire.' : 'or turn Audio Reactive off.'),
         nodeIds: [slideshow.id],
         nodeLabel: nodeLabel(slideshow),
       })

@@ -39,6 +39,9 @@ share link, migrating it where a shape has changed.
   It is off by default and has its own password, kept on this computer and never
   in the project. The program crosses the network unencrypted with the Wi-Fi
   password inside it, so use it only on a network you trust.
+- A Pattern Slideshow's **Audio Reactive** can be wired, so a Toggle switches the
+  patterns between listening and ignoring the music while the show runs, in the
+  preview and on the board. Drop the wire on the row, or use **Expose input…**.
 - The Stereo VU Meter's **Enabled** and **Brightness** can be wired, so a Toggle
   switches the rails and a knob dims them, in the preview and on the board.
 - **Export PlatformIO** (experimental), on the Upload tab beside Export .ino,
@@ -173,6 +176,10 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A Pattern Slideshow with **Audio Reactive** off no longer reacts on the board.
+  The preview ignored the microphone, but the sketch's audio patterns still heard it.
+- Dragging the input end of a wire onto a setting whose socket is hidden moves the
+  wire there. It used to unplug it.
 - An Internet Radio Music Player with no stations on the node, taking them from the
   card or the phone page, now compiles. The sketch stopped at `RADIO_BUILTIN`.
 - Export Binary with fbuild could hand out an older build, or fail, on a PC with

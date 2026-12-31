@@ -1458,7 +1458,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
     transitionSec: 'Seconds the change between two patterns takes, in a style from the wired Transition Pool or a crossfade. 0 is a hard cut. The next hold starts when this transition finishes.',
     energyPacing: 'Lean each hold toward Min Time while the sound is intense and toward Max Time while it is calm, measured against its own recent loudest and quietest moments. Needs Audio Reactive and a wired Audio.',
     dwellsAndBursts: 'Now and then hold one pattern for twice Max Time, and now and then change eight patterns in a run, each held two seconds after its transition completes. Beat Transitions still makes every change wait for the next beat. Needs Audio Reactive.',
-    audioReactive: 'Let patterns that listen to audio react, fade to black in silence, and turn on Beat Transitions, Energy Pacing and Dwells & Bursts. Off ignores any wired audio, and the show holds each pattern between Min and Max Time.',
+    audioReactive: 'Let patterns that listen to audio react, fade to black in silence, and turn on Beat Transitions, Energy Pacing and Dwells & Bursts. Off ignores any wired audio, and the show holds each pattern between Min and Max Time. Wire a Toggle into it to switch listening on and off while the show runs.',
     seed: 'Fixes the random order and timing so the same slideshow replays identically. 0 varies every run.',
   },
   PerformanceGenerator: {

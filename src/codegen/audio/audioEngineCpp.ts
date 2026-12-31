@@ -142,6 +142,41 @@ export function audioFeaturesInCode(blocks: readonly string[]): AudioFeatures {
   }
 }
 
+/**
+ * Lines that give the code between them silence while `live` is false, then
+ * put the real levels back for whatever else reads them (VU rails, sparks, the
+ * frame nodes after a show). Only the globals `blocks` name are touched. A
+ * feature the detectors' callbacks set holds its value between passes, so it
+ * has to be restored, not left for the next `updateAudio()`.
+ */
+export function mutedAudioCpp(blocks: readonly string[], live: string): { before: string[]; after: string[] } {
+  const names = [...new Set(blocks.flatMap((code) => code.match(/\b_audio[A-Z]\w*\b/g) ?? []))]
+    .filter((name) => name !== '_audioProcessor').sort()
+  if (names.length === 0) return { before: [], after: [] }
+  const isArray = (name: string) => name === '_audioSpectrum' || name === '_audioWave'
+  const held = (name: string) => `_held${name.slice('_audio'.length)}`
+  return {
+    before: [
+      ...names.map((name) => isArray(name)
+        ? `  float ${held(name)}[sizeof(${name}) / sizeof(float)];`
+        : `  const auto ${held(name)} = ${name};`),
+      `  if (!${live}) {`,
+      ...names.map((name) => isArray(name)
+        ? `    ::memcpy(${held(name)}, ${name}, sizeof(${name})); ::memset(${name}, 0, sizeof(${name}));`
+        // The tempo a Beat Detect reports with nothing to hear.
+        : `    ${name} = ${name === '_audioBpm' ? '120.0f' : '0'};`),
+      '  }',
+    ],
+    after: [
+      `  if (!${live}) {`,
+      ...names.map((name) => isArray(name)
+        ? `    ::memcpy(${name}, ${held(name)}, sizeof(${name}));`
+        : `    ${name} = ${held(name)};`),
+      '  }',
+    ],
+  }
+}
+
 /** Feature globals; emit after the core `_audio*` globals. */
 export function audioFeatureGlobalsCpp(f: AudioFeatures): string[] {
   return [
