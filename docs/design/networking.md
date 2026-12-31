@@ -401,6 +401,10 @@ from it.
   answer, a designed page the sketch leaves out (no wire, or in a normal sketch wires that reach
   nothing it builds), and on an ESP8266 a reply that could pass 8 KB. A page of live items alone
   still needs an LED output. A wire no board link carries gets the cross-board error alone.
+- **Measuring the cost.** `scripts/bench/web-remote-load.py` polls a board as one or two phones
+  with the page open do and reports the reply times; frame rate and longest pause come from the
+  sketch's [telemetry](../development/testing/display-budget-bench.md). The open measurement is
+  [bench row D-02](../plans/bench-backlog.md).
 - **Network.** A `usesNetwork` user: one connection, joined as the Board. The server and mDNS
   (`<hostname>.local`, sanitised by `webRemoteMdnsName`) start the first time `_netConnected()` is
   true; a wired link on an ESP32 serves the page too.

@@ -70,6 +70,11 @@ share link, migrating it where a shape has changed.
   controls placed where you want them, several screens, themes and backgrounds,
   icons, text and containers. **Phone preview** shows the page the board will
   serve. A page can be up to 64 KB on an ESP32 and 32 KB on an ESP8266.
+- A designed Web Remote page shows **live items** (experimental): readouts,
+  timecodes, bars, meters, gauges, charts, a Spectrum, status lights, swatches, a
+  Pattern Browser and wired or bound text, up to 16 on a page with one Spectrum.
+  Normal sketches only for now; Pattern Slideshow and Music Player builds are
+  refused by name.
 - An older version of the app that opens a project drops a Web Remote's page
   design, keeps only its first 16 controls, and drops every Dial with its wire.
 

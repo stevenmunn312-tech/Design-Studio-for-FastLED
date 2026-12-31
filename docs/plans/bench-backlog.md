@@ -46,6 +46,17 @@ written under that part in the matrix.
   the page loaded in desktop Chrome and its Speed and Count sliders drove a
   Juggle. Still to do: a phone, an ESP32, the other control types, the
   held-button timeout and the reconnect.
+  Live items still need measuring, on an ESP32 and an ESP8266: upload
+  `live-normal` and `live-normal-small` (`npm run gen:compile-fixtures --
+  web-remote`, with your own network name and password written into the sketch
+  in place of the fixture's), and record the frame rate and longest pause its
+  telemetry reports while running
+  `python scripts/bench/web-remote-load.py --host <address> --phones N
+  --seconds 20` for no phone, one, two, and a `--load-page` run of a page near
+  the board's size limit. Add `--spectrum` on the ESP32. Polling that costs
+  more than 5% of the frame rate lowers the live item limits or slows the
+  polls, with spec, tests and docs changed together. Note the ESP8266's free
+  heap too: its 8 KB reply warning is an estimate.
 - **Custom boards:** one custom layout compared against its board's documented
   pinout, then representative projects flashed. The software compile is
   recorded
