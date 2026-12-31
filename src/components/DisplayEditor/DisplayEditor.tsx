@@ -461,9 +461,15 @@ export default function DisplayEditor() {
   // The pixels this view draws and edits: the screen being drawn, only.
   const onScreen = screenWidgets(document, currentScreenId)
 
+  /*
+   * Leaving a label field by pressing a widget blurs it after the gesture has
+   * begun, so the gesture starts again from the stored design too: its draft
+   * is what a press or a move puts back.
+   */
   const resetDraft = () => {
-    if (gesture.current) return
-    const stored = useGraphStore.getState().displayDocuments[displayId] ?? null
+    const stored = useGraphStore.getState().displayDocuments[displayId]
+    if (!stored) return
+    if (gesture.current) gesture.current.document = stored
     draftRef.current = stored
     setDraft(stored)
   }
@@ -1020,6 +1026,7 @@ export default function DisplayEditor() {
   const openScreen = (screenId: string, message?: string) => {
     setScreenChoice(screenId)
     setSelectedIds([])
+    setRefusal(null)
     const index = displayScreens(document).findIndex((screen) => screen.id === screenId)
     setAnnouncement(message ?? `${displayScreens(document)[index]?.name ?? 'Screen'} open, screen ${index + 1} of ${displayScreens(document).length}.`)
   }

@@ -448,4 +448,74 @@ describe('DisplayEditor on a phone page', () => {
     expect(widget('level')!.bounds).toBeTruthy()
     expect(wires()).toEqual(['remote:level'])
   })
+
+  /** Clear a default label, then press the mouse on its widget, which takes the focus. */
+  function leaveClearedLabelByPressing() {
+    HTMLElement.prototype.setPointerCapture = () => {}
+    const view = open([{ ...LEVEL, label: 'Slider 1' }])
+    click(view, 'Place Slider 1 on the screen')
+    flush()
+    const field = view.getByLabelText('Label') as HTMLInputElement
+    act(() => { field.focus() })
+    fireEvent.change(field, { target: { value: '' } })
+    const target = view.getByRole('button', { name: /^Slider, \. Position/ })
+    fireEvent.pointerDown(target, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.blur(field)
+    const expectStoredLabel = () => {
+      expect(field.value).toBe('Slider 1')
+      expect(view.getByRole('button', { name: /^Slider, Slider 1\. Position/ })).toBeTruthy()
+      expect(widget('level')!.label).toBe('Slider 1')
+    }
+    return { view, target, expectStoredLabel }
+  }
+
+  it('shows the stored label when a cleared field is left by pressing a widget', () => {
+    const { target, expectStoredLabel } = leaveClearedLabelByPressing()
+    const before = page()
+    fireEvent.pointerUp(target, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    expectStoredLabel()
+    expect(page()).toBe(before)
+  })
+
+  it('keeps the stored label when that press moves the widget', () => {
+    const { target, expectStoredLabel } = leaveClearedLabelByPressing()
+    const { y } = widget('level')!.bounds!
+    fireEvent.pointerMove(target, { pointerId: 1, clientX: 10, clientY: 200 })
+    expect(target.getAttribute('aria-label')).toContain('Slider 1.')
+    fireEvent.pointerUp(target, { button: 0, pointerId: 1, clientX: 10, clientY: 200 })
+    expect(widget('level')!.bounds!.y).toBeGreaterThan(y)
+    expectStoredLabel()
+  })
+
+  it('drops the shown refusal when another screen is opened', () => {
+    const view = open([], (document) => ({
+      ...document,
+      designSize: { width: 360, height: 704 },
+      screens: [{ id: 'main', name: 'Main' }, { id: 'sound', name: 'Sound' }],
+      widgets: [placed('low', 'Text', 0, 656, 96, 48)],
+    }))
+    click(view, 'Shorter page')
+    expect(shown(view)).toContain('widget')
+    fireEvent.click(view.getByRole('tab', { name: 'Sound' }))
+    expect(shown(view)).toBeNull()
+  })
+
+  it('leaves the page and undo history alone when a paste is refused', () => {
+    const many = Array.from({ length: 32 }, (_, index) => ({ ...ON, id: `t${index}`, label: `T${index}` }))
+    const view = open(many, (document) => ({
+      ...document,
+      widgets: document.widgets.map((entry, index) => (index === 0
+        ? { ...entry, bounds: { x: 0, y: 0, width: 96, height: 48 }, screenId: 'main' } : entry)),
+    }))
+    fireEvent.click(view.getByRole('button', { name: /^Toggle, T0\. Position/ }))
+    click(view, 'Copy')
+    const full = page()
+    const node = useGraphStore.getState().nodes[0]
+    click(view, 'Paste')
+    flush()
+    expect(shown(view)).toContain('32 controls')
+    expect(page()).toBe(full)
+    expect(useGraphStore.getState().nodes[0]).toBe(node)
+    expect(useGraphStore.temporal.getState().pastStates).toHaveLength(0)
+  })
 })
