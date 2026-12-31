@@ -117,9 +117,23 @@ export function webRemoteControlDataType(type: WebRemoteControlType): 'bool' | '
   return dataType === 'bool' || dataType === 'color' || dataType === 'string' ? dataType : 'float'
 }
 
+const CONTROL_ID_MAX = 32
+
 export function safeControlId(value: unknown): string {
   // Trimmed again after the cut, so an id made safe once stays as it is.
-  return String(value ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+/, '').slice(0, 32).replace(/-+$/, '')
+  return String(value ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+/, '')
+    .slice(0, CONTROL_ID_MAX).replace(/-+$/, '')
+}
+
+/** `stem`, or the first numbered form of it not in use, still short enough to be a port id. */
+export function uniqueControlId(stem: string, used: ReadonlySet<string>): string {
+  let id = stem
+  for (let suffix = 2; used.has(id); suffix++) {
+    const tail = `-${suffix}`
+    const room = CONTROL_ID_MAX - tail.length
+    id = `${stem.length > room ? stem.slice(0, room).replace(/-+$/, '') : stem}${tail}`
+  }
+  return id
 }
 
 const ID_STEM: Record<WebRemoteControlType, string> = {
@@ -170,10 +184,7 @@ export function normalizeWebRemoteControls(value: unknown): WebRemoteControl[] {
     if (!candidate || typeof candidate !== 'object') continue
     const raw = candidate as Partial<WebRemoteControl>
     if (!isWebRemoteControlType(raw.type)) continue
-    const stem = safeControlId(raw.id) || ID_STEM[raw.type]
-    let id = stem
-    let suffix = 2
-    while (used.has(id)) id = `${stem}-${suffix++}`
+    const id = uniqueControlId(safeControlId(raw.id) || ID_STEM[raw.type], used)
     used.add(id)
     const fallback = `${displayWidgetDefinition(raw.type).label} ${controls.length + 1}`
     controls.push({

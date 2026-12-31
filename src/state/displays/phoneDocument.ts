@@ -23,9 +23,9 @@ import {
 } from './displayDocument'
 import { createDisplayDocument } from './displayEditor'
 import { displayWidgetDefinition } from './displayRegistry'
+import { PHONE_CANVAS, phoneCanvasHeight } from './phoneWidgets'
 
-/** The page's canvas, in CSS pixels. `foldGuide` is where a small phone starts to scroll. */
-export const PHONE_CANVAS = { width: 360, height: 640, maxHeight: 1024, grid: 8, foldGuide: 568 } as const
+export { PHONE_CANVAS }
 
 export function isPhoneDocument(document: DisplayDocument | null | undefined): boolean {
   return document?.surface === 'phone'
@@ -97,10 +97,10 @@ export function patchPhoneControl(
  */
 export function resizePhoneDocument(document: DisplayDocument, height: number): DisplayDocument {
   if (!Number.isFinite(height)) return document
-  const { grid, maxHeight } = PHONE_CANVAS
-  const end = Math.max(PHONE_CANVAS.height,
+  const { grid } = PHONE_CANVAS
+  const end = Math.max(0,
     ...placedWidgets(document).map(({ bounds }) => Math.ceil((bounds.y + bounds.height) / grid) * grid))
-  const next = Math.min(maxHeight, Math.max(end, Math.round(height / grid) * grid))
+  const next = phoneCanvasHeight(Math.max(end, height))
   return next === document.designSize.height
     ? document
     : { ...document, designSize: { ...document.designSize, height: next } }

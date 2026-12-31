@@ -5,9 +5,22 @@ import {
   nextWebRemoteControlId,
   normalizeWebRemoteControls,
   safeControlId,
+  uniqueControlId,
   type WebRemoteControl,
 } from '../peripherals/webRemote'
 import type { DisplayWidget, DisplayWidgetProperty } from './displayDocument'
+
+/** The page's canvas, in CSS pixels. `foldGuide` is where a small phone starts to scroll. */
+export const PHONE_CANVAS = { width: 360, height: 640, maxHeight: 1024, grid: 8, foldGuide: 568 } as const
+
+/** A page height on the grid, from the default to the maximum; anything else is the default. */
+export function phoneCanvasHeight(value: unknown): number {
+  const { height, maxHeight, grid } = PHONE_CANVAS
+  const number = Number(value)
+  return Number.isFinite(number)
+    ? Math.round(Math.max(height, Math.min(maxHeight, number)) / grid) * grid
+    : height
+}
 
 /** The authored text a phone page holds, in characters. */
 const PHONE_TEXT_MAX = 120
@@ -23,10 +36,7 @@ function phoneWidgetId(saved: unknown, widget: DisplayWidget, used: ReadonlySet<
   const stem = safeControlId(saved) || (isWebRemoteControlType(widget.type)
     ? nextWebRemoteControlId([], widget.type)
     : safeControlId(widget.type.replace(/[ /]+/g, '-')))
-  let id = stem
-  let suffix = 2
-  while (used.has(id)) id = `${stem}-${suffix++}`
-  return id
+  return uniqueControlId(stem, used)
 }
 
 function phoneText(properties: Record<string, DisplayWidgetProperty>): Record<string, DisplayWidgetProperty> {
@@ -56,7 +66,9 @@ export function normalizePhoneWidgets(raw: readonly unknown[], normalized: Displ
     const saved = field(raw[index], 'id')
     const id = phoneWidgetId(saved, widget, used)
     used.add(id)
-    if (widget.type === 'Container' && !containers.has(rawId(saved))) containers.set(rawId(saved), id)
+    // A Container with no saved id has no children to claim.
+    const from = rawId(saved)
+    if (widget.type === 'Container' && from && !containers.has(from)) containers.set(from, id)
     return [{ widget: { ...widget, id }, source: raw[index], isControl }]
   })
   // One pass over all the controls, so a blank label is numbered by position

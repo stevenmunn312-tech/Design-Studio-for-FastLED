@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_WEB_REMOTE_CONTROLS,
   normalizeWebRemoteControls,
+  parseWebRemotePortId,
   WEB_REMOTE_CONTROL_TYPES,
+  webRemotePortId,
 } from '../../peripherals/webRemote'
 import {
   DISPLAY_DOCUMENT_SCHEMA_VERSION,
@@ -123,6 +125,69 @@ describe('phone surface documents', () => {
     const document = read(phoneWith([`${'a'.repeat(31)}-b`]))
     expect(ids(document)).toEqual(['a'.repeat(31)])
     expect(read(document)).toEqual(document)
+  })
+
+  it('gives a Container with no saved id no children it did not have', () => {
+    for (const id of [undefined, 7, '']) {
+      const box = { id, type: 'Container', label: '', properties: {}, bounds: { x: 0, y: 0, width: 200, height: 120 } }
+      const loose = { ...slider('loose'), bounds: { x: 8, y: 8, width: 120, height: 48 } }
+      const empty = { ...slider('empty'), parentId: '', bounds: { x: 8, y: 64, width: 120, height: 48 } }
+      const document = read(phone([box, loose, empty]))
+      expect(document.widgets).toHaveLength(3)
+      for (const widget of document.widgets) expect(widget).not.toHaveProperty('parentId')
+    }
+  })
+
+  it.each([32, 40])('keeps colliding %i-character ids short enough to be ports', (length) => {
+    const long = 'a'.repeat(length)
+    const saved = [slider(long), slider(long), slider(`${long}!`)]
+    const expected = ['a'.repeat(32), `${'a'.repeat(30)}-2`, `${'a'.repeat(30)}-3`]
+    const list = normalizeWebRemoteControls(saved)
+    expect(list.map((control) => control.id)).toEqual(expected)
+    expect(normalizeWebRemoteControls(list)).toEqual(list)
+    const document = read(phone(saved))
+    expect(ids(document)).toEqual(expected)
+    expect(phoneDocumentControls(document)).toEqual(list)
+    expect(read(document)).toEqual(document)
+    for (const id of expected) expect(parseWebRemotePortId(webRemotePortId(id))).toBe(id)
+  })
+
+  it('cuts no hyphen into the end of a shortened stem', () => {
+    const long = `${'a'.repeat(29)}-bb`
+    expect(normalizeWebRemoteControls([slider(long), slider(long)])[1].id).toBe(`${'a'.repeat(29)}-2`)
+  })
+
+  it('keeps short colliding ids as they were', () => {
+    const stem = 'a'.repeat(30)
+    expect(normalizeWebRemoteControls([slider(stem), slider(stem)]).map((c) => c.id)).toEqual([stem, `${stem}-2`])
+  })
+
+  it('keeps long colliding ids on their own widgets when a Container reorders them', () => {
+    const long = 'a'.repeat(32)
+    const bounds = { x: 8, y: 8, width: 120, height: 48 }
+    const box = { id: 'box', type: 'Container', label: '', properties: {}, bounds: { x: 0, y: 0, width: 200, height: 120 } }
+    const inside = { ...slider(long, 'Inside'), parentId: 'box', bounds }
+    const document = read(phone([inside, slider(long, 'Loose'), box]))
+    expect(document.widgets.map((widget) => widget.label)).toEqual(['Loose', '', 'Inside'])
+    const byLabel = (value: DisplayDocument) => Object.fromEntries(value.widgets.map((w) => [w.label, w.id]))
+    expect(byLabel(document)).toEqual({ Inside: long, Loose: `${'a'.repeat(30)}-2`, '': 'box' })
+    expect(read(document)).toEqual(document)
+  })
+
+  it('holds an imported page to the phone canvas', () => {
+    const size = (width: unknown, height: unknown, widgets: unknown[] = []) => (
+      read(phone(widgets, { designSize: { width, height }, gridSize: 3 })))
+    expect(size(1024, 1)).toMatchObject({ designSize: { width: 360, height: 640 }, gridSize: 8 })
+    expect(size(1, 5000).designSize).toEqual({ width: 360, height: 1024 })
+    expect(size(360, 'tall').designSize.height).toBe(640)
+    for (const height of [803.6, 804, 805, 1019.9]) {
+      expect(size(360, height).designSize.height)
+        .toBe(resizePhoneDocument(size(360, 640), height).designSize.height)
+    }
+    const wide = size(1024, 100, [{ ...slider('s'), bounds: { x: 900, y: 900, width: 500, height: 500 } }])
+    expect(wide.widgets[0].bounds).toEqual({ x: 359, y: 639, width: 1, height: 1 })
+    expect(read({ ...panelDocument, designSize: { width: 1024, height: 1 }, gridSize: 3 }))
+      .toMatchObject({ designSize: { width: 1024, height: 1 }, gridSize: 3 })
   })
 
   it('keeps screen-only properties on the widget and out of the control', () => {

@@ -1,6 +1,6 @@
 import { normalizeDisplayWidgetProperties } from './displayRegistry'
 import { normalizeDisplayAssetId } from './displayAssets'
-import { normalizePhoneWidgets } from './phoneWidgets'
+import { normalizePhoneWidgets, PHONE_CANVAS, phoneCanvasHeight } from './phoneWidgets'
 
 /** Persisted, declarative custom-display documents.
  *
@@ -479,10 +479,11 @@ export function normalizeDisplayDocument(value: unknown): DisplayDocument | null
   const size = record(source?.designSize)
   const displayId = normalizedId(source?.displayId)
   if (!source || source.schemaVersion !== DISPLAY_DOCUMENT_SCHEMA_VERSION || !size || !displayId) return null
-  const width = boundedInteger(size.width, 240, 1, DISPLAY_DOCUMENT_LIMITS.designWidth)
-  const height = boundedInteger(size.height, 320, 1, DISPLAY_DOCUMENT_LIMITS.designHeight)
-  const screens = normalizeScreens(source.screens)
   const surface = source.surface === 'phone' ? 'phone' : undefined
+  // A phone page has its own canvas; a panel's is whatever its glass is.
+  const width = surface ? PHONE_CANVAS.width : boundedInteger(size.width, 240, 1, DISPLAY_DOCUMENT_LIMITS.designWidth)
+  const height = surface ? phoneCanvasHeight(size.height) : boundedInteger(size.height, 320, 1, DISPLAY_DOCUMENT_LIMITS.designHeight)
+  const screens = normalizeScreens(source.screens)
   const raw = (Array.isArray(source.widgets) ? source.widgets : [])
     .slice(0, DISPLAY_DOCUMENT_LIMITS.widgetsPerDocument)
   const seen = new Set<string>()
@@ -502,7 +503,7 @@ export function normalizeDisplayDocument(value: unknown): DisplayDocument | null
     ...(surface ? { surface } : {}),
     designSize: { width, height },
     orientation: orientation === '90' || orientation === '180' || orientation === '270' ? orientation : '0',
-    gridSize: boundedInteger(source.gridSize, 8, 1, DISPLAY_DOCUMENT_LIMITS.gridSize),
+    gridSize: surface ? PHONE_CANVAS.grid : boundedInteger(source.gridSize, 8, 1, DISPLAY_DOCUMENT_LIMITS.gridSize),
     theme: normalizeDisplayTheme(source.theme),
     screens,
     widgets: orderDisplayWidgetTree(widgets, screens),
