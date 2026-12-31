@@ -16,12 +16,11 @@ import { customDisplayLvglPoolWarning } from '../codegen/displays/customDisplayL
 import type { DisplayDocumentRegistry } from '../state/displays/displayDocument'
 import { showControlRouting, showControlOutputIds } from '../codegen/player/showControlRouting'
 import {
-  customDisplayMountPlan, mountedCustomDisplays, mountedSizeIssue, panelDisplaySourceKind,
+  customDisplayMountPlan, mountedCustomDisplays, mountedSizeIssue,
 } from '../state/displays/mountedDisplays'
 import { transportTouchRegions } from '../state/displays/transportTouch'
 import {
-  normalSketchSourceExpressions, resolveBoundWidgets, unresolvedBindingIssue, PROBE_CLOCK_EXPR, linkedDisplayFieldsOf,
-  PROBE_LED_STATUS,
+  resolveBoundWidgets, sketchSourceProbe, unresolvedBindingIssue,
 } from '../codegen/displays/displaySourceExpressions'
 import { resolveBuildMode } from '../state/upload/buildMode'
 import { displayHasTouch, partById } from '../build/parts/partCatalogue'
@@ -315,15 +314,7 @@ export function findDisplayGeneratorIssues(
       // renders as a black fill and a Pattern Slideshow would have built the
       // show controller instead. The probe asks which fields the table holds,
       // not what they emit to.
-      const kind = panelDisplaySourceKind(mounted.panel, nodes, edges)
-      // A reading from another board answers exactly the fields its link
-      // carries, which the partition chose from this panel's own bindings.
-      const linked = linkedDisplayFieldsOf(mounted.panel, nodes, edges)
-      const table = linked ?? normalSketchSourceExpressions(
-        kind === 'clock' ? PROBE_CLOCK_EXPR : null,
-        kind === 'ledOutput' ? PROBE_LED_STATUS : null,
-        kind === 'powerMonitor' ? { volts: '_probeVolts', amps: '_probeAmps', watts: '_probeWatts' } : null,
-      )
+      const table = sketchSourceProbe(mounted.panel, nodes, edges)
       const unresolved = resolveBoundWidgets(mounted.panel.data.properties.widgetSources, table).unresolved
       for (const { field } of unresolved) {
         warnings.push(unresolvedBindingIssue(nodeLabel(mounted.panel), field, GENERATOR_LABELS.sketch))

@@ -179,7 +179,7 @@ codegen prune it. `boardLinkSchema(nodes, edges)` returns the slot table both si
 | `color` | packed `0xRRGGBB` | 3 bytes |
 | `string` | the text, at most 63 bytes | 1 + n bytes |
 | `datetime` | Unix seconds | 4 bytes |
-| `display` | one slot per field the receiving panel binds | per field |
+| `display` | one slot per field the receiving panel or phone page binds | per field |
 | `playercontrols` from a Touch Screen | one slot per press and level its panel publishes | per field |
 
 `frame`, `audio`, `field`, `image`, `palette`, `music`, `patternset`, `transitionset`,
@@ -291,7 +291,8 @@ FQBN. The Graph Health drawer merges findings by id and prefixes a board-specifi
   step").
 - A link needs ESP-NOW on both ends: an ESP32 with a radio (classic, S2, S3, C3, C6) or an ESP8266.
 - A wire a link cannot carry keeps the cross-board error with the type and the fix ("Audio cannot
-  cross boards. Put the microphone on Board 1.").
+  cross boards. Put the microphone on Board 1."). For a Web Remote's phone page it names the live
+  items the wire is for.
 - Linked boards on Wi-Fi must share one network.
 - Slots are bounded: 64 per sending board and 8 text slots (`BOARD_LINK_MAX_SLOTS`,
   `BOARD_LINK_MAX_TEXT_SLOTS`).

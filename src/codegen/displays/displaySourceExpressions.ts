@@ -18,6 +18,7 @@ import { cppStringLiteral } from '../../state/displays/displayText'
 import { boardLinkPropertiesOf } from '../../build/boardLinks'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { DISPLAY_SELECTION_SOURCE_FIELD } from '../../state/displays/displaySourceFields'
+import { panelDisplaySourceKind } from '../../state/displays/mountedDisplays'
 
 /**
  * The readings a generator can supply, named by source field.
@@ -117,6 +118,27 @@ export function linkedDisplayFieldsOf(
  *  three compile-time facts. Shape only; never reaches emitted code. */
 export const PROBE_LED_STATUS: LedStatusExpressions = {
   name: '', formLabel: '', ledCount: 0, enabledExpr: '_probeLit', brightnessExpr: '_probeLevel',
+}
+
+/**
+ * The fields a normal sketch can answer for this panel or Web Remote, from
+ * whatever is wired into its Display input. Shape only, as the probes are.
+ */
+export function sketchSourceProbe(
+  node: StudioNode,
+  nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[],
+): DisplaySourceExpressions {
+  // A reading from another board answers exactly the fields its link carries,
+  // which the partition chose from this node's own bindings.
+  const linked = linkedDisplayFieldsOf(node, nodes, edges)
+  if (linked) return linked
+  const kind = panelDisplaySourceKind(node, nodes, edges)
+  return normalSketchSourceExpressions(
+    kind === 'clock' ? PROBE_CLOCK_EXPR : null,
+    kind === 'ledOutput' ? PROBE_LED_STATUS : null,
+    kind === 'powerMonitor' ? { volts: '_probeVolts', amps: '_probeAmps', watts: '_probeWatts' } : null,
+  )
 }
 
 /**

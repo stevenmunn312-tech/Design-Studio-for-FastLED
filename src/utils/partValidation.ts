@@ -22,9 +22,16 @@ import { phonePageArtComplete } from '../state/peripherals/phonePage/phonePageAs
 import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 import { webRemotePageHtml } from '../state/peripherals/webRemotePage'
 import { displayLayoutIssues, displayLiveTextWidgets } from '../state/displays/displayEditor'
-import { heldPhoneLive } from '../state/displays/phoneLive'
+import {
+  heldPhoneLive, PHONE_LIVE_LIMITS, PHONE_LIVE_SOURCE_INPUT, phoneLiveItems, phoneLiveSources, shownPhoneLiveReadings,
+  type PhoneLiveItem,
+} from '../state/displays/phoneLive'
+import { displayWidgetPortId } from '../state/displays/displayRegistry'
+import { resolveBoundWidgets, sketchSourceProbe } from '../codegen/displays/displaySourceExpressions'
+import { webRemoteLiveReplyChars } from '../codegen/peripherals/webRemoteCpp'
 import { mountedCustomDisplays, namedDesign } from '../state/displays/mountedDisplays'
-import { musicPlayerSource, resolveBuildMode } from '../state/upload/buildMode'
+import { phoneDocumentControls } from '../state/displays/phoneDocument'
+import { musicPlayerSource, resolveBuildMode, type BuildModeResolution } from '../state/upload/buildMode'
 import { fqbnHasFiveVoltLogic, selectedPhysicalBoardProfile } from '../build/boards/boardProfiles'
 import { pinCanDim } from '../build/boards/boardPwmPins'
 import { resolvePartIdentity } from '../build/parts/partOptions'
@@ -251,17 +258,134 @@ export interface WebRemoteValidationOptions {
 
 const pageKilobytes = (bytes: number) => Math.ceil(bytes / 1024)
 
+/**
+ * The largest answer to a phone, in bytes, an ESP8266 is trusted to build. The
+ * sketch asks for it in one piece at every poll. A small Web Remote sketch
+ * links with about 30 KB of the chip's 80 KB taken
+ * (docs/reports/compile/boards-and-links.md), so about 50 KB is left before
+ * Wi-Fi, the server and the send buffers take theirs, and an ordinary pattern
+ * may take 10 KB more. What stays is split up by use, so no more than a slice
+ * of it is sure to be in one piece. Judgement, not a measurement: 16 texts
+ * with a few sliders fit, and a page of Text Entries beside them does not.
+ */
+const ESP8266_REPLY_BYTES = 8 * 1024
+
+type AboutPage = Pick<GraphDiagnostic, 'category' | 'nodeIds' | 'nodeLabel' | 'screenDesignId'>
+
+const isBound = (item: PhoneLiveItem) => item.field !== null
+
+/**
+ * The live items a build cannot take. The app keeps a page inside its limits,
+ * so passing one means an edited or imported file, and the list the node
+ * carries is counted as well as the page: a sketch reads only what fits.
+ */
+function phoneLiveErrors(
+  node: StudioNode,
+  document: DisplayDocument,
+  items: readonly PhoneLiveItem[],
+  wired: ReadonlySet<string>,
+  build: BuildModeResolution<StudioNode>,
+  about: AboutPage,
+): GraphDiagnostic[] {
+  const label = nodeLabel(node)
+  const { phoneLive } = node.data.properties as { phoneLive?: unknown }
+  const carried: (Partial<PhoneLiveItem> | null | undefined)[] = Array.isArray(phoneLive) ? phoneLive : []
+  const longer = <T,>(a: readonly T[], b: readonly T[]) => (b.length > a.length ? b : a)
+  const nameOf = (widgetId: unknown) => {
+    const widget = document.widgets.find((entry) => entry.id === widgetId)
+    return widget ? widget.label || widget.id : typeof widgetId === 'string' ? widgetId : 'an unknown item'
+  }
+  const names = (over: readonly (Partial<PhoneLiveItem> | null | undefined)[]) => over.map((item) => nameOf(item?.widgetId)).join(', ')
+  const issues: GraphDiagnostic[] = []
+  const all = longer<Partial<PhoneLiveItem> | null | undefined>(items, carried)
+  if (all.length > PHONE_LIVE_LIMITS.items) {
+    issues.push({
+      ...about, id: `${node.id}-web-remote-live-items`, severity: 'error',
+      title: `${label}’s page has too many live items`,
+      message: `It has ${all.length} live items and a board sends at most ${PHONE_LIVE_LIMITS.items}, so these would stay blank: ${names(all.slice(PHONE_LIVE_LIMITS.items))}.`,
+      fix: 'Open the page design and remove some, or disconnect a Text or Marquee.',
+    })
+  }
+  const isSpectrum = (item: Partial<PhoneLiveItem> | null | undefined) => item?.type === 'Spectrum'
+  const spectrums = longer(items.filter(isSpectrum), carried.filter(isSpectrum))
+  if (spectrums.length > PHONE_LIVE_LIMITS.spectrums) {
+    issues.push({
+      ...about, id: `${node.id}-web-remote-live-spectrums`, severity: 'error',
+      title: `${label}’s page has more than one Spectrum`,
+      message: `A page can show one Spectrum and it has ${spectrums.length}, so these would stay blank: ${names(spectrums.slice(PHONE_LIVE_LIMITS.spectrums))}.`,
+      fix: 'Open the page design and keep only one.',
+    })
+  }
+  // Until shows and players send live values, what feeds an item there is refused.
+  if (build.engine) {
+    for (const item of items) {
+      if (!wired.has(isBound(item) ? PHONE_LIVE_SOURCE_INPUT : displayWidgetPortId(item.widgetId, 'value'))) continue
+      issues.push({
+        ...about, id: `${node.id}-web-remote-live-engine-${item.widgetId}`, severity: 'error',
+        title: `${label}’s page cannot show “${nameOf(item.widgetId)}” in this build`,
+        message: `${nodeLabel(build.engine)} builds a sketch that cannot send live items to a phone yet, so “${nameOf(item.widgetId)}” would stay blank.`,
+        fix: 'Disconnect what feeds it, or remove it from the page design.',
+      })
+    }
+  }
+  return issues
+}
+
+/** What a normal sketch makes of the live items: those it has no reading for, and an answer too big for the board. */
+function phoneLiveWarnings(
+  node: StudioNode,
+  document: DisplayDocument,
+  items: readonly PhoneLiveItem[],
+  wired: ReadonlySet<string>,
+  placed: ReadonlySet<string>,
+  nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[],
+  selectedFqbn: string,
+  about: AboutPage,
+): GraphDiagnostic[] {
+  const label = nodeLabel(node)
+  const issues: GraphDiagnostic[] = []
+  const fed = new Set(shownPhoneLiveReadings(items, [
+    ...resolveBoundWidgets(phoneLiveSources(document), sketchSourceProbe(node, nodes, edges)).bindings,
+    ...items.filter((item) => !isBound(item) && wired.has(displayWidgetPortId(item.widgetId, 'value')))
+      .map(({ widgetId }) => ({ widgetId, role: 'value' })),
+  ]).map(({ widgetId }) => widgetId))
+  const unanswered = items.filter((item) => isBound(item) && placed.has(item.widgetId) && !fed.has(item.widgetId))
+  if (unanswered.length > 0) {
+    const labels = new Map(document.widgets.map((widget) => [widget.id, widget.label || widget.id]))
+    issues.push({
+      ...about, id: `${node.id}-web-remote-live-unanswered`, severity: 'warning',
+      title: `${label}’s page has live items with no reading`,
+      message: `A normal sketch cannot supply what these read: ${unanswered.map(({ widgetId, field }) => `${labels.get(widgetId)} ("${field}")`).join(', ')}.`,
+      fix: 'Wire a source that carries it into the Display input, set the widget to take its value from the graph, or remove it from the page.',
+    })
+  }
+  const answer = webRemoteLiveReplyChars(phoneDocumentControls(document), items, fed)
+  if (items.length > 0 && /^esp8266:/.test(selectedFqbn) && answer > ESP8266_REPLY_BYTES) {
+    issues.push({
+      ...about, id: `${node.id}-web-remote-live-memory`, severity: 'warning', category: 'memory',
+      title: `${label}’s page may need more memory than this board has free`,
+      message: `With every text at its longest, one answer to the phone takes ${pageKilobytes(answer)} KB, and an ESP8266 often has less than that free in one piece. The page would then say the board is not answering.`,
+      fix: 'Remove some Text Entry controls, or some live Text, Marquee or Pattern Browser items. An ESP32 has room for all of them.',
+    })
+  }
+  return issues
+}
+
 /** What is wrong with the page a remote's design makes. */
 function phonePageIssues(
   node: StudioNode,
   document: DisplayDocument,
+  nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
+  build: BuildModeResolution<StudioNode>,
   selectedFqbn: string,
   art: PhonePageArt | undefined,
 ): GraphDiagnostic[] {
   const label = nodeLabel(node)
   const about = { category: 'connection' as const, nodeIds: [node.id], nodeLabel: label, screenDesignId: document.displayId }
   const placed = new Set(placedWidgets(document).map((widget) => widget.id))
+  const wiredInputs = new Set(edges.filter((edge) => edge.target === node.id).map((edge) => edge.targetHandle ?? ''))
   const issues: GraphDiagnostic[] = []
   const limit = webRemotePageLimit(selectedFqbn)
   if (Number.isFinite(limit) && phonePageArtComplete(document, art)) {
@@ -277,12 +401,23 @@ function phonePageIssues(
       })
     }
   }
+  const items = phoneLiveItems(document, wiredInputs)
+  issues.push(...phoneLiveErrors(node, document, items, wiredInputs, build, about))
   if (placed.size === 0) {
     return [...issues, {
       ...about, id: `${node.id}-web-remote-nothing-placed`, severity: 'warning',
       title: `${label}’s page is empty`,
       message: 'The page design has nothing placed on it, so the phone page opens blank.',
       fix: 'Open the page design and place its controls, or remove the design to serve the list page.',
+    }]
+  }
+  // The sketch is built back from what the graph drives, and this is not on the way.
+  if (!edges.some((edge) => edge.source === node.id || edge.target === node.id)) {
+    return [...issues, {
+      ...about, id: webRemoteNotServedId(node.id), severity: 'warning',
+      title: `${label}’s page is not served`,
+      message: 'A Web Remote with no working wire is left out of the sketch, so a phone finds no page.',
+      fix: 'Connect one of its controls to what it should change, or feed one of its live items.',
     }]
   }
   const wired = new Set(edges.filter((edge) => edge.source === node.id).map((edge) => parseWebRemotePortId(edge.sourceHandle)))
@@ -306,8 +441,12 @@ function phonePageIssues(
       fix: 'Connect them, or remove them from the page design.',
     })
   }
-  return issues
+  return build.engine ? issues
+    : [...issues, ...phoneLiveWarnings(node, document, items, wiredInputs, placed, nodes, edges, selectedFqbn, about)]
 }
+
+/** The card of a designed page no sketch serves, which says more than that its node is disconnected. */
+export const webRemoteNotServedId = (nodeId: string) => `${nodeId}-web-remote-not-served`
 
 /**
  * The Web Remote, judged once for the deploy gate and Graph Health.
@@ -318,8 +457,9 @@ function phonePageIssues(
  * server on port 80. An empty remote builds correctly and is only a warning.
  *
  * A remote with a page design is judged on that page instead: its size against
- * what the board serves, and controls wired or placed without the other. The
- * size waits until every image the page draws is in `phonePageArt`.
+ * what the board serves, controls wired or placed without the other, and the
+ * live items this build can feed. The size waits until every image the page
+ * draws is in `phonePageArt`.
  */
 export function webRemoteValidationIssues(
   nodes: StudioNode[],
@@ -357,7 +497,7 @@ export function webRemoteValidationIssues(
   for (const node of remotes) {
     const document = namedDesign(node, displayDocuments)
     if (document) {
-      issues.push(...phonePageIssues(node, document, edges, selectedFqbn, phonePageArt[document.displayId]))
+      issues.push(...phonePageIssues(node, document, nodes, edges, resolveBuildMode(nodes, [...edges]), selectedFqbn, phonePageArt[document.displayId]))
       continue
     }
     if (normalizeWebRemoteControls((node.data.properties as Record<string, unknown>).controls).length > 0) continue

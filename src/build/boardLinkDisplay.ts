@@ -4,6 +4,8 @@ import {
 } from '../state/displays/displaySignal'
 import { displaySourceFields } from '../state/displays/displaySourceFields'
 import { asTransportDisplayLayout, shownDesignId, transportLayoutForKind } from '../state/displays/transportDisplay'
+import { heldPhoneLive, phoneLiveFieldFits } from '../state/displays/phoneLive'
+import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
 import { SONG_INFO_PORTS } from '../state/player/songInfo'
 import type { BoardLinkWireKind } from './boardLinks'
 
@@ -13,7 +15,8 @@ import type { BoardLinkWireKind } from './boardLinks'
  * A display signal is an envelope, not a value: a Music Player's carries a
  * whole track report and the LEDs' picture. A link sends only the fields the
  * receiving board reads, decided here from each receiver — a fixed layout's
- * rows, a screen design's bound widgets, a Song Info node's wired outputs —
+ * rows, a screen design's or phone page's bound widgets, a Song Info node's
+ * wired outputs —
  * so a panel showing a title and a position costs two values on the wire. The
  * picture is never a field. See "What a link carries" in
  * docs/design/multi-board.md#board-links.
@@ -75,6 +78,14 @@ function boundFields(properties: Readonly<Record<string, unknown>>): string[] {
     .filter(Boolean)
 }
 
+/** The fields a phone page's bound items read. A pattern is shown with its place and count. */
+function pageFields(properties: Readonly<Record<string, unknown>>): string[] {
+  return heldPhoneLive(properties.phoneLive).flatMap((item) => {
+    if (!item || item.field === null || !phoneLiveFieldFits(item)) return []
+    return item.dataType === 'patternselect' ? [item.field, 'patternIndex', 'patternCount'] : [item.field]
+  })
+}
+
 /**
  * What one receiver reads of a display wire. `members` is the receiving
  * board's partition, which decides which of a Song Info node's outputs are
@@ -101,6 +112,7 @@ export function receiverDisplayFields(
       .filter((edge) => edge.source === receiver.id && members.has(edge.target ?? '') && ports.has(edge.sourceHandle ?? ''))
       .map((edge) => edge.sourceHandle ?? ''))]
   }
+  if (type === WEB_REMOTE_NODE_TYPE) return wanted(pageFields(p))
   if (type === 'InfoDisplay') return wanted(kind === 'clock' ? ['clock'] : INFO_LAYOUT_FIELDS[kind] ?? [])
   if (type === 'SegmentDisplay') return wanted(kind === 'clock' ? ['clock'] : SEGMENT_FIELDS[kind] ?? [])
   if (type === 'TransportDisplay') {

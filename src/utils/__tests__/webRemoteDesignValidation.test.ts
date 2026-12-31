@@ -8,6 +8,8 @@ import { webRemoteOutputs, type WebRemoteControl } from '../../state/peripherals
 import { webRemotePageHtml } from '../../state/peripherals/webRemotePage'
 import { webRemoteRamBytes } from '../../state/peripherals/webRemoteRam'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
+import { syncDisplayNodesInContent } from '../../state/displayNodeSync'
+import { generateCpp } from '../../codegen/cppGenerator'
 import { estimateFirmwareRam, firmwareRamContributors } from '../firmwareRamEstimate'
 import { buildBoardDiagnostics, buildDiagnosticsForBoard, findDeployBlockingErrorsForBoard, validateBoards } from '../multiBoardValidation'
 import { webRemoteValidationIssues } from '../partValidation'
@@ -164,11 +166,12 @@ describe('controls and their places', () => {
   })
 
   it('counts a Button with Go to screen as used', () => {
-    const button = (goTo: string) => design([{ id: 'go', type: 'Button', bounds, properties: { goTo } }])
-    expect(issuesOf(button('two'))).toEqual([])
+    const button = (goTo: string) => design([
+      { id: 'go', type: 'Button', bounds, properties: { goTo } }, { id: 'level', type: 'Slider', bounds: { ...bounds, y: 56 } }])
+    expect(issuesOf(button('two'), [wire('level')])).toEqual([])
     // Its own screen, or one that is gone, goes nowhere.
-    expect(issuesOf(button('main')).map((issue) => issue.id)).toEqual(['r-web-remote-unused'])
-    expect(issuesOf(button('gone')).map((issue) => issue.id)).toEqual(['r-web-remote-unused'])
+    expect(issuesOf(button('main'), [wire('level')]).map((issue) => issue.id)).toEqual(['r-web-remote-unused'])
+    expect(issuesOf(button('gone'), [wire('level')]).map((issue) => issue.id)).toEqual(['r-web-remote-unused'])
   })
 
   it('says none of it for a remote without a design', () => {
@@ -185,6 +188,127 @@ describe('controls and their places', () => {
     const result = validateGraph(nodes, [], ESP32, { page: document })
     expect(result.warnings.some((warning) => warning.includes('nothing placed'))).toBe(true)
     expect(result.errors.some((error) => error.includes('placed'))).toBe(false)
+  })
+})
+
+describe('live items', () => {
+  const edge = (source: string, sourceHandle: string, target: string, targetHandle: string): StudioEdge => (
+    { id: [source, sourceHandle, target, targetHandle].join('-'), source, sourceHandle, target, targetHandle }) as StudioEdge
+  const at = (index: number) => ({ ...bounds, y: index * 56 })
+  const readouts = (count: number): Placed[] => Array.from({ length: count }, (_, index) => (
+    { id: `n${index}`, type: 'Numeric Readout', label: `Reading ${index + 1}`, bounds: at(index) }))
+  const fill = [node('fill', 'SolidColor'), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4 })]
+  const fillEdge = edge('fill', 'frame', 'out', 'frame')
+
+  /** A normal sketch of the page beside `parts`, projected as the store projects it. */
+  function graph(document: DisplayDocument, parts: StudioNode[], edges: StudioEdge[]) {
+    const displayDocuments = { page: document }
+    const content = syncDisplayNodesInContent({ nodes: [
+      node('board', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }), node('r', 'WebRemoteInput', { displayId: 'page' }), ...fill, ...parts,
+    ], edges: [fillEdge, ...edges] }, displayDocuments)
+    const cards = (fqbn = ESP32) => webRemoteValidationIssues(content.nodes, fqbn, { edges: content.edges, displayDocuments })
+    return { ...content, displayDocuments, cards }
+  }
+  const math = () => node('math', 'Math')
+  const words = (id: string) => ({ id: id.toLowerCase(), type: 'Text' as const, label: id })
+
+  it('stops an imported design with 17 live items or two Spectrums', () => {
+    const many = graph(design(readouts(17)), [math()], [edge('math', 'result', 'r', 'widget:n0:value')])
+    expect(many.cards()).toEqual([expect.objectContaining({ id: 'r-web-remote-live-items', severity: 'error', screenDesignId: 'page',
+      message: 'It has 17 live items and a board sends at most 16, so these would stay blank: Reading 17.' })])
+    expect(findDeployBlockingErrors(many.nodes, many.edges, ESP32, many.displayDocuments)).toHaveLength(1)
+    const bars = (id: string, y: number): Placed => ({ id, type: 'Spectrum', label: id, bounds: at(y) })
+    const two = graph(design([...readouts(1), bars('Low', 1), bars('High', 2)]), [math()], [edge('math', 'result', 'r', 'widget:n0:value')])
+    expect(two.cards()).toEqual([expect.objectContaining({ id: 'r-web-remote-live-spectrums', severity: 'error',
+      message: 'A page can show one Spectrum and it has 2, so these would stay blank: High.' })])
+    expect(graph(design([...readouts(15), bars('Low', 15)]), [math()], [edge('math', 'result', 'r', 'widget:n0:value')]).cards()).toEqual([])
+  })
+
+  it('counts the list a file carries as well as its page', () => {
+    const { nodes, edges, displayDocuments } = graph(design(readouts(1)), [math()], [edge('math', 'result', 'r', 'widget:n0:value')])
+    const listing = (phoneLive: unknown) => webRemoteValidationIssues(nodes.map((entry) => (entry.id === 'r'
+      ? { ...entry, data: { ...entry.data, properties: { ...entry.data.properties, phoneLive } } } : entry)), ESP32, { edges, displayDocuments })
+      .map(({ id, message }) => [id, message])
+    const item = (widgetId: string, type = 'Numeric Readout') => ({ widgetId, type, dataType: 'float', field: null })
+    expect(listing([...Array.from({ length: 16 }, () => item('n0')), item('gone'), null])).toEqual([
+      ['r-web-remote-live-items', 'It has 18 live items and a board sends at most 16, so these would stay blank: gone, an unknown item.']])
+    expect(listing([item('a', 'Spectrum'), item('n0', 'Spectrum')])).toEqual([
+      ['r-web-remote-live-spectrums', 'A page can show one Spectrum and it has 2, so these would stay blank: Reading 1.']])
+    expect(listing('many')).toEqual([])
+  })
+
+  it('warns about a binding the wired source cannot answer, in a panel\'s words', () => {
+    const page = design([
+      { ...words('Song'), bounds: at(0), properties: { source: 'title' } },
+      { ...words('Clock'), bounds: at(1), properties: { source: 'time' } },
+      { ...words('Spare'), properties: { source: 'artist' } },
+      { id: 'which', type: 'Pattern Browser', label: 'Which', bounds: at(2) },
+    ])
+    const clock = graph(page, [node('rtc', 'RTCInput')], [edge('rtc', 'display', 'r', 'display')])
+    const card = { id: 'r-web-remote-live-unanswered', severity: 'warning', nodeIds: ['r'], screenDesignId: 'page' }
+    // Spare is on no screen, so nobody misses it.
+    expect(clock.cards()).toEqual([expect.objectContaining({ ...card,
+      message: 'A normal sketch cannot supply what these read: Song ("title"), Which ("selection").' })])
+    expect(findDeployBlockingErrors(clock.nodes, clock.edges, ESP32, clock.displayDocuments)).toEqual([])
+    // Nothing wired into Display answers nothing.
+    const bare = graph(design([...page.widgets, ...readouts(1).map((entry) => ({ ...entry, bounds: at(3) }))]),
+      [math()], [edge('math', 'result', 'r', 'widget:n0:value')])
+    expect(bare.cards()).toEqual([expect.objectContaining({ ...card, message: expect.stringContaining('Clock ("time")') })])
+    // A player in a normal sketch has no track to report.
+    const player = graph(page, [node('player', 'PatternMaster')], [edge('player', 'display', 'r', 'display')])
+    expect(player.cards()).toEqual([expect.objectContaining({ ...card, message: expect.stringContaining('Song ("title"), Clock ("time")') })])
+  })
+
+  it('warns that a page with no wire is not served, once', () => {
+    const page = design([{ id: 'level', type: 'Slider', label: 'Level', bounds }, { ...words('Clock'), bounds: at(1), properties: { source: 'time' } }])
+    const { nodes, edges, displayDocuments, cards } = graph(page, [], [])
+    expect(generateCpp(nodes, edges, {}, { displayDocuments })).not.toContain('_wr')
+    expect(cards().map(({ id, severity }) => [id, severity])).toEqual([['r-web-remote-not-served', 'warning']])
+    const about = (own: StudioNode[], documents = {}) => buildGraphDiagnostics(own, edges, { selectedFqbn: ESP32, displayDocuments: documents })
+      .filter((issue) => issue.nodeIds.includes('r') && issue.category === 'connection').map((issue) => issue.id)
+    expect(about(nodes, displayDocuments)).toEqual(['r-web-remote-not-served'])
+    // A list page has always had the card every loose node gets.
+    expect(about(nodes.map((entry) => (entry.id === 'r' ? remoteFor(page, { displayId: undefined }) : entry)))).toEqual(['r-disconnected'])
+  })
+
+  it('in this stage refuses live items in a slideshow or SD player by name', () => {
+    const page = design([
+      ...readouts(2), { id: 'level', type: 'Slider', bounds: at(2) }, { ...words('Clock'), bounds: at(3), properties: { source: 'time' } }])
+    const wires = [edge('math', 'result', 'r', 'widget:n0:value'), edge('rtc', 'display', 'r', 'display'), edge('r', 'remote:level', 'out', 'brightness')]
+    const parts = [math(), node('rtc', 'RTCInput')]
+    const refused = (engine: StudioNode[], engineEdges: StudioEdge[]) => {
+      const { nodes, edges, displayDocuments } = graph(page, [...parts, ...engine], [...wires, ...engineEdges])
+      const own = edges.filter((entry) => entry.id !== fillEdge.id)
+      return webRemoteValidationIssues(nodes, ESP32, { edges: own, displayDocuments }).filter(({ severity }) => severity === 'error').map(({ message }) => message)
+    }
+    const errors = (name: string) => ['Reading 1', 'Clock'].map((label) =>
+      `${name} builds a sketch that cannot send live items to a phone yet, so “${label}” would stay blank.`)
+    expect(refused([node('show', 'PatternSlideshow'), node('set', 'PatternCollection', { patternIds: ['a'] })],
+      [edge('set', 'patternset', 'show', 'patternset'), edge('show', 'frame', 'out', 'frame')])).toEqual(errors('Pattern Slideshow'))
+    expect(refused([node('player', 'PatternMaster'), node('card', 'SDCard'), node('amp', 'Amplifier')],
+      [edge('player', 'frame', 'out', 'frame')])).toEqual(errors('Music Player'))
+    expect(refused([], [])).toEqual([])
+  })
+
+  it('warns when a full answer is more than an ESP8266 can count on', () => {
+    const entries = (count: number): Placed[] => Array.from({ length: count }, (_, index) => ({ id: `e${index}`, type: 'Text Entry', label: `E${index}` }))
+    const texts = Array.from({ length: 16 }, (_, index) => ({ ...words(`T${index}`), bounds: at(index) }))
+    const page = (count: number) => graph(design([...entries(count), ...texts]), [],
+      [edge('r', 'remote:e0', 'r', 'widget:t0:value'), ...texts.slice(1).map(({ id }) => edge('r', 'remote:e0', 'r', `widget:${id}:value`))])
+    const heavy = page(32)
+    const reserved = Number(generateCpp(heavy.nodes, heavy.edges, {}, heavy).match(/body\.reserve\((\d+)\)/)![1])
+    expect(reserved).toBeGreaterThan(18000)
+    const [card] = heavy.cards(ESP8266).filter(({ id }) => id === 'r-web-remote-live-memory')
+    expect(card).toMatchObject({ severity: 'warning', category: 'memory' })
+    expect(card.message).toContain(`${Math.ceil(reserved / 1024)} KB`)
+    expect(heavy.cards(ESP32).map(({ id }) => id)).not.toContain('r-web-remote-live-memory')
+    expect(page(1).cards(ESP8266).map(({ id }) => id)).not.toContain('r-web-remote-live-memory')
+  })
+
+  it('still asks for an LED output beside a page of readings', () => {
+    const { nodes, edges, displayDocuments } = graph(design(readouts(1)), [math()], [edge('math', 'result', 'r', 'widget:n0:value')])
+    const only = nodes.filter(({ id }) => id !== 'fill' && id !== 'out')
+    expect(validateGraph(only, edges.filter(({ target }) => target === 'r'), ESP32, displayDocuments).errors).toEqual(['LED output is missing'])
   })
 })
 

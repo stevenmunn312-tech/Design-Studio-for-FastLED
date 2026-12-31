@@ -158,6 +158,27 @@ function liveReplyChars(slots: readonly (LiveSlot | null)[]): number {
   }, '],"l":[],"f":null}'.length)
 }
 
+/** A designed page's reply up to its controls' values: the page's revision, then their list. */
+const replyOpeningText = (revision: string) => JSON.stringify({ r: revision, c: [] }).slice(0, -2)
+
+/**
+ * The most characters a reply with live values holds, which is the memory a
+ * sketch asks for in one piece to build it. `fed` are the live widgets it has
+ * a reading for.
+ */
+export function webRemoteLiveReplyChars(
+  controls: readonly WebRemoteControl[],
+  items: readonly (PhoneLiveItem | null)[],
+  fed: ReadonlySet<string>,
+): number {
+  // A revision is eight hex digits, whichever page it is of.
+  return replyOpeningText('00000000').length + liveReplyChars(liveStore('', items, fed).slots) + controls.reduce((sum, control) => {
+    const { min, max } = webRemoteStateRange(control)
+    return sum + 1 + (webRemoteControlKind(control.type) === 'text'
+      ? textChars(TEXT_BYTES - 1) : Math.max(min.toFixed(4).length, max.toFixed(4).length))
+  }, 0)
+}
+
 /** Fixed text and statements that build a reply, neighbouring text joined into one flash string. */
 function replyCpp(parts: readonly (string | { cpp: string[] })[]): string[] {
   const lines: string[] = []
@@ -343,7 +364,7 @@ export function webRemoteFirmware(
   const count = Math.max(1, controls.length)
   const page = webRemotePageHtml(properties.title, controls, design)
   // F(): a plain literal would sit in an ESP8266's RAM.
-  const replyOpening = design ? JSON.stringify({ r: webRemotePageRevision(page), c: [] }).slice(0, -2) : ''
+  const replyOpening = design ? replyOpeningText(webRemotePageRevision(page)) : ''
   const v = (port: string) => `n_${id}_${safeId(port)}`
   const val = `_wrVal_${id}`
   const server = `_wrServer_${id}`
@@ -364,11 +385,7 @@ export function webRemoteFirmware(
   // With live values a phone asks up to ten times a second, so a reply makes
   // one allocation, sized for the longest there can be, and no temporary String.
   const replyChars = store
-    ? replyOpening.length + liveReplyChars(store.slots) + controls.reduce((sum, control) => {
-      const { min, max } = webRemoteStateRange(control)
-      return sum + 1 + (webRemoteControlKind(control.type) === 'text'
-        ? textChars(TEXT_BYTES - 1) : Math.max(min.toFixed(4).length, max.toFixed(4).length))
-    }, 0)
+    ? webRemoteLiveReplyChars(controls, items, fed!)
     : count * 10 + texts.length * TEXT_BYTES + 2 + replyOpening.length
   const numberOf = (expression: string) => (store
     ? `_wrJsonNumber_${id}(body, ${expression});` : `body += String(${expression}, 4);`)

@@ -4,6 +4,12 @@ import type { StudioNode, StudioEdge } from '../graphStore'
 import { NODE_LIBRARY } from '../nodeLibrary'
 import { useUiStore } from '../uiStore'
 import { ROOT_BOARD_NODE_ID } from '../../build/hardware'
+import { boardLinkSchema } from '../../build/boardPartition'
+import { generateCpp } from '../../codegen/cppGenerator'
+import { buildBoardDiagnostics, findDeployBlockingErrorsForBoard, validateBoards } from '../../utils/multiBoardValidation'
+import type { DisplayDocument, DisplayWidget } from '../displays/displayDocument'
+import { createPhoneDocument } from '../displays/phoneDocument'
+import { syncDisplayNodesInContent } from '../displayNodeSync'
 
 function node(id: string, nodeType: string, props: Record<string, unknown> = {}): StudioNode {
   const def = NODE_LIBRARY.find((n) => n.type === nodeType)
@@ -222,5 +228,86 @@ describe('removeBoard and the performance deck', () => {
     store().removeBoard('board-2')
 
     expect(store().performanceDeck).toMatchObject({ pins: [], keyBindings: [], midiBindings: [] })
+  })
+})
+
+describe('a phone page fed from another board', () => {
+  const ESP32 = 'esp32:esp32:esp32'
+  const targets = { 'board-root': ESP32, 'board-2': ESP32 }
+  const on2 = { boardId: 'board-2' }
+  type Shown = Pick<DisplayWidget, 'id' | 'type' | 'label'> & { source?: string }
+
+  /** Board 1 serves the page and drives LEDs; `parts` and `wires` feed it from Board 2. */
+  function linkedPage(widgets: Shown[], parts: StudioNode[], wires: StudioEdge[]) {
+    const page: DisplayDocument = { ...createPhoneDocument('page', []), widgets: widgets.map(({ source, ...widget }, index) => ({
+      ...widget, properties: { ...(source ? { source } : {}) } as DisplayWidget['properties'], bounds: { x: 0, y: index * 56, width: 200, height: 48 } })) }
+    const displayDocuments = { page }
+    const { nodes, edges } = syncDisplayNodesInContent({ nodes: [
+      node('board-root', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }), node('board-2', 'Board', { profileId: 'espressif-esp32-s3-devkitc-1' }), node('fill', 'SolidColor'), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 4 }),
+      node('r', 'WebRemoteInput', { displayId: 'page' }), ...parts,
+    ].map((entry) => ({ ...entry, data: { ...entry.data, label: NODE_LIBRARY.find(({ type }) => type === entry.data.nodeType)!.label } })), edges: [edge('fill', 'fill', 'frame', 'out', 'frame'), ...wires] }, displayDocuments)
+    reset(nodes, edges)
+    const sketch = (boardId: string) => {
+      const part = boardPartitionOf(useGraphStore.getState(), boardId)
+      return generateCpp(part.nodes, part.edges, {}, { displayDocuments })
+    }
+    const cards = () => buildBoardDiagnostics(nodes, edges, { targets, displayDocuments })
+    return { nodes, edges, displayDocuments, sketch, cards }
+  }
+
+  it('carries a live number from another board over the link', () => {
+    const page = linkedPage([{ id: 'turns', type: 'Numeric Readout', label: 'Turns' }],
+      [node('enc', 'EncoderInput', on2)], [edge('turns', 'enc', 'position', 'r', 'widget:turns:value')])
+    expect(boardLinkSchema(page.nodes, page.edges).slots).toMatchObject([
+      { senderBoardId: 'board-2', sourceNodeId: 'enc', dataType: 'float', receivers: [{ boardId: 'board-root', nodeId: 'r', handle: 'widget:turns:value' }] }])
+    expect(page.sketch('board-root')).toMatch(/_wrLive_r\[0\] = _lnkUp\w* \? \(float\)\(n_board_link_in_enc_position_value\) : NAN;/)
+    expect(page.cards().filter((card) => card.nodeIds.includes('r'))).toEqual([])
+  })
+
+  it('carries the fields its page reads of a linked screen reading, and no more', () => {
+    const page = linkedPage([
+      { id: 'volts', type: 'Numeric Readout', label: 'Volts', source: 'volts' }, { id: 'song', type: 'Text', label: 'Song', source: 'title' },
+    ], [node('power', 'PowerMonitorInput', on2)], [edge('w', 'power', 'display', 'r', 'display')])
+    expect(boardLinkSchema(page.nodes, page.edges).slots).toMatchObject([{ displayKind: 'powerMonitor', fields: [{ id: 'volts', kind: 'float', index: 0 }] }])
+    expect(page.sketch('board-root')).toMatch(/_wrLive_r\[0\] = _lnkUp\w* \? \(float\)\(.*\) : NAN;/)
+    // What the link does not carry is said, as on one board.
+    expect(page.cards().find(({ id }) => id === 'r-web-remote-live-unanswered')?.message).toContain('Song ("title")')
+    expect(page.cards().find(({ id }) => id === 'r-web-remote-live-unanswered')?.message).not.toContain('Volts')
+  })
+
+  it('carries a pattern with its place and count, and a clock whole', () => {
+    const player = linkedPage([{ id: 'which', type: 'Pattern Browser', label: 'Which' }],
+      [node('player', 'PatternMaster'), node('leds', 'MatrixOutput', { ...on2, width: 8, height: 8 })],
+      [edge('f', 'player', 'frame', 'leds', 'frame'), edge('w', 'player', 'display', 'r', 'display')])
+    expect(boardLinkSchema(player.nodes, player.edges).slots[0].fields?.map(({ id }) => id)).toEqual(['selection', 'patternIndex', 'patternCount'])
+    expect(player.sketch('board-root')).toMatch(/if \(_lnkUp\w* && .*>= 1\.0f\) _wrSetLive_r\(_wrLiveText_r_0, /)
+    const clock = linkedPage([{ id: 'time', type: 'Text', label: 'Time', source: 'time' }],
+      [node('module', 'RtcModule', on2), node('rtc', 'RTCInput', { timeSource: 'DS3231' })], [edge('w', 'rtc', 'display', 'r', 'display')])
+    expect(boardLinkSchema(clock.nodes, clock.edges).slots[0].fields).toEqual([{ id: 'dateTime', kind: 'datetime', index: 0 }])
+    expect(clock.sketch('board-root')).toMatch(/if \(_lnkUp\w*\) _wrSetLive_r\(_wrLiveText_r_0, _rtcClockText\(/)
+  })
+
+  it('reports a live type the link cannot carry', () => {
+    const heard = linkedPage([{ id: 'bars', type: 'Spectrum', label: 'Loud and quiet' }],
+      [node('mic', 'MicInput', on2)], [edge('w', 'mic', 'audio', 'r', 'widget:bars:value')])
+    expect(heard.cards().filter(({ severity, nodeIds }) => severity === 'error' && nodeIds.includes('r'))).toEqual([expect.objectContaining({
+      title: 'Audio cannot cross boards', edgeIds: ['w'],
+      message: expect.stringMatching(/^\S.* on Board 2 feeds Web Remote’s “Loud and quiet” on Board 1, and a board link carries only /),
+    })])
+    const text = 'Web Remote’s “Loud and quiet”'
+    expect(validateBoards(heard.nodes, heard.edges, targets, heard.displayDocuments).errors.some((error) => error.includes(text))).toBe(true)
+    for (const id of ['board-root', 'board-2']) {
+      expect(findDeployBlockingErrorsForBoard(heard.nodes, heard.edges, id, ESP32, heard.displayDocuments).some((error) => error.includes(text)), id).toBe(true)
+    }
+  })
+
+  it('names what reads an LED output on another board, which sends nothing', () => {
+    const page = linkedPage([{ id: 'lit', type: 'Status Indicator', label: 'Porch', source: 'lit' }],
+      [node('fill2', 'SolidColor'), node('porch', 'MatrixOutput', { ...on2, width: 8, height: 8 })],
+      [edge('f', 'fill2', 'frame', 'porch', 'frame'), edge('w', 'porch', 'display', 'r', 'display')])
+    expect(page.cards().filter(({ id }) => id.startsWith('cross-board'))).toEqual([expect.objectContaining({ severity: 'error',
+      title: 'Web Remote cannot show LED Matrix from another board',
+      message: 'Nothing the page reads from LED Matrix on Board 2 can cross to Board 1: Porch.',
+      fix: 'Run the Web Remote on Board 2, or set these items to take their value from the graph.' })])
   })
 })

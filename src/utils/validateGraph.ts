@@ -151,6 +151,7 @@ import {
   serialPartValidationIssues,
   stepValueValidationIssues,
   uartValidationIssues,
+  webRemoteNotServedId,
   webRemoteValidationIssues,
   wirelessUpdateValidationIssues,
 } from './partValidation'
@@ -2419,6 +2420,7 @@ export function buildGraphDiagnostics(
     // which names the one wire it needs; a second card would say it again.
     if (node.data.nodeType === 'StereoVuMeter'
       && (node.data.properties as Record<string, unknown>).enabled !== false) continue
+    if (diagnostics.some((issue) => issue.id === webRemoteNotServedId(node.id))) continue
     // A microphone is hidden on the canvas and reaches the graph through an
     // Audio node, so with none there is nothing to locate or wire — say what to add.
     if ((node.data.nodeType === 'MicInput' || node.data.nodeType === 'LineInput')

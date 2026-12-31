@@ -394,6 +394,12 @@ from it.
 - **Reply buffer.** With live values the reply is one `String` reserved for the longest the page can
   give, and numbers print without `%f` or a temporary `String`. The longest is 6 characters for a
   text byte, so text costs most: 381 characters for each Text, Marquee or Text Entry, 41 for each number.
+  `webRemoteLiveReplyChars` works it out for the sketch and for the check below.
+- **Checks before a build** (`webRemoteValidationIssues`). Errors: more than 16 live items or one
+  Spectrum, counted from the page and from the saved `phoneLive` list, and, until shows and players
+  send live values, any fed live item in one of those builds. Warnings: a bound item its source cannot
+  answer, a designed page with no wire (the sketch leaves it out), and on an ESP8266 a reply that
+  could pass 8 KB. A page of live items alone still needs an LED output.
 - **Network.** A `usesNetwork` user: one connection, joined as the Board. The server and mDNS
   (`<hostname>.local`, sanitised by `webRemoteMdnsName`) start the first time `_netConnected()` is
   true; a wired link on an ESP32 serves the page too.

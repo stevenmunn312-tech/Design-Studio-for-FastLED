@@ -31,7 +31,10 @@ import {
   type BoardPartition,
   type CrossBoardIssue,
 } from '../build/boardPartition'
-import { BOARD_LINK_OUT_NODE_TYPE, isNetworkEndpointNodeType } from '../build/boardLinks'
+import { BOARD_LINK_OUT_NODE_TYPE, isNetworkEndpointNodeType, outputPortDataType } from '../build/boardLinks'
+import { parseDisplayWidgetPortId } from '../state/displays/displayRegistry'
+import { namedDesign } from '../state/displays/mountedDisplays'
+import { WEB_REMOTE_NODE_TYPE } from '../state/peripherals/webRemote'
 import { boardLinkFindings } from './boardLinkValidation'
 import { fqbnHasWifi } from '../state/peripherals/networkCapability'
 import { wiredNetworkIn } from '../state/peripherals/ethernetModule'
@@ -178,7 +181,7 @@ export function validateBoards(
       warnings: result.warnings.filter((message) => !saidOfSyncingBoard(run, message)),
     })
   }
-  const findings = multiBoardFindings(nodes, edges, boardedRuns(runs))
+  const findings = multiBoardFindings(nodes, edges, boardedRuns(runs), displayDocuments)
   return {
     errors: [
       ...mergeMessages(runs, (run) => results.get(run)!.errors),
@@ -255,7 +258,7 @@ export function buildBoardDiagnostics(
     (boards > 1 || PROJECT_WIDE_IDS.has(issue.id) || BOARD_PREFIX.test(issue.title)
       ? issue
       : { ...issue, title: `${label}: ${issue.title}` }))
-  return [...diagnostics, ...multiBoardFindings(nodes, edges, boardedRuns(runs))]
+  return [...diagnostics, ...multiBoardFindings(nodes, edges, boardedRuns(runs), rest.displayDocuments)]
 }
 
 /**
@@ -283,7 +286,7 @@ export function buildDiagnosticsForBoard(
     ...rest, selectedFqbn: run.fqbn, capabilityNodes: run.partition.nodes,
   }).filter((issue) => !saidOfSyncingBoard(run, issue)
     && (issue.id !== 'graph-empty' && issue.id !== 'missing-MatrixOutput' || (projectIsEmpty(nodes) && run === boarded[0])))
-  return [...own, ...multiBoardFindings(nodes, edges, boarded, run.board.id)]
+  return [...own, ...multiBoardFindings(nodes, edges, boarded, rest.displayDocuments, run.board.id)]
 }
 
 /** What makes two boards' diagnostics one finding: the same id, saying the same thing of the same nodes. */
@@ -319,7 +322,7 @@ export function findDeployBlockingErrorsForBoard(
     fqbn: board.id === id ? fqbn : '',
   }))
   const run = runs.find((entry) => entry.board.id === id)!
-  const own = multiBoardFindings(nodes, edges, runs, id)
+  const own = multiBoardFindings(nodes, edges, runs, displayDocuments, id)
     .filter((issue) => issue.severity === 'error')
     .map(multiBoardIssueMessage)
   return [...errors.filter((message) => !saidOfSyncingBoard(run, message)), ...own]
@@ -357,6 +360,7 @@ function multiBoardFindings(
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
   runs: BoardedRun[],
+  displayDocuments: DisplayDocumentRegistry = {},
   onlyBoardId?: string,
 ): GraphDiagnostic[] {
   if (runs.length < 2) return []
@@ -369,12 +373,13 @@ function multiBoardFindings(
     const source = byId.get(wire.sourceNodeId)
     const target = byId.get(wire.targetNodeId)
     if (!source || !target) continue
-    const edgeIds = edges
-      .filter((edge) => edge.source === wire.sourceNodeId && edge.target === wire.targetNodeId)
-      .map((edge) => edge.id)
+    const between = edges.filter((edge) => edge.source === wire.sourceNodeId && edge.target === wire.targetNodeId)
+    const edgeIds = between.map((edge) => edge.id)
+    const readers = target.data.nodeType === WEB_REMOTE_NODE_TYPE
+      ? pageReaders(wire, source, target, between, displayDocuments) : []
     issues.push({
       id: `cross-board-${wire.sourceNodeId}-${wire.targetNodeId}`, severity: 'error', category: 'connection',
-      ...crossBoardCopy(wire, source, target, labelOf),
+      ...crossBoardCopy(wire, source, target, labelOf, readers),
       nodeIds: [source.id, target.id], ...(edgeIds.length ? { edgeIds } : {}), nodeLabel: nodeLabel(source),
     })
   }
@@ -460,6 +465,22 @@ const UNCARRIED_TYPE_TITLES: Record<string, string> = {
   dmx: 'DMX',
 }
 
+/** The items of a Web Remote's page that read this wire, by the names they have in its design. */
+function pageReaders(
+  wire: CrossBoardIssue,
+  source: StudioNode,
+  remote: StudioNode,
+  between: readonly StudioEdge[],
+  displayDocuments: DisplayDocumentRegistry,
+): string[] {
+  const widgets = namedDesign(remote, displayDocuments)?.widgets ?? []
+  const reads = wire.dataType === 'display'
+    ? new Set(Object.keys((properties(remote).widgetSources ?? {}) as Record<string, unknown>))
+    : new Set(between.filter((edge) => wire.dataType === null || outputPortDataType(source, edge.sourceHandle) === wire.dataType)
+      .map((edge) => parseDisplayWidgetPortId(edge.targetHandle ?? '')?.widgetId))
+  return widgets.filter((widget) => reads.has(widget.id)).map((widget) => widget.label || widget.id)
+}
+
 /**
  * The cross-board card's words: the type that cannot cross in the title, and
  * a fix that names what to move where. The partition walks a wire back to its
@@ -473,11 +494,21 @@ function crossBoardCopy(
   source: StudioNode,
   target: StudioNode,
   labelOf: (boardId: string) => string,
+  /** The items of the target's phone page the wire is for, when it is a Web Remote. */
+  readers: readonly string[],
 ): Pick<GraphDiagnostic, 'title' | 'message' | 'fix'> {
   const from = labelOf(wire.sourceBoardId)
   const to = labelOf(wire.targetBoardId)
   const sourceName = nodeLabel(source)
-  const targetName = nodeLabel(target)
+  const ownName = nodeLabel(target)
+  if (wire.dataType === 'display' && readers.length > 0) {
+    return {
+      title: `${ownName} cannot show ${sourceName} from another board`,
+      message: `Nothing the page reads from ${sourceName} on ${from} can cross to ${to}: ${readers.join(', ')}.`,
+      fix: `Run the ${ownName} on ${from}, or set these items to take their value from the graph.`,
+    }
+  }
+  const targetName = readers.length > 0 ? `${ownName}’s ${readers.map((name) => `“${name}”`).join(', ')}` : ownName
   if (wire.dataType === null) {
     // A value a link could carry, from a node that takes wires no link
     // carries from more than one board, so no one board can compute it.
@@ -512,6 +543,8 @@ function crossBoardCopy(
       ? `Run the ${sourceName} on ${to}.`
       : isBoardAttachedNodeType(targetType)
         ? `Put the ${targetName} on ${from}.`
+        : targetType === WEB_REMOTE_NODE_TYPE
+          ? `Run the ${ownName} on ${from}.`
         : `Give ${to} its own ${sourceName}, or compute ${targetName} on ${from}.`
   return {
     title: `${UNCARRIED_TYPE_TITLES[wire.dataType] ?? `A ${wire.dataType} wire`} cannot cross boards`,
