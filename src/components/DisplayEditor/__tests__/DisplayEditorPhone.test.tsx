@@ -124,10 +124,27 @@ describe('DisplayEditor on a phone page', () => {
     expect(connected.getByRole('button', { name: 'Place On on the screen' }).textContent).toContain('Not connected')
     click(view, 'Add screen')
     click(view, 'Place Level on the screen')
-    expect(widget('level')).toMatchObject({ screenId: page().screens![1].id, bounds: { x: 0, y: 0 } })
+    expect(widget('level')).toMatchObject({ screenId: page().screens![1].id, bounds: { x: 16, y: 16 } })
     const connections = within(view.getByRole('list', { name: 'Connections' }))
     expect(connections.getByText(/^to Juggle/)).toBeTruthy()
     expect(wires()).toEqual(['remote:level'])
+  })
+
+  it('places a control named and phone sized, as one undo step', () => {
+    const view = open()
+    click(view, 'Place Level on the screen')
+    expect(widget('level')).toMatchObject({ bounds: { width: 328, height: 72 }, properties: { showLabel: true } })
+    undo()
+    expect(widget('level')!.bounds).toBeUndefined()
+    expect(widget('level')!.properties.showLabel).toBeUndefined()
+  })
+
+  it('adds a themed icon key square, with no caption', () => {
+    const view = open()
+    fireEvent.click(within(view.getByRole('region', { name: 'Custom button icons' })).getAllByRole('button')[0])
+    const added = page().widgets.at(-1)!
+    expect(added).toMatchObject({ bounds: { x: 16, y: 16, width: 72, height: 72 }, properties: { presentation: 'icon' } })
+    expect(added.properties.showLabel).toBeUndefined()
   })
 
   it('draws a control where the page starts it', () => {

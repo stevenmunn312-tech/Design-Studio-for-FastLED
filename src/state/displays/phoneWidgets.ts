@@ -8,10 +8,52 @@ import {
   uniqueControlId,
   type WebRemoteControl,
 } from '../peripherals/webRemote'
-import type { DisplayWidget, DisplayWidgetProperty } from './displayDocument'
+import type { DisplayWidget, DisplayWidgetProperty, DisplayWidgetType } from './displayDocument'
 
 /** The page's canvas, in CSS pixels. `foldGuide` is where a small phone starts to scroll. */
 export const PHONE_CANVAS = { width: 360, height: 640, maxHeight: 1024, grid: 8, foldGuide: 568 } as const
+
+/** Clear space between the page's edges and a widget added or placed on it. */
+export const PHONE_PAGE_MARGIN = 16
+
+/**
+ * The size a control starts at on a phone page, in CSS pixels. A themed icon
+ * key is square at `iconKey`. Widgets not listed keep their registry size.
+ */
+export const PHONE_START_SIZES: Readonly<{
+  controls: Partial<Record<DisplayWidgetType, { width: number; height: number }>>
+  iconKey: { width: number; height: number }
+}> = {
+  controls: {
+    Button: { width: 160, height: 56 },
+    Toggle: { width: 160, height: 96 },
+    Slider: { width: 328, height: 72 },
+    Dial: { width: 160, height: 160 },
+    // Half width, so one of each control fits a 640 px screen.
+    'Step Control': { width: 160, height: 72 },
+    'Choice Strip': { width: 328, height: 72 },
+    'Colour Picker': { width: 328, height: 72 },
+    'Text Entry': { width: 328, height: 72 },
+  },
+  iconKey: { width: 72, height: 72 },
+}
+
+/**
+ * How a widget arrives on a phone page: the size a control starts at, and its
+ * name shown unless the user already chose. A Button's face names it, and a
+ * themed icon key is its icon alone.
+ */
+export function phoneStartWidget(widget: Pick<DisplayWidget, 'type' | 'properties'>): {
+  size?: { width: number; height: number }
+  properties: Record<string, DisplayWidgetProperty>
+} {
+  const { type, properties } = widget
+  const size = PHONE_START_SIZES.controls[type]
+  if (!size) return { properties }
+  if (properties.presentation === 'icon' && properties.assetId) return { size: PHONE_START_SIZES.iconKey, properties }
+  if (type === 'Button' || properties.showLabel !== undefined) return { size, properties }
+  return { size, properties: { ...properties, showLabel: true } }
+}
 
 /** A page height on the grid, from the default to the maximum; anything else is the default. */
 export function phoneCanvasHeight(value: unknown): number {

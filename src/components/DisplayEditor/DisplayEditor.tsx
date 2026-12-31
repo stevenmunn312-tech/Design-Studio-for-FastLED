@@ -543,16 +543,12 @@ export default function DisplayEditor() {
       ? 'Toggle'
       : 'Button'
     if (!roomFor([{ type, properties: {} }])) return
-    const next = addDisplayWidget(document, type, currentScreenId)
+    const next = addDisplayWidget(document, type, currentScreenId, { assetId: asset.id, presentation: 'icon' })
     const widget = next.widgets.at(-1)!
     const label = CONTROL_LABELS[iconName] ?? iconName
     const configured: DisplayDocument = {
       ...next,
-      widgets: [...next.widgets.slice(0, -1), {
-        ...widget,
-        label,
-        properties: { ...widget.properties, assetId: asset.id, presentation: 'icon' },
-      }],
+      widgets: [...next.widgets.slice(0, -1), { ...widget, label }],
     }
     const added = configured.widgets.at(-1)!
     commit(configured, added.bounds

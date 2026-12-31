@@ -39,6 +39,7 @@ import {
 } from './displayRegistry'
 import { DISPLAY_WIDGET_TEXT_INSET_PX, displayWidgetTextTokens, resolveDisplayThemeTokens } from './displayTheme'
 import { displayContainerInnerBounds } from './displayContainerClip'
+import { PHONE_PAGE_MARGIN, phoneStartWidget } from './phoneWidgets'
 import { canonicalDisplayTemplateBounds } from './displayTemplates'
 import { displayPxToMm, type DisplayDensityLimits } from './displayDensity'
 import { displayWidgetTextSizes } from './customDisplayResources'
@@ -333,12 +334,17 @@ export function constrainDisplayWidgetBounds(
   }
 }
 
-function firstAvailableBounds(document: DisplayDocument, type: DisplayWidgetType, screenId: string): DisplayBounds {
-  const initial = defaultDisplayWidgetBounds(type, document.gridSize, document.gridSize)
-  const candidate = constrainDisplayWidgetBounds(document, type, initial)
+/** The first free place for these bounds on a screen, `margin` in from its edges. */
+function freeBounds(
+  document: DisplayDocument,
+  type: DisplayWidgetType,
+  screenId: string,
+  candidate: DisplayBounds,
+  margin: number,
+): DisplayBounds | null {
   const step = Math.max(1, document.gridSize)
-  for (let y = 0; y <= document.designSize.height - candidate.height; y += step) {
-    for (let x = 0; x <= document.designSize.width - candidate.width; x += step) {
+  for (let y = margin; y <= document.designSize.height - margin - candidate.height; y += step) {
+    for (let x = margin; x <= document.designSize.width - margin - candidate.width; x += step) {
       const at = { ...candidate, x, y }
       const placed: PlacedWidget = { type, bounds: at }
       const blocked = screenWidgets(document, screenId).some((widget) => (
@@ -347,7 +353,33 @@ function firstAvailableBounds(document: DisplayDocument, type: DisplayWidgetType
       if (!blocked) return at
     }
   }
-  return candidate
+  return null
+}
+
+/**
+ * Where a new widget lands. A phone page first tries inside its margin, at
+ * `phoneSize` when the widget has one. Everything else, and a page with no such
+ * room, takes the registry size anywhere it is free.
+ */
+function firstAvailableBounds(
+  document: DisplayDocument,
+  type: DisplayWidgetType,
+  screenId: string,
+  phoneSize?: { width: number; height: number },
+): DisplayBounds {
+  const initial = defaultDisplayWidgetBounds(type, document.gridSize, document.gridSize)
+  const candidate = constrainDisplayWidgetBounds(document, type, initial)
+  if (document.surface === 'phone') {
+    // An icon key never starts below the registry's size.
+    const wanted = phoneSize ? constrainDisplayWidgetBounds(document, type, {
+      ...initial,
+      width: Math.max(initial.width, phoneSize.width),
+      height: Math.max(initial.height, phoneSize.height),
+    }) : candidate
+    const inside = freeBounds(document, type, screenId, wanted, PHONE_PAGE_MARGIN)
+    if (inside) return inside
+  }
+  return freeBounds(document, type, screenId, candidate, 0) ?? candidate
 }
 
 /**
@@ -379,17 +411,21 @@ export function addDisplayWidget(
   document: DisplayDocument,
   type: DisplayWidgetType,
   screenId?: string,
+  /** Set over the type's defaults, before the widget is sized. */
+  properties?: DisplayWidget['properties'],
 ): DisplayDocument {
   if (displayWidgetRoom(document) < 1) return document
   const definition = DISPLAY_WIDGET_LIBRARY[type]
   const screen = editingScreenId(document, screenId)
+  const own = { ...defaultDisplayWidgetProperties(type), ...properties }
+  const phone = document.surface === 'phone' ? phoneStartWidget({ type, properties: own }) : null
   const widget: DisplayWidget = {
     id: nextDisplayWidgetId(document, type),
     type,
     label: definition.label,
-    bounds: firstAvailableBounds(document, type, screen),
+    bounds: firstAvailableBounds(document, type, screen, phone?.size),
     screenId: screen,
-    properties: defaultDisplayWidgetProperties(type),
+    properties: phone?.properties ?? own,
   }
   return { ...document, widgets: [...document.widgets, widget] }
 }
@@ -407,11 +443,14 @@ export function placeDisplayWidget(document: DisplayDocument, widgetId: string, 
   const widget = document.widgets.find((entry) => entry.id === widgetId)
   if (!widget || isPlacedWidget(widget)) return document
   const screen = editingScreenId(document, screenId)
-  const bounds = firstAvailableBounds(document, widget.type, screen)
+  const phone = document.surface === 'phone' ? phoneStartWidget(widget) : null
+  const bounds = firstAvailableBounds(document, widget.type, screen, phone?.size)
   return {
     ...document,
     widgets: document.widgets.map((entry) => (
-      entry.id === widgetId ? { ...entry, bounds, screenId: screen } : entry
+      entry.id === widgetId
+        ? { ...entry, ...(phone ? { properties: phone.properties } : {}), bounds, screenId: screen }
+        : entry
     )),
   }
 }
