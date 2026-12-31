@@ -260,21 +260,23 @@ function portSentence(port: DisplayWidgetPortRole): string {
 
 /**
  * A phone control's label. The page stores it trimmed, and a blank one as its
- * type and number, so the field keeps what is being typed until it is left.
+ * type and number, so what is being typed is kept here alone, until the field
+ * is left or the design changes some other way, as Undo changes it.
  */
-function PhoneLabelField({ label, onLabel, onLeave }: {
+function PhoneLabelField({ label, document, onLabel }: {
   label: string
-  onLabel: (label: string) => void
-  /** Show what was stored: a default label put back changes nothing in the store. */
-  onLeave: () => void
+  document: DisplayDocument
+  /** Stores the label, and returns the design as stored. */
+  onLabel: (label: string) => DisplayDocument
 }) {
-  const [typed, setTyped] = useState<string | null>(null)
+  const [typed, setTyped] = useState<{ text: string; document: DisplayDocument } | null>(null)
+  if (typed && typed.document !== document) setTyped(null)
   return (
     <input
-      value={typed ?? label}
+      value={typed?.document === document ? typed.text : label}
       maxLength={WEB_REMOTE_LABEL_MAX}
-      onChange={(event) => { setTyped(event.target.value); onLabel(event.target.value) }}
-      onBlur={() => { setTyped(null); onLeave() }}
+      onChange={(event) => setTyped({ text: event.target.value, document: onLabel(event.target.value) })}
+      onBlur={() => setTyped(null)}
     />
   )
 }
@@ -461,24 +463,14 @@ export default function DisplayEditor() {
   // The pixels this view draws and edits: the screen being drawn, only.
   const onScreen = screenWidgets(document, currentScreenId)
 
-  /*
-   * Leaving a label field by pressing a widget blurs it after the gesture has
-   * begun, so the gesture starts again from the stored design too: its draft
-   * is what a press or a move puts back.
-   */
-  const resetDraft = () => {
-    const stored = useGraphStore.getState().displayDocuments[displayId]
-    if (!stored) return
-    if (gesture.current) gesture.current.document = stored
+  /** Store an edit. The draft takes it as stored, so it never holds what the store does not. */
+  const commit = (next: DisplayDocument, message?: string) => {
+    setDisplayDocument(next)
+    const stored = useGraphStore.getState().displayDocuments[next.displayId] ?? next
     draftRef.current = stored
     setDraft(stored)
-  }
-
-  const commit = (next: DisplayDocument, message?: string) => {
-    draftRef.current = next
-    setDraft(next)
-    setDisplayDocument(next)
     if (message) setAnnouncement(message)
+    return stored
   }
 
   /** Say why nothing happened. A phone page shows the reason as well as announcing it. */
@@ -1661,7 +1653,7 @@ export default function DisplayEditor() {
               <h3 id="display-inspector-appearance">Appearance</h3>
               <p className={styles.sectionHint}>How it looks on the screen. Nothing here changes what it is connected to.</p>
               <label>Label{isPhone
-                ? <PhoneLabelField key={selected.id} label={selected.label} onLeave={resetDraft} onLabel={(label) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label })))} />
+                ? <PhoneLabelField key={selected.id} label={selected.label} document={document} onLabel={(label) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label })))} />
                 : <input value={selected.label} maxLength={80} onChange={(event) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label: event.target.value })))} />}</label>
               <label className={styles.check}>
                 <input

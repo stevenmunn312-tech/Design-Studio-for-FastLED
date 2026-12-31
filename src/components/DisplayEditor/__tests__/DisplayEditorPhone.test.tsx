@@ -449,42 +449,111 @@ describe('DisplayEditor on a phone page', () => {
     expect(wires()).toEqual(['remote:level'])
   })
 
-  /** Clear a default label, then press the mouse on its widget, which takes the focus. */
-  function leaveClearedLabelByPressing() {
-    HTMLElement.prototype.setPointerCapture = () => {}
-    const view = open([{ ...LEVEL, label: 'Slider 1' }])
-    click(view, 'Place Slider 1 on the screen')
-    flush()
-    const field = view.getByLabelText('Label') as HTMLInputElement
-    act(() => { field.focus() })
-    fireEvent.change(field, { target: { value: '' } })
-    const target = view.getByRole('button', { name: /^Slider, \. Position/ })
+  /** Press the mouse as a browser does: the handlers first, then focus moves to what was pressed. */
+  function press(target: HTMLElement, moveTo?: number) {
     fireEvent.pointerDown(target, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
-    fireEvent.blur(field)
-    const expectStoredLabel = () => {
-      expect(field.value).toBe('Slider 1')
-      expect(view.getByRole('button', { name: /^Slider, Slider 1\. Position/ })).toBeTruthy()
-      expect(widget('level')!.label).toBe('Slider 1')
-    }
-    return { view, target, expectStoredLabel }
+    // A field the press already removed has no blur to give.
+    act(() => {
+      if (target.tagName === 'BUTTON') target.focus()
+      else (document.activeElement as HTMLElement).blur()
+    })
+    if (moveTo !== undefined) fireEvent.pointerMove(target, { pointerId: 1, clientX: 10, clientY: moveTo })
+    fireEvent.pointerUp(target, { button: 0, pointerId: 1, clientX: 10, clientY: moveTo ?? 10 })
+    flush()
   }
 
-  it('shows the stored label when a cleared field is left by pressing a widget', () => {
-    const { target, expectStoredLabel } = leaveClearedLabelByPressing()
+  const onCanvas = (view: RenderResult, label: string) => (
+    view.getByRole('button', { name: new RegExp(`^(Slider|Toggle), ${label}\\. Position`) }))
+  const labelField = (view: RenderResult) => view.getByLabelText('Label') as HTMLInputElement
+
+  /** Both controls placed, Level selected and its label field focused and emptied. */
+  function clearLabel(label = 'Slider 1') {
+    HTMLElement.prototype.setPointerCapture = () => {}
+    const view = open([{ ...LEVEL, label }, ON])
+    click(view, `Place ${label} on the screen`)
+    flush()
+    click(view, 'Place On on the screen')
+    flush()
+    press(onCanvas(view, label))
+    act(() => { labelField(view).focus() })
+    fireEvent.change(labelField(view), { target: { value: '' } })
+    flush()
+    expect(labelField(view).value).toBe('')
+    return view
+  }
+
+  /** The canvas, the store and, once Level is selected again, the inspector all say this. */
+  function expectLabel(view: RenderResult, label = 'Slider 1') {
+    expect(widget('level')!.label).toBe(label)
+    press(onCanvas(view, label))
+    expect(labelField(view).value).toBe(label)
+  }
+
+  it('shows the stored label after pressing the same widget', () => {
+    const view = clearLabel()
     const before = page()
-    fireEvent.pointerUp(target, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
-    expectStoredLabel()
+    press(onCanvas(view, 'Slider 1'))
     expect(page()).toBe(before)
+    expectLabel(view)
   })
 
-  it('keeps the stored label when that press moves the widget', () => {
-    const { target, expectStoredLabel } = leaveClearedLabelByPressing()
-    const { y } = widget('level')!.bounds!
-    fireEvent.pointerMove(target, { pointerId: 1, clientX: 10, clientY: 200 })
-    expect(target.getAttribute('aria-label')).toContain('Slider 1.')
-    fireEvent.pointerUp(target, { button: 0, pointerId: 1, clientX: 10, clientY: 200 })
-    expect(widget('level')!.bounds!.y).toBeGreaterThan(y)
-    expectStoredLabel()
+  it('shows the stored label after pressing another widget', () => {
+    const view = clearLabel()
+    const before = page()
+    press(onCanvas(view, 'On'))
+    expect(page()).toBe(before)
+    expectLabel(view)
+  })
+
+  it('does not write the blank label back when another widget is moved', () => {
+    const view = clearLabel()
+    const { y } = widget('on')!.bounds!
+    press(onCanvas(view, 'On'), 200)
+    expect(widget('on')!.bounds!.y).toBeGreaterThan(y)
+    expectLabel(view)
+  })
+
+  it('shows the stored label after pressing the empty canvas', () => {
+    const view = clearLabel()
+    press(view.getByTestId('display-screen'))
+    expectLabel(view)
+  })
+
+  it('shows the stored label after another screen is opened', () => {
+    const view = clearLabel()
+    const open = (name: string) => {
+      const tab = view.getByRole('tab', { name })
+      act(() => { tab.focus() })
+      fireEvent.click(tab)
+      flush()
+    }
+    click(view, 'Add screen')
+    open('Main')
+    press(onCanvas(view, 'Slider 1'))
+    act(() => { labelField(view).focus() })
+    fireEvent.change(labelField(view), { target: { value: '' } })
+    open(page().screens![1].name)
+    open('Main')
+    expectLabel(view)
+  })
+
+  it('shows the label an undo brings back while the field is focused and blank', () => {
+    const view = clearLabel('Warm')
+    expect(widget('level')!.label).toBe('Slider 1')
+    act(() => { useGraphStore.temporal.getState().undo() })
+    flush()
+    expect(labelField(view).value).toBe('Warm')
+    expect(onCanvas(view, 'Warm')).toBeTruthy()
+    expect(widget('level')!.label).toBe('Warm')
+  })
+
+  it('keeps a trailing space in the field only, and shows the stored label on leaving', () => {
+    const view = clearLabel()
+    fireEvent.change(labelField(view), { target: { value: 'Warm ' } })
+    expect(labelField(view).value).toBe('Warm ')
+    expect(onCanvas(view, 'Warm')).toBeTruthy()
+    press(onCanvas(view, 'On'))
+    expectLabel(view, 'Warm')
   })
 
   it('drops the shown refusal when another screen is opened', () => {
