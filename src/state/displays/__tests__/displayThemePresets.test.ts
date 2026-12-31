@@ -4,6 +4,7 @@ import {
   applyDisplayThemePreset,
   displayThemeBackgroundFor,
   displayThemePreset,
+  phoneBackgroundAssetId,
 } from '../displayThemePresets'
 import { DEFAULT_DISPLAY_THEME } from '../displayDocument'
 import { resolveDisplayThemeTokens } from '../displayTheme'
@@ -63,6 +64,13 @@ describe('pack theme presets', () => {
     for (const id of [landscape, portrait, square]) {
       expect(displayAsset(id!)).toMatchObject({ category: 'background' })
     }
+  })
+
+  it('gives a phone page the portrait background of every theme', () => {
+    for (const { id } of DISPLAY_THEME_PRESETS) {
+      expect(displayAsset(phoneBackgroundAssetId(id)!), id).toMatchObject({ category: 'background', width: 240, height: 320 })
+    }
+    expect(phoneBackgroundAssetId('theme:not-installed')).toBeNull()
   })
 
   it('agrees with the studio about how far apart a finger needs targets', () => {

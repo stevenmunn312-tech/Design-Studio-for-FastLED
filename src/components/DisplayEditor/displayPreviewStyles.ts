@@ -5,7 +5,9 @@ import { displayAsset, displayAssetUrl } from '../../state/displays/displayAsset
 import { resolveDisplayThemeTokens, type DisplayBackgroundTokens } from '../../state/displays/displayTheme'
 import { DISPLAY_CONTROL_TRACK_PX, type DisplayWidgetState } from '../../state/displays/displayRegistry'
 
-export function displayBackgroundStyle(background: DisplayBackgroundTokens): CSSProperties {
+/** `cover` keeps a picture's shape and fills the canvas with it, as a phone page
+ * does; a panel's picture is made at the panel's own size. */
+export function displayBackgroundStyle(background: DisplayBackgroundTokens, cover = false): CSSProperties {
   if (background.kind === 'gradient') {
     return {
       background: `linear-gradient(${background.direction === 'vertical' ? '180deg' : '90deg'}, ${background.startColor}, ${background.endColor})`,
@@ -17,7 +19,8 @@ export function displayBackgroundStyle(background: DisplayBackgroundTokens): CSS
       ? {
         backgroundColor: background.fallbackColor,
         backgroundImage: `url("${displayAssetUrl(asset)}")`,
-        backgroundSize: '100% 100%',
+        backgroundSize: cover ? 'cover' : '100% 100%',
+        ...(cover ? { backgroundPosition: 'center' } : {}),
         backgroundRepeat: 'no-repeat',
       }
       : { backgroundColor: background.fallbackColor }

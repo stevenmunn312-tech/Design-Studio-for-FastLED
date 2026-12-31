@@ -68,6 +68,16 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   step keeps the page it recorded across a visit to a designer or group. When
   the visit changed the page, its layout and edits stay and the step only adds
   or removes controls (`rebasedDocuments`, `carryPhoneControls`).
+- **The designer draws both surfaces.** `DisplayEditor` reads `isPhone` off the
+  document and the page's owner from `phoneRemoteFor`. Without a mounted panel
+  the density limits, round glass, Enabled and source fields are already empty;
+  templates, orientation, Try it live, Grid, Reads and the LVGL pool warning are
+  hidden by `isPhone`. `displayLayoutIssues` drops the panel limits, round glass
+  and glyph check itself for `surface: 'phone'` and keeps the touch rules. Every
+  add asks `addRefusal` in the editor. `phoneWidgetGroup` groups the palette.
+  `DisplayWidgetPreview`'s `phone` flag draws in `--font-phone` with no
+  `displayPanelText`. A page's label is stored trimmed, so its field keeps the
+  typed text until it is left.
 - **Page designs stay in the main graph.** `createGroup` leaves a designed
   remote behind as it leaves hardware, and `splitGroupSelection` reports it.
   Anything putting nodes into a group or a shared pattern (paste, pattern
@@ -93,8 +103,8 @@ Record new patterns for this area here, not in `CLAUDE.md`.
   is the one answer to what a control takes from its target, shared by
   `specFor`, `withAdoptedDisplayControl` and `placeTouchControlIn`.
   `writeTouchControlValue` turns a colour into a picker hue.
-  `displayControlEdges` is the one panel->Touch->edge walk (shared with
-  `displayWidgetTargetRangeRepair`); a widget whose `out` drives two edges is
+  `displayControlEdges` is the one panel->Touch->edge walk, and Web
+  Remote->edge for a page (shared with `displayWidgetTargetRangeRepair`); a widget whose `out` drives two edges is
   dropped rather than captioned arbitrarily, so ask `displayControlWires`, not
   it, whether a control is wired. A build seeds each wired control from the
   property of its first wire, in edge order, that holds a value

@@ -483,6 +483,8 @@
   --font-ui: var(--font-body);
   --font-code: 'JetBrains Mono', monospace;
   --font-panel: 'Montserrat', sans-serif;
+  /* A Web Remote page is drawn in the phone's own font. */
+  --font-phone: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --fs-display: 20px;
   --fs-body: 14px;
   --fs-code: 13px;

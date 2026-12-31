@@ -96,10 +96,16 @@ import {
   applyDisplayThemePreset,
   displayThemeBackgroundFor,
   displayThemePreset,
+  phoneBackgroundAssetId,
 } from '../../state/displays/displayThemePresets'
 import {
+  isPhoneDocument, PHONE_CANVAS, PHONE_TEXT_MAX, phoneControlRefusal, phoneWidgetGroup, resizePhoneDocument,
+} from '../../state/displays/phoneDocument'
+import { nodeDisplayLabel } from '../../state/nodeLibrary'
+import { parseWebRemotePortId, WEB_REMOTE_LABEL_MAX } from '../../state/peripherals/webRemote'
+import {
   documentDisplaySourceKind, documentDisplaySourceLabel, mountedPanelGeometry, panelsNamingDocument,
-  panelsShowingDocument,
+  panelsShowingDocument, phoneRemoteFor,
 } from '../../state/displays/mountedDisplays'
 import { displayWidgetTargetRangeRepair } from '../../state/displays/displayControlRangeRepair'
 import { displayDensityLimits, displayPxToMm } from '../../state/displays/displayDensity'
@@ -117,6 +123,7 @@ import {
 import { DISPLAY_SOURCE_FROM_GRAPH } from '../../state/displays/displaySourceFields'
 import { useUiStore } from '../../state/uiStore'
 import DisplayWidgetPreview from './DisplayWidgetPreview'
+import { PhoneCanvasControls, PhoneFoldGuide } from './PhoneCanvasControls'
 import ClampedNumberInput from '../Canvas/ClampedNumberInput'
 import { boundsFieldRange, propertyFieldRange } from './inspectorRanges'
 import {
@@ -171,6 +178,12 @@ function validationAnnouncement(issues: readonly DisplayLayoutIssue[]): string {
   return `${issues.length} layout ${issues.length === 1 ? 'issue' : 'issues'}. ${issues.map((issue) => issue.message).join(' ')}`
 }
 
+/** A widget's ports. A phone page's controls only send, and nothing on it takes a wire in. */
+function listedPortRoles(document: DisplayDocument, type: DisplayWidgetType): readonly DisplayWidgetPortRole[] {
+  const ports = DISPLAY_WIDGET_LIBRARY[type].portRoles
+  return isPhoneDocument(document) ? ports.filter((port) => port.role === 'out') : ports
+}
+
 function widgetAnnouncement(
   document: DisplayDocument,
   widgetId: string | null,
@@ -178,7 +191,7 @@ function widgetAnnouncement(
 ): string {
   const widget = document.widgets.find((entry) => entry.id === widgetId)
   if (!widget) return 'No widget selected.'
-  const ports = DISPLAY_WIDGET_LIBRARY[widget.type].portRoles
+  const ports = listedPortRoles(document, widget.type)
     .map((port) => `${port.direction} ${port.dataType} ${port.role}`)
     .join(', ')
   // A connected widget has no position to read out until it is placed.
@@ -238,6 +251,22 @@ function portSentence(port: DisplayWidgetPortRole): string {
   return `Shows ${what}`
 }
 
+/**
+ * A phone control's label. The page stores it trimmed, and a blank one as its
+ * type and number, so the field keeps what is being typed until it is left.
+ */
+function PhoneLabelField({ label, onLabel }: { label: string; onLabel: (label: string) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  return (
+    <input
+      value={typed ?? label}
+      maxLength={WEB_REMOTE_LABEL_MAX}
+      onChange={(event) => { setTyped(event.target.value); onLabel(event.target.value) }}
+      onBlur={() => setTyped(null)}
+    />
+  )
+}
+
 export default function DisplayEditor() {
   const view = useUiStore((state) => state.designWorkspaceView)
   const fitViewRequest = useUiStore((state) => state.fitViewRequest)
@@ -257,6 +286,14 @@ export default function DisplayEditor() {
   const mountedPanel = useGraphStore((state) => (displayId
     ? panelsShowingDocument(displayId, rootGraphNodes(state))[0]
     : undefined))
+  // The Web Remote whose phone page this is. A page has no panel, so everything
+  // that asks for glass above and below finds none.
+  const phoneRemote = useGraphStore((state) => phoneRemoteFor(displayId, rootGraphNodes(state)))
+  const isPhone = isPhoneDocument(persisted)
+  const owner = isPhone ? phoneRemote : mountedPanel
+  const ownerLabel = isPhone && phoneRemote
+    ? nodeDisplayLabel(phoneRemote.data.nodeType, phoneRemote.data.properties, phoneRemote.data.label)
+    : String(owner?.data.label ?? (isPhone ? 'Web Remote' : 'TFT Display'))
   // The panel's Enabled state, said in the header: the property is on the
   // node, and a design edited for a panel that is switched off, or wired to a
   // control, should say so where the design is.
@@ -361,7 +398,7 @@ export default function DisplayEditor() {
   const liveText = useMemo(() => (document ? displayLiveTextWidgets(document, panelInputHandles.split('\n')) : new Set<string>()), [document, panelInputHandles])
   const issues = useMemo(() => document ? displayLayoutIssues(document, 'touch-tft', densityLimits, roundGlass, liveText) : [], [document, densityLimits, roundGlass, liveText])
   // The screen library's fixed pool, as this design alone would fill it.
-  const poolWarning = useMemo(() => document ? customDisplayLvglPoolWarning([document]) : null, [document])
+  const poolWarning = useMemo(() => document && !isPhone ? customDisplayLvglPoolWarning([document]) : null, [document, isPhone])
   const issuesByWidget = useMemo(() => new Map(document?.widgets.map((widget) => (
     [widget.id, issuesForWidget(issues, widget.id)]
   )) ?? []), [document, issues])
@@ -389,12 +426,15 @@ export default function DisplayEditor() {
 
   // A baked background is offered only at the document's own resolution: the
   // pack ships one per shape per theme, and stretching a 240x320 image across a
-  // 320x240 screen is not a choice worth offering.
-  const backgroundChoices = useMemo(() => (document
-    ? displayAssetsByCategory('background').filter((asset) => (
-      asset.width === document.designSize.width && asset.height === document.designSize.height
-    ))
-    : []), [document])
+  // 320x240 screen is not a choice worth offering. A phone page takes each
+  // theme's portrait one, which covers the canvas.
+  const backgroundChoices = useMemo(() => (isPhone
+    ? DISPLAY_THEME_PRESETS.flatMap((preset) => displayAsset(phoneBackgroundAssetId(preset.id) ?? '') ?? [])
+    : document
+      ? displayAssetsByCategory('background').filter((asset) => (
+        asset.width === document.designSize.width && asset.height === document.designSize.height
+      ))
+      : []), [document, isPhone])
 
   if (!document) return null
 
@@ -424,15 +464,22 @@ export default function DisplayEditor() {
     setAnnouncement(selectionAnnouncement(document, next, issues))
   }
 
-  /** Whether there is room for `count` more widgets; says why not when there is not. */
-  const roomFor = (count: number) => {
-    if (count <= displayWidgetRoom(document)) return true
-    setAnnouncement(displayWidgetLimitMessage(document, count))
+  /** Why the design cannot take these widgets as well, or null when it can. Every add asks here. */
+  const addRefusal = (adding: readonly Pick<DisplayWidget, 'type'>[]): string | null => {
+    if (adding.length > displayWidgetRoom(document)) return displayWidgetLimitMessage(document, adding.length)
+    return isPhone ? phoneControlRefusal(document, adding) : null
+  }
+
+  /** Whether there is room for these widgets; says why not when there is not. */
+  const roomFor = (adding: readonly Pick<DisplayWidget, 'type'>[]) => {
+    const refusal = addRefusal(adding)
+    if (refusal === null) return true
+    setAnnouncement(refusal)
     return false
   }
 
   const add = (type: DisplayWidgetType) => {
-    if (!roomFor(1)) return
+    if (!roomFor([{ type }])) return
     const next = addDisplayWidget(document, type, currentScreenId)
     const widget = next.widgets.at(-1)!
     commit(next, widget.bounds
@@ -464,7 +511,7 @@ export default function DisplayEditor() {
     const type: DisplayWidgetType = TOGGLE_CONTROL_ICONS.has(iconName)
       ? 'Toggle'
       : 'Button'
-    if (!roomFor(1)) return
+    if (!roomFor([{ type }])) return
     const next = addDisplayWidget(document, type, currentScreenId)
     const widget = next.widgets.at(-1)!
     const label = CONTROL_LABELS[iconName] ?? iconName
@@ -716,9 +763,12 @@ export default function DisplayEditor() {
   // design, has no single wire to caption; it is still connected.
   const controlWires = displayControlWires(displayId, graphNodes, graphEdges)
   // Where each wired control rests, on the panel this design is drawn for.
-  const controlSeeds = mountedPanel
-    ? displayControlInitialValues(displayId, graphNodes, graphEdges, mountedPanel.id)
-    : {}
+  // A phone page's controls rest at their own start; a Toggle keeps one there.
+  const controlSeeds: Record<string, number | boolean> = isPhone
+    ? Object.fromEntries(document.widgets.map((widget) => [widget.id, widget.type === 'Toggle' && widget.properties.initial === true]))
+    : mountedPanel
+      ? displayControlInitialValues(displayId, graphNodes, graphEdges, mountedPanel.id)
+      : {}
   const inertReasons = new Map(document.widgets.flatMap((widget) => {
     const reason = displayControlWiresInertReason(document, widget, controlWires.get(widget.id) ?? [], graphNodes, graphEdges)
     return reason ? [[widget.id, reason] as const] : []
@@ -766,7 +816,7 @@ export default function DisplayEditor() {
 
   const pasteSelection = () => {
     // Onto the screen being drawn, wherever the copies came from.
-    if (displayWidgetClipboard.length === 0 || !roomFor(displayWidgetClipboard.length)) return
+    if (displayWidgetClipboard.length === 0 || !roomFor(displayWidgetClipboard)) return
     const result = pasteDisplayWidgets(document, displayWidgetClipboard, document.gridSize, currentScreenId)
     if (result.widgetIds.length === 0) return
     commit(result.document, `${result.widgetIds.length} ${result.widgetIds.length === 1 ? 'widget' : 'widgets'} pasted.`)
@@ -779,7 +829,8 @@ export default function DisplayEditor() {
   )
 
   // The wires that go with these widgets' ports. Every panel naming the
-  // design loses the port, so every panel's wires count.
+  // design loses the port, so every panel's wires count, and so do those from
+  // the Web Remote whose page it is.
   const wiresInto = (
     state: ReturnType<typeof useGraphStore.getState>,
     source: DisplayDocument,
@@ -796,6 +847,7 @@ export default function DisplayEditor() {
     return rootGraphEdges(state).filter((edge) => (
       (panelIds.has(edge.target) && portIds.has(edge.targetHandle ?? ''))
       || (touchIds.has(edge.source) && portIds.has(edge.sourceHandle ?? ''))
+      || (panelIds.has(edge.source) && widgetIds.includes(parseWebRemotePortId(edge.sourceHandle) ?? ''))
     ))
   }
 
@@ -905,6 +957,20 @@ export default function DisplayEditor() {
     commit(next, `${orientation === '0' ? 'Portrait' : 'Landscape'} view applied at ${designSize.width} × ${designSize.height}.`)
   }
 
+  /** Make a phone page longer or shorter, for all its screens. */
+  const setPageHeight = (height: number) => {
+    const next = resizePhoneDocument(document, height)
+    if (next !== document) {
+      commit(next, `Every screen is now ${next.designSize.height} px long.`)
+      return
+    }
+    setAnnouncement(height > document.designSize.height
+      ? `The page is at its longest, ${PHONE_CANVAS.maxHeight} px.`
+      : document.designSize.height === PHONE_CANVAS.height
+        ? `The page is at its shortest, ${PHONE_CANVAS.height} px.`
+        : 'The page cannot be shorter: a widget reaches its end. Move it up first.')
+  }
+
   const openScreen = (screenId: string, message?: string) => {
     setScreenChoice(screenId)
     setSelectedIds([])
@@ -922,7 +988,7 @@ export default function DisplayEditor() {
   }
 
   const duplicateScreen = () => {
-    if (!roomFor(onScreen.length)) return
+    if (!roomFor(onScreen)) return
     const result = duplicateDisplayScreen(document, currentScreenId)
     if (!result.screenId) return
     commit(result.document)
@@ -983,7 +1049,7 @@ export default function DisplayEditor() {
   const selectedProperties = selected ? DISPLAY_WIDGET_LIBRARY[selected.type].propertyInspector : []
   const appearanceProperties = selectedProperties.filter((property) => !RANGE_PROPERTY_KEYS.has(property.key))
   const rangeProperties = selectedProperties.filter((property) => RANGE_PROPERTY_KEYS.has(property.key))
-  const selectedPorts = selected ? DISPLAY_WIDGET_LIBRARY[selected.type].portRoles : []
+  const selectedPorts = selected ? listedPortRoles(document, selected.type) : []
   // A widget bound to a panel source mints no socket, so its value port is
   // not a place a wire can land and is left out of the list.
   const listedPorts = selected && displayWidgetIsBound(selected)
@@ -1073,16 +1139,52 @@ export default function DisplayEditor() {
       )
     }
     return (
-      <label key={property.key}>{property.label}
-        <input value={typeof value === 'string' ? value : ''} maxLength={property.control.control === 'text' ? property.control.maxLength : undefined} onChange={(event) => updateProperty(event.target.value)} />
+      // Nothing can be wired into a page's Text or Marquee yet.
+      <label key={property.key}>{isPhone && property.key === 'text' && phoneWidgetGroup(widget.type) === 'Layout' ? 'Text' : property.label}
+        <input value={typeof value === 'string' ? value : ''} maxLength={property.control.control === 'text' ? property.control.maxLength ?? (isPhone ? PHONE_TEXT_MAX : undefined) : undefined} onChange={(event) => updateProperty(event.target.value)} />
       </label>
     )
   }
 
+  const phoneScreenHint = screens.length === 1
+    ? 'A page can have several screens, with Buttons that go between them.'
+    : currentScreenIndex === 0
+      ? `The first of ${screens.length} screens: the one the page opens on.`
+      : `Screen ${currentScreenIndex + 1} of ${screens.length}.`
+
+  const paletteButton = (definition: (typeof DISPLAY_WIDGET_LIBRARY)[DisplayWidgetType]) => {
+    const glyph = displayAsset(displayWidgetGlyphId(definition.type))
+    return (
+      <button
+        key={definition.type}
+        ref={definition.type === Object.values(DISPLAY_WIDGET_LIBRARY)[0].type ? firstWidgetButtonRef : undefined}
+        type="button"
+        aria-label={`Add ${definition.label} widget`}
+        onClick={() => add(definition.type)}
+      >
+        {glyph && <img className={styles.paletteGlyph} src={displayAssetUrl(glyph)} alt="" aria-hidden="true" />}
+        <span>{definition.label}</span>
+        <small>{listedPortRoles(document, definition.type).map((port) => port.direction === 'input' ? 'In' : 'Out').join(' + ') || 'Visual'}</small>
+      </button>
+    )
+  }
+
+  /** One group of a phone page's palette. Live items are not offered yet. */
+  const phonePalette = (group: 'Controls' | 'Layout', hint: string, refusal: string | null) => (
+    <section aria-label={group}>
+      <h2>{group}</h2>
+      <p className={styles.groupHint}>{hint}</p>
+      {refusal && <p className={styles.hint}>{refusal}</p>}
+      <div className={styles.paletteList}>
+        {Object.values(DISPLAY_WIDGET_LIBRARY).filter(({ type }) => phoneWidgetGroup(type) === group).map(paletteButton)}
+      </div>
+    </section>
+  )
+
   return (
     <section
       className={styles.editor}
-      aria-label={`Display editor for ${displayId}`}
+      aria-label={isPhone ? `Phone page designer for ${ownerLabel}` : `Display editor for ${displayId}`}
       onKeyDown={(event) => {
         if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
         const direction = event.key
@@ -1133,7 +1235,7 @@ export default function DisplayEditor() {
           event.preventDefault()
           event.stopPropagation()
           const copies = withChildren(selectedIds)
-          if (!roomFor(copies.length)) return
+          if (!roomFor(document.widgets.filter((widget) => copies.includes(widget.id)))) return
           const result = duplicateDisplayWidgets(document, copies)
           commit(result.document, `${selectedIds.length} ${selectedIds.length === 1 ? 'widget' : 'widgets'} duplicated.`)
           setSelectedIds(result.widgetIds)
@@ -1153,18 +1255,18 @@ export default function DisplayEditor() {
         <div className={styles.breadcrumb}>
           <button type="button" onClick={closeDisplayWorkspace}>Graph</button>
           <span aria-hidden="true">/</span>
-          {mountedPanel && (
+          {owner && (
             <>
               <button
                 type="button"
-                onClick={() => { closeDisplayWorkspace(); focusNode(mountedPanel.id) }}
+                onClick={() => { closeDisplayWorkspace(); focusNode(owner.id) }}
               >
-                {String(mountedPanel.data.label ?? 'TFT Display')}
+                {ownerLabel}
               </button>
               <span aria-hidden="true">/</span>
             </>
           )}
-          <strong>Screen design</strong>
+          <strong>{isPhone ? 'Phone page' : 'Screen design'}</strong>
           <span className={styles.resolution}>{document.designSize.width} × {document.designSize.height}</span>
           {panelEnabled && (
             <span
@@ -1180,17 +1282,21 @@ export default function DisplayEditor() {
           )}
         </div>
         <div className={styles.toolbar} aria-label="Display canvas controls">
-          <button
-            type="button"
-            onClick={() => { if (displayId) openLiveTouchScreen(displayId) }}
-            title="Try the screen live on the graph, touch and all, in a floating window"
-          >
-            Try it live
-          </button>
-          <div className={styles.orientationSwitch} role="group" aria-label="Display orientation">
-            <button type="button" aria-pressed={document.designSize.height >= document.designSize.width} onClick={() => setDisplayOrientation('0')}>Portrait</button>
-            <button type="button" aria-pressed={document.designSize.width > document.designSize.height} onClick={() => setDisplayOrientation('90')}>Landscape</button>
-          </div>
+          {!isPhone && (
+            <>
+              <button
+                type="button"
+                onClick={() => { if (displayId) openLiveTouchScreen(displayId) }}
+                title="Try the screen live on the graph, touch and all, in a floating window"
+              >
+                Try it live
+              </button>
+              <div className={styles.orientationSwitch} role="group" aria-label="Display orientation">
+                <button type="button" aria-pressed={document.designSize.height >= document.designSize.width} onClick={() => setDisplayOrientation('0')}>Portrait</button>
+                <button type="button" aria-pressed={document.designSize.width > document.designSize.height} onClick={() => setDisplayOrientation('90')}>Landscape</button>
+              </div>
+            </>
+          )}
           <button type="button" onClick={() => { const ids = onScreen.map((widget) => widget.id); setSelectedIds(ids); setAnnouncement(selectionAnnouncement(document, ids, issues)) }} disabled={onScreen.length === 0}>Select all</button>
           <button type="button" onClick={copySelection} disabled={selectedWidgets.length === 0}>Copy</button>
           <button type="button" onClick={pasteSelection} disabled={displayWidgetClipboard.length === 0}>Paste</button>
@@ -1202,7 +1308,8 @@ export default function DisplayEditor() {
       </header>
       {/*
         * The design's screens. The panel starts on the first; a Button's Go to
-        * screen, or the panel's Screen input, moves between them.
+        * screen, or the panel's Screen input, moves between them. A phone page
+        * opens on the first and has no Screen input.
         */}
       <nav className={styles.screenTabs} aria-label="Screens">
         <div role="tablist" aria-label="Screens of this design">
@@ -1212,7 +1319,9 @@ export default function DisplayEditor() {
               type="button"
               role="tab"
               aria-selected={screen.id === currentScreenId}
-              title={index === 0 ? `${screen.name}: the screen the panel starts on` : `${screen.name}: screen ${index}`}
+              title={index === 0
+                ? `${screen.name}: the screen the ${isPhone ? 'page opens' : 'panel starts'} on`
+                : `${screen.name}: screen ${isPhone ? index + 1 : index}`}
               onClick={() => openScreen(screen.id)}
             >
               {screen.name}
@@ -1242,7 +1351,7 @@ export default function DisplayEditor() {
             {connectedWidgets.length > 0 && (
               <section className={styles.connected} aria-label="Connected controls">
                 <h2>Connected</h2>
-                <p>Wired in the graph, waiting for a place on the screen.</p>
+                <p>{isPhone ? 'Controls waiting for a place on the page.' : 'Wired in the graph, waiting for a place on the screen.'}</p>
                 <div className={styles.connectedList}>
                   {connectedWidgets.map((widget) => {
                     const glyph = displayAsset(displayWidgetGlyphId(widget.type))
@@ -1293,27 +1402,21 @@ export default function DisplayEditor() {
                 </div>
               </section>
             )}
-            <h2>Widgets</h2>
-            <p>Place readouts and controls on the touch screen.</p>
-            {displayWidgetRoom(document) === 0 && <p className={styles.hint}>{displayWidgetLimitMessage(document, 1)}</p>}
-            <div className={styles.paletteList}>
-              {Object.values(DISPLAY_WIDGET_LIBRARY).map((definition) => {
-                const glyph = displayAsset(displayWidgetGlyphId(definition.type))
-                return (
-                  <button
-                    key={definition.type}
-                    ref={definition.type === Object.values(DISPLAY_WIDGET_LIBRARY)[0].type ? firstWidgetButtonRef : undefined}
-                    type="button"
-                    aria-label={`Add ${definition.label} widget`}
-                    onClick={() => add(definition.type)}
-                  >
-                    {glyph && <img className={styles.paletteGlyph} src={displayAssetUrl(glyph)} alt="" aria-hidden="true" />}
-                    <span>{definition.label}</span>
-                    <small>{definition.portRoles.map((port) => port.direction === 'input' ? 'In' : 'Out').join(' + ') || 'Visual'}</small>
-                  </button>
-                )
-              })}
-            </div>
+            {isPhone ? (
+              <>
+                {phonePalette('Controls', 'What a finger changes. Each sends its value to the graph.', addRefusal([{ type: 'Button' }]))}
+                {phonePalette('Layout', 'Words, pictures and frames.', addRefusal([{ type: 'Container' }]))}
+              </>
+            ) : (
+              <>
+                <h2>Widgets</h2>
+                <p>Place readouts and controls on the touch screen.</p>
+                {displayWidgetRoom(document) === 0 && <p className={styles.hint}>{displayWidgetLimitMessage(document, 1)}</p>}
+                <div className={styles.paletteList}>
+                  {Object.values(DISPLAY_WIDGET_LIBRARY).map(paletteButton)}
+                </div>
+              </>
+            )}
             <section className={styles.controlIcons} aria-label="Custom button icons">
               <h2>Button icons</h2>
               <label>Icon theme
@@ -1323,7 +1426,7 @@ export default function DisplayEditor() {
                   ))}
                 </select>
               </label>
-              <p>Click an icon to add it as a themed control. Templates use this set too.</p>
+              <p>Click an icon to add it as a themed control.{isPhone ? '' : ' Templates use this set too.'}</p>
               <div className={styles.controlIconGrid}>
                 {displayControlsForTheme(controlThemeId).map((asset) => (
                   <button
@@ -1340,38 +1443,42 @@ export default function DisplayEditor() {
                 ))}
               </div>
             </section>
-            <h2>Templates</h2>
-            <p>Insert a starting layout of ordinary widgets.</p>
-            {mountedPanel && (
-              <button
-                type="button"
-                className={styles.templateConnect}
-                onClick={connectControls}
-              >
-                Connect template controls
-              </button>
-            )}
-            {/*
-              * The layouts the wired source can fill come first.
-              *
-              * Which those are is derived from the bindings each template
-              * carries, so the list follows the panel's own wire rather than a
-              * per-template list of sources. Nothing is hidden: a template that
-              * reads everything off the graph is correct on any panel, and a
-              * panel with nothing wired simply has no mapped group.
-              */}
-            {templates.mapped.length > 0 && (
+            {!isPhone && (
               <>
-                <h3 className={styles.paletteGroup}>Mapped to {sourceLabel}</h3>
+                <h2>Templates</h2>
+                <p>Insert a starting layout of ordinary widgets.</p>
+                {mountedPanel && (
+                  <button
+                    type="button"
+                    className={styles.templateConnect}
+                    onClick={connectControls}
+                  >
+                    Connect template controls
+                  </button>
+                )}
+                {/*
+                  * The layouts the wired source can fill come first.
+                  *
+                  * Which those are is derived from the bindings each template
+                  * carries, so the list follows the panel's own wire rather than a
+                  * per-template list of sources. Nothing is hidden: a template that
+                  * reads everything off the graph is correct on any panel, and a
+                  * panel with nothing wired simply has no mapped group.
+                  */}
+                {templates.mapped.length > 0 && (
+                  <>
+                    <h3 className={styles.paletteGroup}>Mapped to {sourceLabel}</h3>
+                    <div className={styles.paletteList}>
+                      {templates.mapped.map(templateButton)}
+                    </div>
+                    <h3 className={styles.paletteGroup}>Other layouts</h3>
+                  </>
+                )}
                 <div className={styles.paletteList}>
-                  {templates.mapped.map(templateButton)}
+                  {templates.other.map(templateButton)}
                 </div>
-                <h3 className={styles.paletteGroup}>Other layouts</h3>
               </>
             )}
-            <div className={styles.paletteList}>
-              {templates.other.map(templateButton)}
-            </div>
           </aside>
 
         <div ref={viewportRef} className={styles.viewport} onPointerMove={continueGesture} onPointerUp={endGesture} onPointerCancel={endGesture}>
@@ -1381,7 +1488,7 @@ export default function DisplayEditor() {
             * fill come first, by the same template/source mapping the shelf
             * uses, and the rest follow rather than being hidden.
             */}
-          {onScreen.length === 0 && !startDismissed && (
+          {!isPhone && onScreen.length === 0 && !startDismissed && (
             <section className={styles.startCard} aria-labelledby="display-start-heading">
               <h2 id="display-start-heading">Start with a template</h2>
               <p>
@@ -1420,7 +1527,7 @@ export default function DisplayEditor() {
               className={styles.screen}
               data-testid="display-screen"
               style={{
-                ...backgroundStyle(resolveDisplayThemeTokens(document.theme).background),
+                ...backgroundStyle(resolveDisplayThemeTokens(document.theme).background, isPhone),
                 ...editorVariables(document),
                 width: document.designSize.width,
                 height: document.designSize.height,
@@ -1443,7 +1550,7 @@ export default function DisplayEditor() {
                   <button
                     key={widget.id}
                     type="button"
-                    className={`${styles.widget} ${isSelected ? styles.selected : ''} ${geometryIssueIds.has(widget.id) ? styles.collision : ''} ${inert ? styles.inertWidget : ''}`}
+                    className={`${styles.widget} ${isPhone ? styles.phoneWidget : ''} ${isSelected ? styles.selected : ''} ${geometryIssueIds.has(widget.id) ? styles.collision : ''} ${inert ? styles.inertWidget : ''}`}
                     title={inert ? displayControlInertMessage(inert) : undefined}
                     style={{
                       left: widget.bounds.x,
@@ -1467,7 +1574,7 @@ export default function DisplayEditor() {
                       if (event.detail === 0) select(widget.id, event.shiftKey || event.ctrlKey || event.metaKey)
                     }}
                   >
-                    <DisplayWidgetPreview widget={widget} renderer={definition.previewRenderer} theme={document.theme} state={widgetState} value={rest} />
+                    <DisplayWidgetPreview widget={widget} renderer={definition.previewRenderer} theme={document.theme} state={widgetState} value={rest} phone={isPhone} />
                     {widgetIssues.length > 0 && (
                       <span id={issueDescriptionId} className={styles.srOnly}>
                         {widgetIssues.map((issue) => issue.message).join(' ')}
@@ -1483,6 +1590,7 @@ export default function DisplayEditor() {
                   </button>
                 )
               })}
+              {isPhone && <PhoneFoldGuide />}
             </div>
           </div>
         </div>
@@ -1494,7 +1602,9 @@ export default function DisplayEditor() {
               <section className={styles.inspectorSection} aria-labelledby="display-inspector-appearance">
               <h3 id="display-inspector-appearance">Appearance</h3>
               <p className={styles.sectionHint}>How it looks on the screen. Nothing here changes what it is connected to.</p>
-              <label>Label<input value={selected.label} maxLength={80} onChange={(event) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label: event.target.value })))} /></label>
+              <label>Label{isPhone
+                ? <PhoneLabelField key={selected.id} label={selected.label} onLabel={(label) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label })))} />
+                : <input value={selected.label} maxLength={80} onChange={(event) => commit(updateDisplayWidget(document, selected.id, (widget) => ({ ...widget, label: event.target.value })))} />}</label>
               <label className={styles.check}>
                 <input
                   type="checkbox"
@@ -1554,12 +1664,12 @@ export default function DisplayEditor() {
                   ? 'This widget is only a picture: it reads nothing from the graph and sends nothing to it.'
                   : 'What it shows from the graph, or what a touch on it sends there.'}
               </p>
-              {displayWidgetSourceOnlyField(selected.type) && (
+              {!isPhone && displayWidgetSourceOnlyField(selected.type) && (
                 <p className={styles.hint}>
                   Reads the pattern selection from the player or slideshow wired into the panel, so it needs no wire of its own.
                 </p>
               )}
-              {displayWidgetTakesValue(selected.type) && !displayWidgetSourceOnlyField(selected.type) && (() => {
+              {!isPhone && displayWidgetTakesValue(selected.type) && !displayWidgetSourceOnlyField(selected.type) && (() => {
                 const fields = displaySourceFieldsForWidget(sourceKind, selected.type)
                 const source = typeof selected.properties.source === 'string' ? selected.properties.source : ''
                 const setSource = (next: string) => commit(updateDisplayWidget(document, selected.id, (widget) => ({
@@ -1613,7 +1723,7 @@ export default function DisplayEditor() {
                   })}
                 </ul>
               )}
-              {listedPorts.length > 0 && mountedPanel && (
+              {listedPorts.length > 0 && owner && (
                 <button
                   type="button"
                   className={styles.showWiring}
@@ -1623,7 +1733,7 @@ export default function DisplayEditor() {
                       for (const wire of selectedWires) { ends.add(wire.edge.source); ends.add(wire.edge.target) }
                       revealGraphEdges(selectedWires.map((wire) => wire.edge.id), [...ends])
                     } else {
-                      revealGraphNodes([mountedPanel.id])
+                      revealGraphNodes([owner.id])
                     }
                   }}
                 >
@@ -1660,7 +1770,7 @@ export default function DisplayEditor() {
               <section className={styles.inspectorSection} aria-labelledby="display-inspector-screen">
                 <h3 id="display-inspector-screen">This screen</h3>
                 <p className={styles.sectionHint}>
-                  {screens.length === 1
+                  {isPhone ? phoneScreenHint : screens.length === 1
                     ? 'A design can have several screens. Buttons go between them, and the panel gains a Screen input to choose one from the graph.'
                     : currentScreenIndex === 0
                       ? `The first of ${screens.length} screens: the one the panel starts on, and 0 on its Screen input.`
@@ -1696,7 +1806,7 @@ export default function DisplayEditor() {
                   {` ${densityLimits.touchAccuracyMm !== null ? 'and' : 'Make'} text ${densityLimits.minFontPx} px or larger. Layout issues say where a design falls short.`}
                 </p>
               )}
-              <label>Grid<ClampedNumberInput value={document.gridSize} min={1} max={64} step={1} ariaLabel="Grid" onCommit={(gridSize) => commit({ ...document, gridSize })} /></label>
+              {!isPhone && <label>Grid<ClampedNumberInput value={document.gridSize} min={1} max={64} step={1} ariaLabel="Grid" onCommit={(gridSize) => commit({ ...document, gridSize })} /></label>}
               <label>Theme
                 <select
                   value=""
@@ -1706,8 +1816,9 @@ export default function DisplayEditor() {
                     const theme = applyDisplayThemePreset(document.theme, preset.id)
                     // A screen already wearing baked art keeps wearing it, in
                     // the new theme's own set: dropping to a gradient because
-                    // someone tried a palette loses the choice they made.
-                    const baked = document.theme.background.kind === 'image'
+                    // someone tried a palette loses the choice they made. A
+                    // phone page always takes the theme's portrait art.
+                    const baked = isPhone ? phoneBackgroundAssetId(preset.id) : document.theme.background.kind === 'image'
                       ? displayThemeBackgroundFor(preset, document.designSize)
                       : undefined
                     commit(
@@ -1733,6 +1844,7 @@ export default function DisplayEditor() {
               </label>
             </>
           )}
+          {isPhone && <PhoneCanvasControls document={document} pageBytes={null} onHeight={setPageHeight} />}
           {poolWarning && <p className={styles.hint}>{poolWarning}</p>}
           {issues.length > 0 && (
             <div className={styles.issues} role="group" aria-label="Layout issues">

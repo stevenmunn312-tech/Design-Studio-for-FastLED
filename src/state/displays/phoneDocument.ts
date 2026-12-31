@@ -26,15 +26,24 @@ import {
   type DisplayDocument,
   type DisplayWidget,
   type DisplayWidgetProperty,
+  type DisplayWidgetType,
 } from './displayDocument'
 import { createDisplayDocument, displayLayoutIssues, removeDisplayWidgets, unplaceDisplayWidgets } from './displayEditor'
 import { displayWidgetDefinition } from './displayRegistry'
-import { PHONE_CANVAS, phoneCanvasHeight } from './phoneWidgets'
+import { PHONE_CANVAS, PHONE_TEXT_MAX, phoneCanvasHeight } from './phoneWidgets'
 
-export { PHONE_CANVAS }
+export { PHONE_CANVAS, PHONE_TEXT_MAX }
 
 export function isPhoneDocument(document: DisplayDocument | null | undefined): boolean {
   return document?.surface === 'phone'
+}
+
+const LAYOUT_WIDGETS: readonly DisplayWidgetType[] = ['Container', 'Image/Icon', 'Text', 'Marquee']
+
+/** Where the designer's palette lists a widget on a phone page. */
+export function phoneWidgetGroup(type: DisplayWidgetType): 'Controls' | 'Live items' | 'Layout' {
+  if (isWebRemoteControlType(type)) return 'Controls'
+  return LAYOUT_WIDGETS.includes(type) ? 'Layout' : 'Live items'
 }
 
 const controlWidget = (control: WebRemoteControl): DisplayWidget => ({
@@ -57,6 +66,24 @@ export function createPhoneDocument(displayId: string, controls: readonly WebRem
 /** The controls the node carries for this page, in widget list order. */
 export function phoneDocumentControls(document: DisplayDocument): WebRemoteControl[] {
   return normalizeWebRemoteControls(document.widgets.filter((widget) => isWebRemoteControlType(widget.type)))
+}
+
+/** How many of the page's widgets are controls. */
+export function phoneControlCount(document: DisplayDocument): number {
+  return document.widgets.filter((widget) => isWebRemoteControlType(widget.type)).length
+}
+
+/** Why the page cannot take the controls among these widgets, or null when it can. */
+export function phoneControlRefusal(
+  document: DisplayDocument,
+  adding: readonly Pick<DisplayWidget, 'type'>[],
+): string | null {
+  const controls = adding.filter((widget) => isWebRemoteControlType(widget.type)).length
+  const room = Math.max(0, MAX_WEB_REMOTE_CONTROLS - phoneControlCount(document))
+  if (controls <= room) return null
+  return room === 0
+    ? `This page has all ${MAX_WEB_REMOTE_CONTROLS} controls it can hold. Remove one to add another.`
+    : `This page can hold ${MAX_WEB_REMOTE_CONTROLS} controls and has room for ${room} more, not ${controls}. Remove some first.`
 }
 
 /** Add an unplaced control, or return the page unchanged when it has no room. */

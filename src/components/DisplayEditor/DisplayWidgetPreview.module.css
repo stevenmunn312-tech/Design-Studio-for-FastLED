@@ -30,6 +30,17 @@
   max-height: 100%;
 }
 
+/* A phone page's words in a key: letter widths differ between phones, so they
+   are cut with dots rather than sized to fit. */
+.ellipsis {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Full width, so Left, Center and Right place the line as the panel does,
    rather than the widget's centring placing a short one in the middle. */
 .text,

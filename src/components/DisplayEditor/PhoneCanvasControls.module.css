@@ -1,0 +1,80 @@
+/* Over the widgets, so it is seen on a full page, and never in the way of one. */
+.guide {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  left: 0;
+  border-top: 2px dashed var(--warning);
+  color: var(--warning);
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+  text-align: right;
+  /* Readable on any theme's background. */
+  text-shadow: 0 0 3px black, 0 0 3px black;
+}
+
+.page {
+  margin-top: calc(var(--space-0) * 3.5);
+  padding-top: calc(var(--space-0) * 2.5);
+  border-top: 1px solid var(--divider);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.page h3 {
+  margin: 0 0 calc(var(--space-0) * 0.5);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--fs-label);
+  font-weight: 400;
+}
+
+.height {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-0);
+  margin: var(--space-1) 0;
+}
+
+.height button {
+  padding: calc(var(--space-0) * 1.5) var(--space-0);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg-node);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.height button:hover {
+  border-color: var(--accent-ui);
+}
+
+.height button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.42;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  height: 6px;
+  margin-top: var(--space-0);
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--bg-primary);
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-ui);
+}

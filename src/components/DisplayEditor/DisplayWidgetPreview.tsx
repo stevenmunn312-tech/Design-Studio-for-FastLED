@@ -35,7 +35,7 @@ import {
 import { rangePosition } from '../../state/rangeScale'
 import { displayAsset, displayAssetUrl } from '../../state/displays/displayAssets'
 import { displayWidgetTextTokens, resolveDisplayThemeTokens } from '../../state/displays/displayTheme'
-import { displayPanelText as glass, formatNumberText, normalizeNumberFormat } from '../../state/displays/displayText'
+import { displayPanelText, formatNumberText, normalizeNumberFormat } from '../../state/displays/displayText'
 import { hexToRgb, rgbToHex } from '../../state/palettes/customPalette'
 import { isPatternSelect } from '../../state/patterns/patternSelection'
 import styles from './DisplayWidgetPreview.module.css'
@@ -164,6 +164,8 @@ export interface DisplayWidgetPreviewProps {
   theme: DisplayTheme
   state: DisplayWidgetState
   value?: unknown
+  /** A phone page: the phone's own font, any character, and dots where words do not fit. */
+  phone?: boolean
 }
 
 function numberProperty(widget: DisplayWidget, key: string, fallback: number): number {
@@ -282,14 +284,19 @@ function ArcRing({ widget, theme, captionSize, amount, knob = false, children }:
   )
 }
 
-export default function DisplayWidgetPreview({ widget, renderer, theme, state, value }: DisplayWidgetPreviewProps) {
+export default function DisplayWidgetPreview({ widget, renderer, theme, state, value, phone = false }: DisplayWidgetPreviewProps) {
+  // Only the panel font lacks characters.
+  const glass = phone ? (words: string) => words : displayPanelText
+  // Words set straight into a key. On a phone they take a box of their own to
+  // be cut in; not a span, which a Toggle draws its switch with.
+  const face = (words: string): ReactNode => (phone ? <bdi className={styles.ellipsis}>{words}</bdi> : glass(words))
   const amount = normalized(widget, value)
   const fillStyle = { '--widget-fill': `${amount * 100}%` } as CSSProperties
   const typography = displayWidgetTextTokens(widget, theme)
   const textStyle = {
     '--widget-text-align': typography.align,
     // The glass has one face for every widget, so the editor draws that one.
-    '--widget-text-font': 'var(--font-panel)',
+    '--widget-text-font': phone ? 'var(--font-phone)' : 'var(--font-panel)',
     '--widget-text-size': `${typography.fontSize}px`,
     // The pitch the line budget was computed against. Left to the browser's
     // default the two disagree, and a clamp measured in rows the renderer
@@ -390,10 +397,9 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
     }
     case 'button': {
       const { icon, showText } = controlIcon(widget)
-      const face = stringProperty(widget, 'text') || displayWidgetBodyFallback(widget)
       return (
         <span className={`${styles.button} ${pressed ? styles.pressed : ''} ${icon && !showText ? styles.iconOnly : ''}`}>
-          {icon}{showText ? glass(face) : null}
+          {icon}{showText ? face(stringProperty(widget, 'text') || displayWidgetBodyFallback(widget)) : null}
         </span>
       )
     }
@@ -404,7 +410,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
       return (
         <span className={`${styles.toggle} ${active ? styles.active : ''} ${icon && !showText ? styles.iconOnly : ''}`} style={textStyle}>
           <span />{icon}
-          {showText ? glass(active ? labels.on : labels.off) : null}
+          {showText ? face(active ? labels.on : labels.off) : null}
         </span>
       )
     }
@@ -428,7 +434,7 @@ export default function DisplayWidgetPreview({ widget, renderer, theme, state, v
                 ? { background: chosen.surfaceColor, color: chosen.textColor }
                 : undefined}
             >
-              {glass(option)}
+              {face(option)}
             </span>
           ))}
         </span>

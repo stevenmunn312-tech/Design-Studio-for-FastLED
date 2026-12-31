@@ -39,7 +39,7 @@ export function displayWidgetTargetRangeRepair(
   edges: readonly StudioEdge[],
 ): DisplayWidgetTargetRangeRepair | null {
   if (!displayWidgetIsRangedControl(widget.type)) return null
-  // The same panel -> Touch -> edge walk the Connected group reads, so the
+  // The same walk to a control's wire the Connected group reads, so the
   // range offered here and the destination named there cannot disagree about
   // which wire a widget is on.
   const edge = displayControlEdges(displayId, nodes, edges).get(widget.id)

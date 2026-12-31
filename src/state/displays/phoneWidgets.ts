@@ -23,7 +23,7 @@ export function phoneCanvasHeight(value: unknown): number {
 }
 
 /** The authored text a phone page holds, in characters. */
-const PHONE_TEXT_MAX = 120
+export const PHONE_TEXT_MAX = 120
 
 function field(raw: unknown, key: string): unknown {
   return raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>)[key] : undefined

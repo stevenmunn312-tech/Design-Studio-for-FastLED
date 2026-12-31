@@ -1468,6 +1468,8 @@ export function displayControlHitBounds(widget: Pick<PlacedDisplayWidget, 'type'
 export function displayWidgetValidationIssues(
   widget: DisplayWidget,
   displayClass: DisplayClass,
+  /** Drawn in the panel font. A phone page has the phone's own, which draws any character. */
+  panelFont = true,
 ): DisplayWidgetValidationIssue[] {
   const definition = DISPLAY_WIDGET_LIBRARY[widget.type]
   const issues: DisplayWidgetValidationIssue[] = []
@@ -1501,6 +1503,7 @@ export function displayWidgetValidationIssues(
     })
   }
   issues.push(...definition.validateProperties(widget.properties).map((message) => ({ code: 'property' as const, message })))
+  if (!panelFont) return issues
   // Typed words go to the glass in the panel font, which has printable ASCII,
   // the degree sign and the bullet. Common others are spelled out
   // (`displayPanelText`); anything left shows as "?", so say which.

@@ -8,6 +8,7 @@ import {
 } from '../../peripherals/webRemote'
 import {
   DISPLAY_DOCUMENT_SCHEMA_VERSION,
+  DISPLAY_WIDGET_TYPES,
   normalizeDisplayDocument,
   type DisplayDocument,
 } from '../displayDocument'
@@ -17,7 +18,9 @@ import {
   isPhoneDocument,
   patchPhoneControl,
   PHONE_CANVAS,
+  phoneControlRefusal,
   phoneDocumentControls,
+  phoneWidgetGroup,
   resizePhoneDocument,
 } from '../phoneDocument'
 
@@ -252,5 +255,24 @@ describe('phone control edits', () => {
       designSize: { width: 360, height: 1024 },
     }))
     expect(resizePhoneDocument(low, 640).designSize.height).toBe(752)
+  })
+})
+
+describe('the widgets a phone page offers', () => {
+  it('puts every widget type in one group', () => {
+    const inGroup = (group: string) => DISPLAY_WIDGET_TYPES.filter((type) => phoneWidgetGroup(type) === group)
+    expect(inGroup('Controls').sort()).toEqual([...WEB_REMOTE_CONTROL_TYPES].sort())
+    expect(inGroup('Layout').sort()).toEqual(['Container', 'Image/Icon', 'Marquee', 'Text'])
+    expect(inGroup('Live items')).toHaveLength(10)
+  })
+
+  it('refuses controls past 32 and says how many fit', () => {
+    const page = (count: number) => createPhoneDocument('r1', Array.from({ length: count }, (_, index) => (
+      { id: `b${index}`, type: 'Button', label: `B${index}`, properties: {} })))
+    const buttons = (count: number) => Array.from({ length: count }, () => ({ type: 'Button' as const }))
+    expect(phoneControlRefusal(page(30), buttons(2))).toBeNull()
+    expect(phoneControlRefusal(page(30), buttons(3))).toMatch(/32 controls.*2 more, not 3/)
+    expect(phoneControlRefusal(page(32), buttons(1))).toContain('32 controls')
+    expect(phoneControlRefusal(page(32), [{ type: 'Container' }])).toBeNull()
   })
 })

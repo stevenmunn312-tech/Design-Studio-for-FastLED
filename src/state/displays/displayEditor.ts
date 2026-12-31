@@ -934,18 +934,22 @@ export function displayLayoutIssues(
   document: DisplayDocument,
   displayClass: DisplayClass = 'touch-tft',
   /** The panel's own limits; without them only the reference-screen rules apply. */
-  limits: DisplayDensityLimits | null = null,
+  panelLimits: DisplayDensityLimits | null = null,
   /** The panel's glass is round: a fact of its part, not of the drawing. */
-  round = false,
+  roundGlass = false,
   /** Text widgets whose words come from the graph (`displayLiveTextWidgets`), so cannot be measured. */
   liveTextWidgetIds: ReadonlySet<string> = new Set(),
 ): DisplayLayoutIssue[] {
+  // A phone has no measured glass and no panel font. The touch rules stay.
+  const phone = document.surface === 'phone'
+  const limits = phone ? null : panelLimits
+  const round = !phone && roundGlass
   const issues: DisplayLayoutIssue[] = []
   // Whether a widget suits this display is true of it whether or not it is on
   // the screen, so this half reads every widget. The geometric checks below
   // read only the placed ones, which are the only ones with geometry.
   for (const widget of document.widgets) {
-    for (const issue of displayWidgetValidationIssues(widget, displayClass)) {
+    for (const issue of displayWidgetValidationIssues(widget, displayClass, !phone)) {
       issues.push({ widgetId: widget.id, code: 'widget', message: issue.message })
     }
   }

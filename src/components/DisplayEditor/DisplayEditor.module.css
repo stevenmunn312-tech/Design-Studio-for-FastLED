@@ -189,6 +189,19 @@
   line-height: 1.45;
 }
 
+/* A phone page's palette is in groups, each set apart as the lists on the
+   panel's own palette are. */
+.palette section + section {
+  margin-top: calc(var(--space-0) * 3.5);
+}
+
+.groupHint {
+  margin-bottom: calc(var(--space-0) * 2);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 /* One line under the Reads picker, explaining whether this widget still mints
    a socket on the panel. The consequence is on the canvas, not in the editor,
    so it has to be said here. */
@@ -426,6 +439,10 @@
   text-align: left;
   touch-action: none;
   opacity: var(--widget-state-opacity);
+}
+
+.widget.phoneWidget {
+  font-family: var(--font-phone);
 }
 
 /* Saved bounds are the physical footprint used by layout validation and LVGL.

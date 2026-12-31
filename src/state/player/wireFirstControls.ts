@@ -377,19 +377,46 @@ export function writeControlDriverValue(
   writeWebRemoteControl(remote.id, control.id, webRemoteQuantize(control, state))
 }
 
+/** The Web Remotes naming this page design; only `ownerId` when it is given. */
+function pageRemoteIds(displayId: string, nodes: readonly StudioNode[], ownerId?: string): Set<string> {
+  return new Set(nodes
+    .filter((node) => (
+      displayId !== ''
+      && node.data.nodeType === WEB_REMOTE_NODE_TYPE
+      && String(node.data.properties.displayId ?? '') === displayId
+      && (!ownerId || node.id === ownerId)
+    ))
+    .map((node) => node.id))
+}
+
+/**
+ * The widget whose control this wire leaves: a Touch node's `widget:<id>:out`,
+ * or a Web Remote's `remote:<id>`, whose control id is its widget's.
+ */
+function controlWireWidgetId(
+  edge: StudioEdge,
+  touchIds: ReadonlySet<string>,
+  remoteIds: ReadonlySet<string>,
+): string | null {
+  if (remoteIds.has(edge.source)) return parseWebRemotePortId(edge.sourceHandle)
+  if (!touchIds.has(edge.source)) return null
+  const port = parseDisplayWidgetPortId(edge.sourceHandle ?? '')
+  return port?.role === 'out' ? port.widgetId : null
+}
+
 /**
  * The single edge each widget's `out` port drives, for one screen design.
  *
- * One walk rather than one per widget: the panel and its Touch node are found
- * once, and the map is keyed on the widget id that `parseDisplayWidgetPortId`
- * reads back out of the port. A widget driving two things is deliberately left
+ * One walk rather than one per widget: the panel and its Touch node, or the
+ * Web Remote whose page it is, are found once, and the map is keyed on the
+ * widget id read back out of the port. A widget driving two things is deliberately left
  * out — "what does this control?" has no single answer then, and the Connected
  * group would have to invent one.
  *
  * With no panel id, every panel naming the design counts, and a widget that
  * two glasses wire to different inputs is left out on the same rule. Pass the
  * panel id when the caller already knows which glass it is asking about, and
- * that glass's wires come back on their own.
+ * that glass's wires come back on their own. A remote's id works the same way.
  */
 export function displayControlEdges(
   displayId: string,
@@ -410,19 +437,19 @@ export function displayControlEdges(
     // A panel with two Touch nodes has no one set of wires to answer from.
     return touches.length === 1 ? [touches[0].id] : []
   }))
+  const remoteIds = pageRemoteIds(displayId, nodes, panelId)
 
   const found = new Map<string, StudioEdge>()
   const ambiguous = new Set<string>()
   for (const edge of edges) {
-    if (!touchIds.has(edge.source)) continue
-    const port = parseDisplayWidgetPortId(edge.sourceHandle ?? '')
-    if (port?.role !== 'out') continue
-    const kept = found.get(port.widgetId)
+    const controlId = controlWireWidgetId(edge, touchIds, remoteIds)
+    if (controlId === null) continue
+    const kept = found.get(controlId)
     // Two glasses wired to the same input drive one thing, not two.
     if (kept && (kept.target !== edge.target || kept.targetHandle !== edge.targetHandle)) {
-      ambiguous.add(port.widgetId)
+      ambiguous.add(controlId)
     }
-    found.set(port.widgetId, edge)
+    found.set(controlId, edge)
   }
   for (const widgetId of ambiguous) found.delete(widgetId)
   return found
@@ -455,13 +482,13 @@ export function displayControlWires(
       && panelIds.has(String(node.data.properties.panelId ?? ''))
     ))
     .map((node) => node.id))
+  const remoteIds = pageRemoteIds(displayId, nodes, panelId)
 
   const found = new Map<string, StudioEdge[]>()
   for (const edge of edges) {
-    if (!touchIds.has(edge.source)) continue
-    const port = parseDisplayWidgetPortId(edge.sourceHandle ?? '')
-    if (port?.role !== 'out') continue
-    found.set(port.widgetId, [...(found.get(port.widgetId) ?? []), edge])
+    const controlId = controlWireWidgetId(edge, touchIds, remoteIds)
+    if (controlId === null) continue
+    found.set(controlId, [...(found.get(controlId) ?? []), edge])
   }
   return found
 }
@@ -519,7 +546,8 @@ export interface DisplayWidgetWire {
  * report a wired Toggle as half connected. Unlike `displayControlEdges`, a
  * port wired twice lists both wires: this is an inventory, not a caption that
  * needs one answer. A design named by several panels lists every glass, and
- * the panel's name leads `otherEnd` so the two wires stay tellable apart.
+ * the panel's name leads `otherEnd` so the two wires stay tellable apart. A
+ * phone page's touches leave from its Web Remote itself.
  */
 export function displayWidgetWires(
   displayId: string,
@@ -527,7 +555,8 @@ export function displayWidgetWires(
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
 ): DisplayWidgetWire[] {
-  const panels = nodes.filter((node) => (
+  const remoteIds = pageRemoteIds(displayId, nodes)
+  const panels = nodes.filter((node) => remoteIds.has(node.id) || (
     node.data.nodeType === 'TransportDisplay'
     && String(node.data.properties.displayId ?? '') === displayId
   ))
@@ -558,12 +587,11 @@ export function displayWidgetWires(
             otherEnd: shared ? `${panelName} · ${end}` : end,
           })
         }
-      } else if (touchIds.has(edge.source)) {
-        const port = parseDisplayWidgetPortId(edge.sourceHandle ?? '')
-        if (port?.widgetId === widgetId) {
+      } else if (touchIds.has(edge.source) || (edge.source === panelId && remoteIds.has(panelId))) {
+        if (controlWireWidgetId(edge, touchIds, remoteIds) === widgetId) {
           const end = controlDestinationLabel(edge, nodes) ?? labelOf(edge.target)
           wires.push({
-            edge, direction: 'out', role: port.role,
+            edge, direction: 'out', role: 'out',
             otherEnd: shared ? `${panelName} · ${end}` : end,
           })
         }

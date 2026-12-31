@@ -1,9 +1,11 @@
+import { displayWidgetTargetRangeRepair } from '../../displays/displayControlRangeRepair'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   controlDestinationLabel,
   displayControlEdges,
   displayControlInertReason,
   displayControlInitialValues,
+  displayControlWires,
   displayControlIsUnconfigured,
   displayWidgetWires,
   placeTouchControlIn,
@@ -948,5 +950,37 @@ describe('displayWidgetWires', () => {
       ['out', 'out', 'TFT Display · Juggle · Count'],
       ['out-b', 'out', 'TFT Display · Juggle · Count'],
     ])
+  })
+})
+
+/* A phone page's controls leave from its Web Remote, one `remote:<id>` port each. */
+describe('the wires of a Web Remote with a page design', () => {
+  const remote = node('remote', 'WebRemoteInput', { displayId: 'page' })
+  const other = node('other', 'WebRemoteInput', { displayId: 'elsewhere' })
+  const juggle = node('juggle', 'Juggle', { count: 4, speed: 2 })
+  const nodes = [remote, other, juggle]
+  const wire = (id: string, controlId: string, targetHandle: string, source = 'remote') => ({
+    id, source, sourceHandle: `remote:${controlId}`, target: 'juggle', targetHandle,
+  })
+
+  it('counts each control wired on that remote, and no other', () => {
+    const wires = [
+      wire('a', 'slider', 'count'), wire('b', 'both', 'count'), wire('c', 'both', 'speed'),
+      wire('d', 'dial', 'count', 'other'),
+    ] as never
+    expect([...displayControlWires('page', nodes, wires)].map(([id, found]) => [id, found.length]))
+      .toEqual([['slider', 1], ['both', 2]])
+    expect([...displayControlEdges('page', nodes, wires).keys()]).toEqual(['slider'])
+    expect(displayControlWires('page', nodes, wires, 'panel').size).toBe(0)
+    // A remote with no page has no design to answer for.
+    expect(displayControlWires('', [node('bare', 'WebRemoteInput', {})], [wire('e', 'x', 'count', 'bare')] as never).size).toBe(0)
+  })
+
+  it('lists them for the inspector and offers the range of what they drive', () => {
+    const wires = [wire('a', 'slider', 'count')] as never
+    expect(displayWidgetWires('page', 'slider', nodes, wires))
+      .toEqual([expect.objectContaining({ direction: 'out', role: 'out', otherEnd: 'Juggle · Count' })])
+    const slider = { id: 'slider', type: 'Slider', label: 'S', properties: { min: 0, max: 5000, step: 1 } } as never
+    expect(displayWidgetTargetRangeRepair('page', slider, nodes, wires)?.targetNodeId).toBe('juggle')
   })
 })

@@ -88,3 +88,8 @@ export function displayThemeBackgroundFor(
   if (size.width === size.height) return preset.backgroundAssets.square
   return size.width > size.height ? preset.backgroundAssets.landscape : preset.backgroundAssets.portrait
 }
+
+/** The background a theme gives a phone page: the pack's portrait one, drawn to cover the canvas. */
+export function phoneBackgroundAssetId(themeId: string): string | null {
+  return displayThemePreset(themeId)?.backgroundAssets.portrait ?? null
+}
