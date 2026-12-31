@@ -1,8 +1,9 @@
 /*
  * Which rows the Web Remote node draws. A remote with a long control list
  * folds the rows nothing is wired to. The body, the canvas node and the
- * canvas's accessible port count all draw through `drawnWebRemoteRows`, so
- * a socket and its count never disagree. Folding is presentation only.
+ * canvas's accessible port count all draw through `drawnWebRemoteRows`. In
+ * Edit mode the body draws every row, while the node's accessible output
+ * count stays the folded one. Folding is presentation only.
  */
 import { TOUCH_CONTROL_ADD_HANDLE } from '../displays/displayRegistry'
 

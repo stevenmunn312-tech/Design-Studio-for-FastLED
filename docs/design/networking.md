@@ -277,7 +277,9 @@ gesture.
 
 **Adding a control type.** `WEB_REMOTE_CONTROL_TYPES` is the one list and `webRemoteControlKind` maps
 a type to its behaviour, so the compiler points at every switch that must learn a new kind (the
-page's `controlHtml`, the body's `MiniControl`, the firmware's storage).
+page's `controlHtml`, the body's `MiniControl`, the firmware's storage). A type that shares a kind,
+as Dial shares `range`, gets no such prompt: check its page markup (`controlHtml` in
+`webRemotePage.ts`) and the Scale field condition (`WebRemoteBody.tsx`) by hand.
 `webRemoteControlDataType` reads the output type off the widget's `out` role.
 
 **Text Entry.** The output is the confirmed text, never each keystroke. The page draws a form whose

@@ -146,6 +146,15 @@ describe('normal sketch', () => {
     expect(cpp).toContain('_wrServer_r.on("/set", HTTP_POST, _wrHandleSet_r);')
   })
 
+  it('quantises a Dial over its own range and step, negative minimum included', () => {
+    const { globals } = webRemoteFirmware('r', { controls: [
+      { id: 'pan', type: 'Dial', label: 'Pan', properties: { min: -1, max: 1, step: 0.01 } },
+      { id: 'rate', type: 'Dial', label: 'Rate', properties: { min: 0.1, max: 120, step: 0.1, scale: 'log' } },
+    ] }, 'x')
+    expect(globals).toContain('case 0: _wrVal_r[0] = _wrQuantize_r(v, -1.0f, 1.0f, 0.01f); break;')
+    expect(globals).toContain('case 1: _wrVal_r[1] = _wrQuantize_r(v, 0.1f, 120.0f, 0.1f); break;')
+  })
+
   it('times out a Button whose release was lost', () => {
     const { nodes, edges } = remoteGraph()
     const cpp = generateCpp(nodes, edges)

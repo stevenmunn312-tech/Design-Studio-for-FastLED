@@ -5,8 +5,8 @@
  * Bank derives its own from `buttons`, with a trailing "Add control…" socket.
  * Each control is one of the custom-screen control widgets and borrows that
  * widget's semantics from `displayRegistry.ts` rather than restating them: a
- * Button is true while held, a Toggle latches, a Slider and a Step Control
- * move in a ranged float, a Choice Strip reports an option index and a Colour
+ * Button is true while held, a Toggle latches, a Slider, a Dial and a Step
+ * Control move in a ranged float, a Choice Strip reports an option index and a Colour
  * Picker holds a hue and reports a colour. So a control on the phone, a
  * control on a touch screen and a control minted by a wire all start at the
  * same value and report the same thing.
@@ -42,9 +42,11 @@ export const WEB_REMOTE_NODE_TYPE = 'WebRemoteInput'
 /**
  * The control widgets a phone page can draw, in the order the body offers
  * them. Each is a widget type, so its properties, range and output come from
- * the screen registry; adding a type here means giving it a `kind` below,
- * and the compiler then names every switch (page, firmware, body) that has to
- * learn it.
+ * the screen registry; adding a type here means giving it a `kind` below.
+ * For a new kind the compiler then names every switch (page, firmware, body)
+ * that has to learn it. A type sharing a kind, as Dial shares `range`, needs
+ * its page markup (`controlHtml`) and the body's Scale field condition
+ * checked by hand.
  */
 export const WEB_REMOTE_CONTROL_TYPES = [
   'Button', 'Toggle', 'Slider', 'Dial', 'Step Control', 'Choice Strip', 'Colour Picker', 'Text Entry',

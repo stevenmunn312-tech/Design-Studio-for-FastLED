@@ -182,8 +182,8 @@ export const INPUT_DEFINITIONS: NodeDefinition[] = [
      *
      * Its outputs are its controls, derived from `controls` the way a Button
      * Bank derives its own, with the trailing socket inviting the next. Each
-     * control is a custom-screen control widget (Button, Toggle, Slider, Step
-     * Control, Choice Strip, Colour Picker, Text Entry) and keeps that
+     * control is a custom-screen control widget (Button, Toggle, Slider, Dial,
+     * Step Control, Choice Strip, Colour Picker, Text Entry) and keeps that
      * widget's meaning,
      * so dragging the socket onto a property row mints the same control a
      * Touch node would. It is a network user like Art-Net, so it joins the

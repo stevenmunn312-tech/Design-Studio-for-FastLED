@@ -1,8 +1,9 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 // @ts-expect-error jsdom ships no type declarations; vitest already depends on it.
-import { JSDOM } from 'jsdom'
-import { normalizeWebRemoteControls } from '../webRemote'
+import { JSDOM, VirtualConsole } from 'jsdom'
+import { normalizeWebRemoteControls, webRemoteQuantize } from '../webRemote'
 import { webRemotePageHtml } from '../webRemotePage'
+import { RANGE_TRAVEL_STEPS } from '../../rangeScale'
 import { dialValueFromDrag, stepDisplayControlValue } from '../../../components/DisplayEditor/displayRunPreview'
 import type { DisplayWidget } from '../../displays/displayDocument'
 
@@ -82,12 +83,18 @@ describe('a Dial on the phone page', () => {
     { min: 0, max: 1, step: 0.01, scale: 'linear', start: 0.5, dy: 24 },
     { min: 1, max: 1000, step: 1, scale: 'log', start: 10, dy: -40 },
     { min: 0, max: 100, step: 5, scale: 'linear', start: 90, dy: -500 },
+    { min: -1, max: 1, step: 0.01, scale: 'linear', start: -0.5, dy: -15 },
+    { min: 2.5, max: 7.5, step: 1, scale: 'linear', start: 3.5, dy: -37 },
+    { min: 0.1, max: 120, step: 0.1, scale: 'log', start: 1.5, dy: -41 },
   ])('a drag lands where the touch screen Dial does: $min-$max $scale $dy', async (row) => {
     const page = await dialOnPage(row)
     await page.pointer('pointerdown', 300)
     await page.pointer('pointermove', 300 + row.dy)
     await page.pointer('pointerup', 300 + row.dy)
-    expect(page.board.sent.at(-1)).toBeCloseTo(dialValueFromDrag(dialWidget(row), row.start, row.dy), 6)
+    const preview = dialValueFromDrag(dialWidget(row), row.start, row.dy)
+    expect(page.board.sent.at(-1)).toBeCloseTo(preview, 6)
+    // The firmware's rule leaves that value where the page put it.
+    expect(webRemoteQuantize(dialControls(row)[0], page.board.sent.at(-1))).toBeCloseTo(preview, 6)
   })
 
   it('is a slider to a screen reader and moves one step per arrow key', async () => {
@@ -205,6 +212,48 @@ describe('a Dial on the phone page', () => {
     input.dispatchEvent(new dom.window.Event('change'))
     await tick()
     expect(sent).toEqual(['i=1&v=40'])
+  })
+
+  it('works beside a log slider when the Dial alone is linear', async () => {
+    const controls = normalizeWebRemoteControls([
+      { id: 'd', type: 'Dial', label: 'D', properties: { min: 0, max: 100, step: 1, initial: 20 } },
+      { id: 's', type: 'Slider', label: 'S', properties: { min: 1, max: 1000, step: 1, scale: 'log', initial: 10 } },
+    ])
+    const sent: string[] = []
+    const errors: unknown[] = []
+    const virtualConsole = new VirtualConsole()
+    virtualConsole.on('jsdomError', (error: unknown) => errors.push(error))
+    const dom = new JSDOM(webRemotePageHtml('R', controls), {
+      url: 'http://board.local/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole,
+      beforeParse(window: { Element: { prototype: object } }) {
+        Object.assign(window.Element.prototype, { setPointerCapture: () => {} })
+        Object.assign(window, {
+          fetch: async (url: string, init?: { body: string }) => {
+            if (url === '/set') sent.push(init!.body)
+            return { ok: true, json: async () => [20, 10] }
+          },
+        })
+      },
+    })
+    onTestFinished(() => dom.window.close())
+    await tick()
+    const { document } = dom.window
+    const ring = document.querySelector('[role=slider]')!
+    for (const [type, clientY] of [['pointerdown', 300], ['pointermove', 270], ['pointerup', 270]] as const) {
+      const event = new dom.window.MouseEvent(type, { bubbles: true, clientY })
+      Object.defineProperty(event, 'pointerId', { value: 1 })
+      ring.dispatchEvent(event)
+      await tick()
+    }
+    expect(sent.at(-1)).toBe('i=0&v=45')
+    sent.length = 0
+    const input = document.querySelector('input')!
+    input.value = String(RANGE_TRAVEL_STEPS / 2)
+    input.dispatchEvent(new dom.window.Event('change'))
+    await tick()
+    // Half the travel of 1-1000 is its geometric middle.
+    expect(sent).toEqual(['i=1&v=32'])
+    expect(errors).toEqual([])
   })
 
   it('adds no Dial code to a page without one', () => {
