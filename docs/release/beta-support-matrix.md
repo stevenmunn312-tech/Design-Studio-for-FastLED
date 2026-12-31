@@ -946,8 +946,9 @@ No chip has been run. Record board, FQBN, part and address for each.
   several screens, themes, pack art and the Dial, up to 32 controls and 64 KB on an
   ESP32 or 32 KB on an ESP8266
   ([design](../design/networking.md#designed-page)). Normal sketches and Pattern
-  Slideshows on ESP32 and ESP8266, the SD player on ESP32. The `web-remote` compile
-  fixtures generate each of these; nothing has run on a board. Graduating needs a
+  Slideshows on ESP32 and ESP8266, the SD player on ESP32. Each of these
+  [compiles](../reports/compile/boards-and-links.md#designed-web-remote-page-compile-checks)
+  (2027-01-01, arduino-cli); nothing has run on a board. Graduating needs a
   row serving a page near each size limit to two phones on an ESP32 and an ESP8266,
   driving every control type and changing screens.
 - **WIZnet WIZ850io wired Ethernet** (`EthernetModule`): in the normal sketch it

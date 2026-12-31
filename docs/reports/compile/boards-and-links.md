@@ -1,6 +1,6 @@
 # Compile checks: boards and links
 
-Compile-only evidence for controller boards, custom boards, ESP-NOW board links, wired Ethernet, IR remote receivers and exported PlatformIO projects. Bench results for board links are in [network and performance bench](../bench/network-and-performance-bench.md). Support status is in the [support matrix](../../release/beta-support-matrix.md). Fixture generators live in `scripts/compile-fixtures/`; `artifacts/` and `backend/sketches/` are gitignored, so the tables here are the durable result. Run compiles one at a time.
+Compile-only evidence for controller boards, custom boards, ESP-NOW board links, wired Ethernet, IR remote receivers, exported PlatformIO projects and designed Web Remote pages. Bench results for board links are in [network and performance bench](../bench/network-and-performance-bench.md). Support status is in the [support matrix](../../release/beta-support-matrix.md). Fixture generators live in `scripts/compile-fixtures/`; `artifacts/` and `backend/sketches/` are gitignored, so the tables here are the durable result. Run compiles one at a time.
 
 ## Board-link compile checks
 
@@ -831,3 +831,37 @@ folder (`fbuild build -e <environment> -v`).
   PlatformIO. Their tag archives answered HTTP 200 on 29 December and none
   declares a dependency, so PlatformIO fetches nothing unpinned for them.
 - Every build ran on Windows.
+
+## Designed Web Remote page compile checks
+
+The `web-remote` fixtures lay out one phone page in the screen designer: two
+screens, a theme background, a tinted icon, a Container, all eight control
+types and pack art. It goes into a normal sketch, a Pattern Slideshow and an SD
+player. The `designed-normal-esp8266` sample draws more pack art, to bring its
+page close under an ESP8266's 32 KB limit. There is no ESP8266 player, because
+the player generator writes every sketch for an ESP32. See the
+[design](../../design/networking.md#designed-page).
+
+### Reproduce
+
+```powershell
+npm run gen:compile-fixtures -- web-remote
+python scripts/compile-fixtures/compile-matrix.py --only web-remote/designed
+```
+
+### Results, 1 January 2027
+
+Toolchain: arduino-cli 1.5.1, ESP32 core 3.3.12, ESP8266 core 3.1.2 and
+FastLED 3.10.10. All five were built at `c4a1d3bfa`. The two slideshow samples
+were built again at `0a4092b77`, from the same sources, with the same sizes.
+
+| Fixture | Target | Source | Result | Page | Flash | RAM |
+| --- | --- | --- | --- | --- | --- | --- |
+| `designed-normal` | `esp32:esp32:esp32` | `7e5bc551` | **Pass** | 18,787 | 1,021,499 | 51,440 |
+| `designed-show` | `esp32:esp32:esp32` | `75e620ba` | **Pass** | 18,787 | 1,022,675 | 52,008 |
+| `designed-player` | `esp32:esp32:esp32` | `e4ed7b36` | **Pass** | 18,787 | 1,498,747 | 60,936 |
+| `designed-normal-esp8266` | `esp8266:esp8266:d1_mini` | `ed516549` | **Pass** | 31,329 | 328,728 | 29,636 |
+| `designed-show-esp8266` | `esp8266:esp8266:d1_mini` | `55e44745` | **Pass** | 18,787 | 316,456 | 30,116 |
+
+Sizes are in bytes. These are compiles only: none of these sketches has run on
+a board.
