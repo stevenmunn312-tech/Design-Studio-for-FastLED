@@ -1,9 +1,9 @@
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { placedWidgets, type DisplayDocumentRegistry } from '../../state/displays/displayDocument'
-import { displayWidgetPortId, parseDisplayWidgetPortId } from '../../state/displays/displayRegistry'
+import { displayWidgetBoundField, displayWidgetPortId, parseDisplayWidgetPortId } from '../../state/displays/displayRegistry'
 import { mountedCustomDisplays, namedDesign } from '../../state/displays/mountedDisplays'
 import { designControlBundle } from '../../state/displays/designControlBundle'
-import { isPhoneLiveInput } from '../../state/displays/phoneLive'
+import { isPhoneLiveInput, PHONE_LIVE_SOURCE_INPUT } from '../../state/displays/phoneLive'
 import { shownDesignId } from '../../state/displays/transportDisplay'
 import { displayHasTouch } from '../../build/parts/partCatalogue'
 import { previewAudioCapabilityKind } from '../../state/audio/audioCapabilities'
@@ -43,6 +43,29 @@ function screenShownWires(
     const placed = new Set(placedWidgets(namedDesign(panel, documents)).map((widget) => widget.id))
     return edges.filter((edge) => edge.target === panel.id
       && placed.has(parseDisplayWidgetPortId(edge.targetHandle ?? '')?.widgetId ?? ''))
+  })
+}
+
+/**
+ * The wires into the live items placed on a phone page. The Display input
+ * belongs to the items bound to a field. A remote whose design is missing
+ * says nothing of what it places, so every live wire counts, and the preview
+ * does not go silent until the design is there.
+ */
+function pageShownWires(
+  nodes: StudioNode[],
+  edges: StudioEdge[],
+  documents: DisplayDocumentRegistry,
+): StudioEdge[] {
+  return nodes.filter((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE).flatMap((remote) => {
+    const wires = edges.filter((edge) => edge.target === remote.id && isPhoneLiveInput(WEB_REMOTE_NODE_TYPE, edge.targetHandle))
+    const document = namedDesign(remote, documents)
+    if (!document) return wires
+    const widgets = placedWidgets(document)
+    const placed = new Set(widgets.map((widget) => widget.id))
+    const bound = widgets.some((widget) => displayWidgetBoundField(widget) !== null)
+    return wires.filter(({ targetHandle }) => (targetHandle === PHONE_LIVE_SOURCE_INPUT
+      ? bound : placed.has(parseDisplayWidgetPortId(targetHandle ?? '')?.widgetId ?? '')))
   })
 }
 
@@ -178,13 +201,7 @@ export function graphConsumesAudio(
   edges: StudioEdge[],
   documents: DisplayDocumentRegistry = {},
 ): boolean {
-  const pageTypes = new Map(nodes
-    .filter((node) => node.data.nodeType === WEB_REMOTE_NODE_TYPE)
-    .map((node) => [node.id, node.data.nodeType]))
-  const shown = [
-    ...screenShownWires(nodes, edges, documents),
-    ...edges.filter((edge) => isPhoneLiveInput(pageTypes.get(edge.target), edge.targetHandle)),
-  ]
+  const shown = [...screenShownWires(nodes, edges, documents), ...pageShownWires(nodes, edges, documents)]
   // A Spectrum takes the sound itself.
   if (shown.some((wire) => inputHearsAudio(nodes, edges, wire.target, wire.targetHandle))) return true
 

@@ -141,6 +141,32 @@ describe('graphConsumesAudio', () => {
       expect(graphConsumesAudio([audio, fft, node('clock', 'RTCInput'), remote([METER])],
         [heard, edge('e2', 'clock', 'hour', 'r', METER.id)])).toBe(false)
     })
+
+    it('does not count sound into an item that is not placed on the page', () => {
+      const bounds = { x: 0, y: 0, width: 100, height: 60 }
+      const DISPLAY = { id: 'display', dataType: 'display' }
+      const made = remote([SPECTRUM, METER, DISPLAY])
+      const named = { ...made, data: { ...made.data, properties: { displayId: 'page' } } } as unknown as StudioNode
+      const page = (...widgets: Record<string, unknown>[]) => (
+        { page: { displayId: 'page', surface: 'phone', widgets } }) as unknown as DisplayDocumentRegistry
+      const fft = node('fft', 'FFTAnalyzer')
+      const show = node('show', 'PatternSlideshow')
+      const cases: [Record<string, unknown>, StudioNode[], StudioEdge[]][] = [
+        [{ id: 'bars', type: 'Spectrum' }, [audio, named], [edge('e1', 'audio', 'audio', 'r', SPECTRUM.id)]],
+        [{ id: 'meter', type: 'Value Meter' }, [audio, fft, named],
+          [edge('e1', 'audio', 'audio', 'fft', 'audio'), edge('e2', 'fft', 'bass', 'r', METER.id)]],
+        // The Display input is read by the items bound to a field of it.
+        [{ id: 'now', type: 'Pattern Browser', properties: { source: 'selection' } }, [audio, show, named],
+          [edge('e1', 'audio', 'audio', 'show', 'audio'), edge('e2', 'show', 'display', 'r', DISPLAY.id)]],
+      ]
+      for (const [widget, nodes, edges] of cases) {
+        expect(graphConsumesAudio(nodes, edges, page({ ...widget, bounds })), String(widget.type)).toBe(true)
+        expect(graphConsumesAudio(nodes, edges, page(widget)), String(widget.type)).toBe(false)
+        expect(graphConsumesAudio(nodes, edges, page({ id: 'other', type: 'Progress', bounds })), String(widget.type)).toBe(false)
+        // Nothing says what is placed until the design is there.
+        expect(graphConsumesAudio(nodes, edges), String(widget.type)).toBe(true)
+      }
+    })
   })
 
   describe('with sound shown only on a touch screen', () => {
