@@ -23,7 +23,8 @@
  * - `live-show-output` and `live-player-output`: the same two with the LED
  *   output on the page's one Display input, reading the brightness and Enabled
  *   that the page's own Slider and Toggle are wired to.
- * - `starter`: the Start Gallery's Web Remote as the app opens it, for an ESP32.
+ * - `starter`, `starter-show`: the Start Gallery's Web Remote and Web Remote Show
+ *   as the app opens them, for an ESP32.
  *   Each live sketch prints the app's RAM estimate for the remote, to hold
  *   against the compiler's, and reports telemetry, so it also serves the load
  *   measurement (scripts/bench/web-remote-load.py).
@@ -44,6 +45,7 @@ import { createPhoneDocument, phoneDocumentControls } from '../../src/state/disp
 import { heldPhoneLive, PHONE_LIVE_LIMITS, type PhoneLiveItem } from '../../src/state/displays/phoneLive'
 import { syncDisplayNodesInContent } from '../../src/state/displayNodeSync'
 import { buildBoardAwareStarter, STARTER_TEMPLATES } from '../../src/state/patterns/starterTemplates'
+import { starterSlideshowPatterns } from '../../src/state/patterns/starterShowPatterns'
 import type { GroupRegistry } from '../../src/state/evaluator/types'
 import { useGraphStore, type StudioEdge, type StudioNode } from '../../src/state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
@@ -505,22 +507,25 @@ function outputSketch(name: string, kind: LiveKind): string {
   return source
 }
 
-/** The Start Gallery's Web Remote, as the app opens it. */
-async function starterSketch(): Promise<string> {
-  const template = STARTER_TEMPLATES.find(({ id }) => id === 'web-remote')
-  if (!template) throw new Error('No Web Remote starter')
+/** A Start Gallery phone page starter, as the app opens it. */
+async function starterSketch(starterId: string): Promise<string> {
+  const template = STARTER_TEMPLATES.find(({ id }) => id === starterId)
+  if (!template) throw new Error(`No ${starterId} starter`)
   const built = buildBoardAwareStarter(template, [board(ESP32.profileId)], ESP32.fqbn)
   // A starter's ids carry the time it was opened; without it the same starter is the same sketch.
   const { nodes: starterNodes, edges: starterEdges, displayDocuments: starterPages } = JSON.parse(
     JSON.stringify(built).replace(/-\d{13}\b/g, '')) as typeof built
   // Loading is what starts each control at its property's value.
   useGraphStore.getState().loadGraph(starterNodes, starterEdges, { displayDocuments: starterPages })
-  const { nodes, edges, displayDocuments } = useGraphStore.getState()
+  const collection = useGraphStore.getState().nodes.find((entry) => entry.data.nodeType === 'PatternCollection')
+  if (collection) useGraphStore.getState().addPatternsToCollection(collection.id, starterSlideshowPatterns())
+  const { nodes, edges, displayDocuments, graphData } = useGraphStore.getState()
   const [[pageId, document]] = Object.entries(displayDocuments)
   const art = { [pageId]: await packArt(document) }
-  const errors = findDeployBlockingErrors(nodes, edges, ESP32.fqbn, displayDocuments, {}, art)
-  if (errors.length > 0) throw new Error(`starter: ${errors.join(' ')}`)
-  return generateCpp(nodes, edges, {}, { displayDocuments, phonePageArt: art })
+  const errors = findDeployBlockingErrors(nodes, edges, ESP32.fqbn, displayDocuments, graphData, art)
+  if (errors.length > 0) throw new Error(`${starterId}: ${errors.join(' ')}`)
+  const options = { displayDocuments, phonePageArt: art }
+  return collection ? generateShowSketch(nodes, edges, graphData, options) : generateCpp(nodes, edges, {}, options)
 }
 
 const sketches: Record<string, string> = {
@@ -538,7 +543,8 @@ const sketches: Record<string, string> = {
   'live-player': liveSketch('live-player', LIVE_PLAYER, ESP32),
   'live-show-output': outputSketch('live-show-output', LIVE_SHOW),
   'live-player-output': outputSketch('live-player-output', LIVE_PLAYER),
-  starter: await starterSketch(),
+  starter: await starterSketch('web-remote'),
+  'starter-show': await starterSketch('web-remote-show'),
 }
 
 const outDir = resolve(process.argv[2] ?? 'artifacts/web-remote-compile')

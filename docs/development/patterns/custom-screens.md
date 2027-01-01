@@ -465,7 +465,7 @@ Design context: [networking](../../design/networking.md#web-remote).
   output. Declaring a widget output anywhere else brings back use before
   declaration (`emittedDeclarationOrder.test.ts`).
 - **A starter's screen is a document, not a template.** The Touch Screen Control
-  design and the Web Remote's page are built in `src/state/patterns/starterScreens.ts` and handed to
+  design and the two Web Remote pages are built in `src/state/patterns/starterScreens.ts` and handed to
   `loadGraph` as `displayDocuments`; ports are minted before its wires.
 - **Level gate.** The Touch node's bundle loop (`src/nodes/input/evaluate.ts`)
   gates a `level` field on `runtime.readDisplayWidget(...)?.touchCount > 0`;

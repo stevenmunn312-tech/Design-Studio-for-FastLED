@@ -43,7 +43,7 @@ What makes the Studio useful:
 
 ## Start with a spark, not an empty canvas
 
-The Start Gallery includes guided starters for Juggle, FastLED’s DemoReel100, Fire, scrolling text, live audio, field warping, generative shows, music-synced SD playback, pattern slideshows, and two where the physical controls are already wired — a knob and button dimming an LED output, and an encoder stepping through a slideshow. Four more control the LEDs from a custom touch screen, a handheld IR remote, a phone page over Wi-Fi, and a second board over ESP-NOW. Each starter arrives with an editable Comment node explaining what to try next.
+The Start Gallery includes guided starters for Juggle, FastLED’s DemoReel100, Fire, scrolling text, live audio, field warping, generative shows, music-synced SD playback, pattern slideshows, and two where the physical controls are already wired — a knob and button dimming an LED output, and an encoder stepping through a slideshow. Five more control the LEDs from a custom touch screen, a handheld IR remote, a phone page over Wi-Fi, a phone page that runs a whole pattern show, and a second board over ESP-NOW. Each starter arrives with an editable Comment node explaining what to try next.
 
 ![The full-screen Start Gallery with beginner, audio, field, and show templates](docs/images/readme/design-studio-start-gallery.webp)
 

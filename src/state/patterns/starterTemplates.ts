@@ -16,7 +16,7 @@ import { syncDisplayNodesInContent } from '../displayNodeSync'
 import type { DisplayDocument, DisplayDocumentRegistry } from '../displays/displayDocument'
 import { displayDocumentPorts } from '../displays/displayRegistry'
 import { CUSTOM_DESIGN_LAYOUT } from '../displays/transportDisplay'
-import { phoneStarterPage, touchStarterScreen } from './starterScreens'
+import { phoneShowStarterPage, phoneStarterPage, touchStarterScreen } from './starterScreens'
 import type { StudioNode, StudioEdge } from '../graphStore'
 
 export interface StarterTemplate {
@@ -943,6 +943,45 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
       { source: 'bank', sourceHandle: 'name', target: 'remote', targetHandle: 'widget:palette-name:value' },
       { source: 'sweep', sourceHandle: 'color', target: 'remote', targetHandle: 'widget:glow:value' },
       { source: 'out', sourceHandle: 'display', target: 'remote', targetHandle: 'display' },
+    ],
+  }),
+  template({
+    id: 'web-remote-show',
+    level: 'Intermediate',
+    preview: 'Open Phone preview on the Web Remote node and run the show with the mouse.',
+    before: ['A Wi-Fi network, and a phone on it'],
+    name: 'Web Remote Show',
+    description: 'A pattern show run from your phone: see what is playing, step through the patterns, or let them change by themselves.',
+    slideshowPatterns: true,
+    completionSteps: [
+      'Open Phone preview on the Web Remote node and press the arrows to step through the patterns; the page names the one playing.',
+      'Switch Auto Change off: the show stays on that pattern until you press an arrow. Switch it on and it moves by itself again.',
+      'Set how long each pattern plays with Min Time and Max Time on the Pattern Slideshow.',
+      'Enter your Wi-Fi network on the Board, check the LED pins and capacity, then upload.',
+      'Open the board’s address on a phone on the same network to use the page.',
+    ],
+    screens: { remote: phoneShowStarterPage },
+    nodeSpecs: [
+      { id: 'remote', type: 'WebRemoteInput', col: 0, row: 0, properties: { title: 'Light show' } },
+      { id: 'collection', type: 'PatternCollection', col: 0, row: 1 },
+      // Short holds, so Auto Change is seen to work soon after it is switched on.
+      { id: 'show', type: 'PatternSlideshow', properties: { order: 'Sequential', minTime: 6, maxTime: 10 }, col: 1, row: 0 },
+      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix', ...LIT_OUTPUT }, col: 2, row: 0 },
+      tutorialNote(
+        'guide', 0, -1,
+        'WEB REMOTE SHOW \nThe phone page runs the show. Auto Change on: patterns change by themselves. Off: only the arrows change them.\nThe slideshow’s Display output tells the page which pattern is playing.',
+        TRY_COLOR,
+      ),
+    ],
+    edgeSpecs: [
+      { source: 'collection', sourceHandle: 'patternset', target: 'show', targetHandle: 'patternset' },
+      { source: 'show', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
+      { source: 'remote', sourceHandle: webRemotePortId('auto-change'), target: 'show', targetHandle: 'autoChange' },
+      { source: 'remote', sourceHandle: webRemotePortId('pattern-previous'), target: 'show', targetHandle: 'patternPrevious' },
+      { source: 'remote', sourceHandle: webRemotePortId('pattern-next'), target: 'show', targetHandle: 'patternNext' },
+      { source: 'remote', sourceHandle: webRemotePortId('power'), target: 'out', targetHandle: 'enabled' },
+      { source: 'remote', sourceHandle: webRemotePortId('brightness'), target: 'out', targetHandle: 'brightness' },
+      { source: 'show', sourceHandle: 'display', target: 'remote', targetHandle: 'display' },
     ],
   }),
   template({

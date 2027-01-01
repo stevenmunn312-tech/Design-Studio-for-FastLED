@@ -392,6 +392,33 @@ describe('startFlow', () => {
       expect(ledStatus(nodes, edges)).toMatchObject({ enabled: true, brightness: 1 })
     })
 
+    it('opens the Web Remote Show starter with Auto Change and the arrows running the show', () => {
+      const { nodes, edges, displayDocuments, byType, wires } = loaded('web-remote-show')
+      const remote = byType('WebRemoteInput')
+      expect(wires(remote)).toEqual([
+        'PatternSlideshow.autoChange', 'PatternSlideshow.patternPrevious', 'PatternSlideshow.patternNext',
+        'MatrixOutput.enabled', 'MatrixOutput.brightness',
+      ])
+      const page = displayDocuments[String(remote.data.properties.displayId)]
+      const sockets = (ports: unknown) => (ports as { id: string }[]).map((port) => port.id)
+        .filter((id) => id !== TOUCH_CONTROL_ADD_HANDLE).sort()
+      expect(edges.filter((edge) => edge.source === remote.id).map((edge) => edge.sourceHandle).sort())
+        .toEqual(sockets(remote.data.outputs))
+      // The pattern's name comes over Display; only the headings are left to wire.
+      expect(edges.filter((edge) => edge.target === remote.id).map((edge) => edge.targetHandle)).toEqual(['display'])
+      expect(sockets(remote.data.inputs)).toEqual(['display', 'widget:auto-label:value', 'widget:title:value'])
+      // The show opens changing by itself, and the page says so.
+      const starts = Object.fromEntries((remote.data.properties.controls as { id: string; properties: Record<string, unknown> }[])
+        .map((control) => [control.id, control.properties.initial]))
+      expect(starts).toMatchObject({ 'auto-change': true, power: true, brightness: 1 })
+      expect(displayLayoutIssues(page)).toEqual([])
+      expect(validateGraph(nodes, edges).errors).toEqual([])
+      expect(buildGraphDiagnostics(nodes, edges, { selectedFqbn: 'esp32:esp32:esp32', displayDocuments })
+        .map((diagnostic) => diagnostic.id).filter((id) => id !== 'supply-prompt'))
+        .toEqual(['network-config-board-is-missing-its-wi-fi-ssid'])
+      expect(ledStatus(nodes, edges)).toMatchObject({ enabled: true, brightness: 1 })
+    })
+
     it('opens the IR Remote and ESP-NOW starters with every wire live', () => {
       for (const id of ['ir-remote', 'esp-now-dimmer']) {
         const { nodes, edges } = loaded(id)

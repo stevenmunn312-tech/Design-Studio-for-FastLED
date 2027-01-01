@@ -11,12 +11,14 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
-- Four Start Gallery starters for controlling LEDs without a wired knob:
+- Five Start Gallery starters for controlling LEDs without a wired knob:
   **Touch Screen Control** (a three-screen touch panel with dials for a pattern's
   shape, a palette picker, and the LEDs' power and brightness),
   **IR Remote** (the kit remote stepping patterns, dimming and blacking out),
   **Web Remote** (a designed phone page for a campfire, with dials, sliders, a
-  palette picker and live readings) and
+  palette picker and live readings),
+  **Web Remote Show** (a phone page running a pattern show, with the pattern's name,
+  step buttons and an Auto Change switch) and
   **ESP-NOW Dimmer** (a second board dimming the LEDs by radio). The screen and
   phone starters open with their controls already made and wired.
 - Two sensor parts come with the app, so Digital Sensor and Analog Sensor work

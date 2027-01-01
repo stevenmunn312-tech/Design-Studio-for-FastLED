@@ -138,7 +138,52 @@ export function touchStarterScreen(displayId: string): DisplayDocument {
 }
 
 const EMBER = 'control:06-ember-pulse'
+const AURORA = 'control:07-aurora'
 const PAGE_WIDTH = PHONE_CANVAS.width - 2 * PHONE_PAGE_MARGIN
+
+/** The Web Remote Show starter's phone page: what is playing, and who changes it. */
+export function phoneShowStarterPage(displayId: string): DisplayDocument {
+  const base = createPhoneDocument(displayId, [])
+  const add = onScreen(base.screens[0].id)
+  const card = (id: string, label: string, y: number, height: number) => (
+    add('Container', id, label, [PHONE_PAGE_MARGIN, y, PAGE_WIDTH, height]))
+
+  return {
+    ...base,
+    theme: {
+      ...applyDisplayThemePreset(base.theme, 'theme:07-aurora'),
+      background: { kind: 'image', assetId: 'background:07-aurora:240x320' },
+      // Flat cards: a widget inside a card shows no frame of its own.
+      borderWidth: 0,
+    },
+    widgets: [
+      card('header', 'Header', 16, 72),
+      add('Toggle', 'power', 'LEDs on', [24, 24, 56, 56], {
+        assetId: `${AURORA}:led-toggle`, presentation: 'icon',
+      }, 'header'),
+      add('Text', 'title', 'Title', [88, 24, 240, 56], { text: 'Light show', fontSize: 24, wrap: false }, 'header'),
+
+      card('pattern-card', 'Pattern card', 104, 224),
+      // Names the slideshow wired into Display, so it needs no wire of its own.
+      add('Pattern Browser', 'playing', 'Now playing', [24, 112, 312, 104], { align: 'center' }, 'pattern-card'),
+      add('Button', 'pattern-previous', 'Previous pattern', [64, 232, 80, 80], {
+        text: 'Back', assetId: `${AURORA}:pattern-previous`, presentation: 'icon',
+      }, 'pattern-card'),
+      add('Button', 'pattern-next', 'Next pattern', [216, 232, 80, 80], {
+        text: 'Next', assetId: `${AURORA}:pattern-next`, presentation: 'icon',
+      }, 'pattern-card'),
+
+      card('auto-card', 'Auto Change card', 344, 88),
+      add('Image/Icon', 'auto-icon', 'Auto Change icon', [32, 364, 48, 48], { assetId: `${AURORA}:auto-advance` }, 'auto-card'),
+      add('Text', 'auto-label', 'Auto Change label', [88, 360, 136, 56], { text: 'Auto Change', fontSize: 20, wrap: false }, 'auto-card'),
+      add('Toggle', 'auto-change', 'Auto Change', [232, 360, 96, 56], {}, 'auto-card'),
+
+      add('Slider', 'brightness', 'Brightness', [PHONE_PAGE_MARGIN, 448, PAGE_WIDTH, 72], {
+        ...rangeOf('MatrixOutput', 'outputBrightness'), showLabel: true,
+      }),
+    ],
+  }
+}
 
 /** The Web Remote starter's phone page: one screen, so every control is under a thumb. */
 export function phoneStarterPage(displayId: string): DisplayDocument {
