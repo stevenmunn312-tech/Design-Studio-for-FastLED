@@ -40,6 +40,7 @@ import type { DisplaySignalKind } from '../../state/displays/displaySignal'
 import { cppComment, cppStringLiteral, safeId } from '../cppLiterals'
 import { getNetworkCredentials } from '../../state/peripherals/networkCredentials'
 import type { ControlInputEmission } from '../controlInputCpp'
+import { rtcHelperCpp } from './rtcCpp'
 
 export const LINK_MAGIC = 'FLLK'
 /** 2: a clock travels as seconds since 2000 with its Synced flag; frames carry the quiet flag. */
@@ -356,13 +357,21 @@ export function linkedDisplayOf(plan: BoardLinkPlan | null, source: StudioNode |
 
 /**
  * A link-in as a control source: a float, a level or a press, a colour or a
- * text, read off the link before the control graph runs. A datetime or a
- * display has no control type, and the caller reports the wire.
+ * text, read off the link before the control graph runs. A display's clock has
+ * no port: it is declared as the struct an RTC would have written. A datetime
+ * or any other display has no control type, and the caller reports the wire.
  */
 export function boardLinkControlEmission(plan: BoardLinkPlan | null, node: StudioNode, id: string): ControlInputEmission | null {
   if (!plan || node.data.nodeType !== BOARD_LINK_IN_NODE_TYPE) return null
   const props = boardLinkPropertiesOf(node)
   if (!props) return null
+  const clock = props.displayKind === 'clock' ? props.fields?.[0] : undefined
+  if (clock) {
+    return {
+      setup: [], outputs: {}, helpers: [rtcHelperCpp().join('\n')],
+      loop: boardLinkDateTimeCpp(plan, props, linkedClockSymbol(node.id), clock.index),
+    }
+  }
   const type = props.dataType
   if (type !== 'float' && type !== 'bool' && type !== 'color' && type !== 'string') return null
   const cpp = type === 'bool' ? 'bool' : type === 'color' ? 'CRGB' : type === 'string' ? 'const char *' : 'float'

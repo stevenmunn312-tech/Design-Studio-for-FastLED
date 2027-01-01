@@ -9,6 +9,7 @@ import type { GroupRegistry } from '../../../state/evaluator/types'
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../../state/nodeLibrary'
 import { findOutputRuntimeIssues } from '../../../utils/validateGraph'
+import { boundDisplaySourceFields } from '../customDisplayControlGraph'
 import { controlGraphCpp, MAX_CONTROL_GRAPH_NODES } from '../../controlGraph'
 import { PLAYER_SOURCE_EXPRESSIONS, playerControlGraph } from '../../player/playerControlGraph'
 import { SHOW_SOURCE_EXPRESSIONS, showControlRouting } from '../../player/showControlRouting'
@@ -254,6 +255,66 @@ describe.each(['show', 'player'] as const)('live items in a %s', (engine) => {
       { widgetId: 'temp', role: 'value', expression: expect.stringMatching(/^n_/), live: expect.stringMatching(/^_lnkUp\d$/) },
       { widgetId: 'lamp', role: 'value', expression: '(n_math_result >= 0.5f)' },
     ])
+  })
+
+  /** This board's half of a graph whose page and panel both read `source`, which is on board 2. */
+  function linkedDisplay(widgets: Widget[], parts: StudioNode[], wires: StudioEdge[], source: string) {
+    const panel = node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'glass' })
+    const { nodes, edges, displayDocuments } = graph(engine, design(...widgets), [node('board-root', 'Board'), node('board-2', 'Board'), panel, ...parts],
+      [...wires, edge(source, 'display', 'r', 'display'), edge(source, 'display', 'tft', 'display')])
+    const glass = { ...design(...widgets), displayId: 'glass', surface: undefined, designSize: { width: 240, height: 320 } } as DisplayDocument
+    const documents = { ...displayDocuments, glass }
+    const synced = syncDisplayNodesInContent({ nodes, edges }, documents)
+    const part = boardPartition(synced.nodes, synced.edges, 'board-root')
+    const routing = (engine === 'show' ? showControlRouting : playerControlGraph)(part.nodes, part.edges, documents, 'engine', groups)
+    expect(routing.errors).toEqual([])
+    return { routing, part, documents, bindings: routing.custom.displays[0].bindings }
+  }
+  const away = { boardId: 'board-2' }
+  const up = expect.stringMatching(/^_lnkUp\d$/)
+
+  it('reads another board’s slideshow over the link, not its own', () => {
+    const { routing, bindings, part, documents } = linkedDisplay(
+      [BROWSER, { id: 'title', type: 'Text', properties: { source: 'title' } }],
+      [node('set2', 'PatternCollection', { patternIds: ['pattern'], ...away }), node('far', 'PatternSlideshow', away), node('out2', 'MatrixOutput', { width: 8, height: 8, ...away })],
+      [edge('set2', 'patternset', 'far', 'patternset'), edge('far', 'frame', 'out2', 'frame')], 'far')
+    const readings = routing.phoneLive!.readings
+    expect(readings.map(({ role }) => role)).toEqual(['value', 'patternIndex', 'patternCount'])
+    for (const { expression, live } of readings) {
+      expect(expression).toContain('_lnk')
+      expect(live).toEqual(up)
+    }
+    expect(bindings.now).toEqual(readings.map(({ role, expression, live }) => ({ role, expression, live })))
+    // What the link does not carry is no reading, on either.
+    expect(bindings.title).toBeUndefined()
+    expect(routing.custom.unresolvedSources.map(({ field }) => field)).toEqual(['title'])
+    // Nothing here names this board's own patterns, so its name table is not emitted.
+    expect([...boundDisplaySourceFields(routing.custom)]).toEqual([])
+    if (engine === 'show') {
+      const cpp = generateShowSketch(part.nodes, part.edges, groups, { displayDocuments: documents })
+      expect(cpp).not.toContain('_patNameStr_show')
+    }
+  })
+
+  it('reads another board’s power monitor and clock over the link', () => {
+    const power = linkedDisplay([{ id: 'x', type: 'Numeric Readout', properties: { source: 'volts' } }], [node('ina', 'PowerMonitorInput', away)], [], 'ina')
+    expect(power.routing.phoneLive!.readings).toEqual([{ widgetId: 'x', role: 'value', expression: expect.stringContaining('_lnkFloat('), live: up }])
+    expect(power.bindings.x).toEqual([{ role: 'value', expression: power.routing.phoneLive!.readings[0].expression, live: up }])
+
+    const clock = linkedDisplay([{ id: 'x', type: 'Text', properties: { source: 'time' } }], [node('module', 'RtcModule', away), node('rtc', 'RTCInput', { timeSource: 'DS3231' })], [], 'rtc')
+    const { expression } = clock.routing.phoneLive!.readings[0]
+    const symbol = expression.match(/^_rtcClockText\((n_\w+_dateTime)\)$/)![1]
+    expect(clock.routing.phoneLive!.readings[0].live).toEqual(up)
+    expect(clock.bindings.x).toEqual([{ role: 'value', expression, live: up }])
+    // Declared once, with the calendar helpers it is built by.
+    const emitted = controlGraphCpp(clock.routing.graph)
+    expect(emitted.loop.join('\n').split(`_RtcDateTimeValue ${symbol} =`)).toHaveLength(2)
+    expect(emitted.helpers.join('\n')).toContain('void _rtcCivilFromDays(')
+    if (engine === 'show') {
+      const cpp = generateShowSketch(clock.part.nodes, clock.part.edges, groups, { displayDocuments: clock.documents })
+      expect(cpp.indexOf(`_RtcDateTimeValue ${symbol} =`)).toBeGreaterThan(cpp.indexOf('void _rtcCivilFromDays('))
+      expect(cpp.lastIndexOf(expression)).toBeGreaterThan(cpp.indexOf(`_RtcDateTimeValue ${symbol} =`))
+    }
   })
 
   it('holds the page to the control graph’s limits', () => {

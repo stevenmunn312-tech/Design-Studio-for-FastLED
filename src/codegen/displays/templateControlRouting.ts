@@ -11,7 +11,7 @@ import { createControlGraph, controlReferenceCpp, type ControlReference } from '
 import { NODE_LIBRARY } from '../../state/nodeLibrary'
 import { PLAYER_CONTROL_BUTTONS, designControlBundleEmit, type PlayerControlButtonEmit, type PlayerControlsEmit } from '../player/playerControlsCpp'
 import { BOARD_LINK_IN_NODE_TYPE } from '../../build/boardLinks'
-import { boardLinkPlan, linkedWireUpExpr } from '../peripherals/espNowLinkCpp'
+import { boardLinkPlan, linkedDisplayOf, linkedWireUpExpr } from '../peripherals/espNowLinkCpp'
 import { boardLinkControlsEmit } from '../peripherals/boardLinkControlsCpp'
 import type { PhonePageDesign } from '../../state/peripherals/phonePage/phonePageHtml'
 import { homeAssistantFollowCpp, type HomeAssistantFollowCpp } from '../peripherals/homeAssistantCpp'
@@ -24,8 +24,8 @@ import {
   PHONE_LIVE_SOURCE_INPUT, phoneLiveInputs, phoneLiveSources, phoneWidgetName, shownPhoneLiveReadings, type PhoneLiveItem,
 } from '../../state/displays/phoneLive'
 import { customDisplayControlPlan, bindCustomDisplayControls, bindCustomDisplaySources } from './customDisplayControlGraph'
-import { normalSketchSourceExpressions, resolveBoundWidgets, type DisplaySourceExpressions, type LedStatusExpressions } from './displaySourceExpressions'
-import type { PhoneLiveReading } from './displayInputExpressions'
+import { normalSketchSourceExpressions, resolveBoundWidgets, type DisplaySourceExpressions, type DisplaySourceReading, type LedStatusExpressions } from './displaySourceExpressions'
+import { linkedDisplayReading, type PhoneLiveReading } from './displayInputExpressions'
 import { packedColorCpp } from '../colorControlCpp'
 import type { ControlDataType } from '../scalarControlCpp'
 import { phoneLiveRemotes } from '../emitOrder'
@@ -393,21 +393,23 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
     const symbol = clockFor(source.id)
     if (symbol) clockTables.set(edge.target, normalSketchSourceExpressions(symbol))
   }
-  const sourceExpressionsFor = (nodeId: string): DisplaySourceExpressions => {
-    const power = powerSources.get(nodeId)
-    if (power) return power
-    const led = ledTables.get(nodeId)
-    if (led) return led
-    const clock = clockTables.get(nodeId)
-    if (clock) return clock
+  const sourceFor = (nodeId: string): DisplaySourceReading => {
     const edge = incoming.get(`${nodeId}:display`)
+    // Another board's display answers from what its link carries, never from this template.
+    const linked = linkedDisplayOf(linkPlan, edge && byId.get(edge.source))
+    if (linked) {
+      return linked.clockExpr && !graph.requireLinkedClock(edge!.source)
+        ? { expressions: {}, live: linked.upExpr } : linkedDisplayReading(linked)
+    }
+    const local = powerSources.get(nodeId) ?? ledTables.get(nodeId) ?? clockTables.get(nodeId)
+    if (local) return { expressions: local }
     const source = edge?.sourceHandle === 'display' ? byId.get(edge.source) : undefined
     // One display wire replaces the whole table. An RTC this template cannot
     // read leaves the widgets blank rather than showing the template's own source.
-    if (source?.data.nodeType === 'RTCInput') return {}
-    return context.sourceExpressions ?? {}
+    if (source?.data.nodeType === 'RTCInput') return { expressions: {} }
+    return { expressions: context.sourceExpressions ?? {} }
   }
-  bindCustomDisplaySources(custom, sourceExpressionsFor)
+  bindCustomDisplaySources(custom, sourceFor)
   // Enabled is a control wire like any other now: the panel keeps one latch,
   // written where its expression is evaluable and read by the drawing, touch
   // and output-rest that a disabled panel has to skip. Refusing the wire here
@@ -473,7 +475,8 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
     }
     // Without a Display wire a bound item has no reading, as in the phone preview.
     if (incoming.has(`${remote.id}:${PHONE_LIVE_SOURCE_INPUT}`)) {
-      readings.push(...resolveBoundWidgets(phoneLiveSources(document), sourceExpressionsFor(remote.id)).bindings)
+      const { expressions, live: current } = sourceFor(remote.id)
+      readings.push(...resolveBoundWidgets(phoneLiveSources(document), expressions, current).bindings)
     }
     const shown = shownPhoneLiveReadings(items, readings)
     graph.requireRemote(remote.id, new Set(shown.map(({ widgetId }) => widgetId)))

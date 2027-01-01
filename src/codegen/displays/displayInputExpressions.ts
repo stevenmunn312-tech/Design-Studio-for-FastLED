@@ -10,8 +10,8 @@ import type { NodePort } from '../../types'
 import { safeId } from '../cppLiterals'
 import { packedColorCpp } from '../colorControlCpp'
 import type { EmitContext } from '../emitContext'
-import { linkedDisplayOf, linkedWireUpExpr } from '../peripherals/espNowLinkCpp'
-import { normalSketchSourceExpressions, resolveBoundWidgets } from './displaySourceExpressions'
+import { linkedDisplayOf, linkedWireUpExpr, type LinkedDisplay } from '../peripherals/espNowLinkCpp'
+import { normalSketchSourceExpressions, resolveBoundWidgets, type DisplaySourceReading } from './displaySourceExpressions'
 
 /** One reading a widget is fed, resolved to the sketch's own symbols. */
 export interface PhoneLiveReading {
@@ -47,6 +47,11 @@ export function displayWireExpression(
   return port.dataType === 'color' ? packedColorCpp(varExpr) : varExpr
 }
 
+/** What a display from another board answers: a clock off its one time, any other kind the fields its link carries. */
+export function linkedDisplayReading({ clockExpr, fields, upExpr }: LinkedDisplay): DisplaySourceReading {
+  return { expressions: clockExpr ? normalSketchSourceExpressions(clockExpr) : fields, live: upExpr }
+}
+
 /**
  * Every reading a normal sketch has for this node's widgets. `inputs` are the
  * widget inputs its design gives it; bound widgets come from `widgetSources`.
@@ -77,17 +82,14 @@ export function displayInputReadings(
   const sourceId = incoming.get(`${node.id}:display`)?.srcId
   const source = sourceId === undefined ? undefined : nodeMap.get(sourceId)
   const linked = linkedDisplayOf(boardLink, source)
-  const kind = linked?.kind ?? (source ? DISPLAY_SOURCE_NODE_TYPES[String(source.data.nodeType ?? '')] : null)
-  const expressions = linked
-    ? (linked.clockExpr ? normalSketchSourceExpressions(linked.clockExpr) : linked.fields)
-    : normalSketchSourceExpressions(
+  const kind = source ? DISPLAY_SOURCE_NODE_TYPES[String(source.data.nodeType ?? '')] : null
+  const { expressions, live }: DisplaySourceReading = linked ? linkedDisplayReading(linked) : {
+    expressions: normalSketchSourceExpressions(
       kind === 'clock' && sourceId !== undefined ? `n_${safeId(sourceId)}_dateTime` : null,
       // The fixture this sketch is driving, read as the fixed LED Status layout reads it.
       kind === 'ledOutput' ? ledStatusEmit(source) : null,
       kind === 'powerMonitor' ? powerMonitorExpressions(sourceId) : null,
-    )
-  for (const bound of resolveBoundWidgets(p.widgetSources, expressions).bindings) {
-    readings.push({ ...bound, ...(linked ? { live: linked.upExpr } : {}) })
+    ),
   }
-  return readings
+  return [...readings, ...resolveBoundWidgets(p.widgetSources, expressions, live).bindings]
 }

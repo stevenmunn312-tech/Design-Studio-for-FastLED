@@ -28,10 +28,18 @@ import { panelDisplaySourceKind } from '../../state/displays/mountedDisplays'
  */
 export type DisplaySourceExpressions = Readonly<Record<string, string | null | undefined>>
 
+/** What one Display input reads. */
+export interface DisplaySourceReading {
+  expressions: DisplaySourceExpressions
+  /** C++ that is true while the readings are current; absent for a source on this board. */
+  live?: string
+}
+
 export interface BoundWidgetBinding {
   widgetId: string
   role: string
   expression: string
+  live?: string
 }
 
 export interface BoundWidgetResolution {
@@ -50,7 +58,9 @@ export interface BoundWidgetResolution {
 export function resolveBoundWidgets(
   sources: unknown,
   expressions: DisplaySourceExpressions,
+  live?: string,
 ): BoundWidgetResolution {
+  const current = live ? { live } : {}
   const bindings: BoundWidgetBinding[] = []
   const unresolved: { widgetId: string; field: string }[] = []
   if (!sources || typeof sources !== 'object') return { bindings, unresolved }
@@ -64,12 +74,12 @@ export function resolveBoundWidgets(
       continue
     }
     const roles = Array.isArray(binding?.roles) && binding.roles.length > 0 ? binding.roles : ['value']
-    for (const role of roles) bindings.push({ widgetId, role: String(role), expression })
+    for (const role of roles) bindings.push({ widgetId, role: String(role), expression, ...current })
     // A Pattern Browser shows the pattern's place under its name ("2 of 5")
     // where the build can say both; without them it shows the name alone.
     if (field === DISPLAY_SELECTION_SOURCE_FIELD && expressions.patternIndex && expressions.patternCount) {
-      bindings.push({ widgetId, role: 'patternIndex', expression: expressions.patternIndex })
-      bindings.push({ widgetId, role: 'patternCount', expression: expressions.patternCount })
+      bindings.push({ widgetId, role: 'patternIndex', expression: expressions.patternIndex, ...current })
+      bindings.push({ widgetId, role: 'patternCount', expression: expressions.patternCount, ...current })
     }
   }
   return { bindings, unresolved }

@@ -11,7 +11,7 @@ import { shownDesignId } from '../../state/displays/transportDisplay'
 import { displayControlInitialValues } from '../../state/player/wireFirstControls'
 import { customDisplayPanelFromProps } from './customDisplayPanelCpp'
 import { customDisplayLvglOutputExpression, customDisplayLvglRestExpression, type CustomDisplayLvglEmit, type CustomDisplayLvglBinding } from './customDisplayLvglCpp'
-import { resolveBoundWidgets, type DisplaySourceExpressions } from './displaySourceExpressions'
+import { resolveBoundWidgets, type DisplaySourceReading } from './displaySourceExpressions'
 
 /** One widget output snapshot, before it is known whether it needs a gate. */
 export interface CustomDisplaySample {
@@ -152,7 +152,9 @@ export function customDisplayControlPlan(
       // The panel's projection of which widgets read its source rather than a
       // cable. Kept rather than resolved here: which fields have a reading is
       // the generator's fact, not the plan's.
-      widgetSources: panelNode.data.properties.widgetSources }]
+      widgetSources: panelNode.data.properties.widgetSources,
+      // Its source is on another board. Set by `bindCustomDisplaySources`.
+      linkedSource: false }]
   })
   /*
    * A design set aside for a fixed layout keeps its widget ports and wires, so
@@ -231,17 +233,20 @@ export function bindCustomDisplayControls(
  * keeps on the panel, and asks the generator's own table for a reading. A
  * field the generator cannot answer is recorded by name rather than filled in,
  * and the widget keeps its own fallback — the same blank the fixed layouts
- * leave for a reading their build has no source for.
+ * leave for a reading their build has no source for. A reading from another
+ * board carries `live`, as a normal sketch's does.
  */
 export function bindCustomDisplaySources(
   plan: ReturnType<typeof customDisplayControlPlan>,
-  expressions: DisplaySourceExpressions | ((panelId: string) => DisplaySourceExpressions),
+  sourceFor: (panelId: string) => DisplaySourceReading,
 ): void {
   for (const display of plan.displays) {
-    const resolved = resolveBoundWidgets(display.widgetSources, typeof expressions === 'function' ? expressions(display.panelNodeId) : expressions)
-    for (const bound of resolved.bindings) {
-      const bindings = display.bindings[bound.widgetId] ?? (display.bindings[bound.widgetId] = [])
-      bindings.push({ role: bound.role as CustomDisplayLvglBinding['role'], expression: bound.expression })
+    const { expressions, live } = sourceFor(display.panelNodeId)
+    display.linkedSource = live !== undefined
+    const resolved = resolveBoundWidgets(display.widgetSources, expressions, live)
+    for (const { widgetId, role, ...reading } of resolved.bindings) {
+      const bindings = display.bindings[widgetId] ?? (display.bindings[widgetId] = [])
+      bindings.push({ role: role as CustomDisplayLvglBinding['role'], ...reading })
     }
     for (const { field } of resolved.unresolved) {
       plan.unresolvedSources.push({ label: display.label, field })
@@ -249,10 +254,11 @@ export function bindCustomDisplaySources(
   }
 }
 
-/** Every source field bound on any screen in this plan. */
+/** Every source field bound on any screen in this plan that reads a source on this board. */
 export function boundDisplaySourceFields(plan: ReturnType<typeof customDisplayControlPlan>): Set<string> {
   const fields = new Set<string>()
   for (const display of plan.displays) {
+    if (display.linkedSource) continue
     for (const entry of Object.values((display.widgetSources ?? {}) as Record<string, { field?: unknown }>)) {
       const field = String(entry?.field ?? '')
       if (field) fields.add(field)

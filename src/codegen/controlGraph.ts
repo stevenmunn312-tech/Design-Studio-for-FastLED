@@ -115,6 +115,10 @@ export function createControlGraph(
   let rtcSerialArmed = false
   // Planned on the first link-in reached; most graphs have none.
   let linkPlan: BoardLinkPlan | null | undefined
+  const linkEmission = (node: StudioNode): ControlInputEmission | null => {
+    if (linkPlan === undefined) linkPlan = boardLinkPlan(nodes)
+    return boardLinkControlEmission(linkPlan, node, safeId(node.id))
+  }
   // Samples are declared before the graph even when no consumer reads them.
   // Reserve all their symbols so an otherwise unused output cannot collide.
   for (const source of sampledSources) {
@@ -180,9 +184,7 @@ export function createControlGraph(
         homeAssistantFollowing(nodes, edges, node.id, show),
       ) : null
     // A value another board sends, read off the board link before this pass.
-    if (node.data.nodeType === BOARD_LINK_IN_NODE_TYPE && linkPlan === undefined) linkPlan = boardLinkPlan(nodes)
-    const linked = node.data.nodeType === BOARD_LINK_IN_NODE_TYPE
-      ? boardLinkControlEmission(linkPlan ?? null, node, safeId(node.id)) : null
+    const linked = node.data.nodeType === BOARD_LINK_IN_NODE_TYPE ? linkEmission(node) : null
     const gpio = scalar || clock || color || timed || rtc || remote ? null
       : espNow ?? homeAssistant ?? linked ?? controlInputCpp(node.data.nodeType, safeId(node.id), node.data.properties, portsReadFrom(node.id))
     const sample = samples.get(JSON.stringify([nodeId, port]))
@@ -343,13 +345,24 @@ export function createControlGraph(
     const edge = incoming.get(`${nodeId}:${port}`)
     return edge ? feed(edge, type) : null
   }
+  /** Add a producer that no port was asked of, once. False when the graph cannot take it. */
+  const append = (instruction: ControlInstruction, ports: readonly string[]): boolean => {
+    if (done.has(instruction.nodeId)) return true
+    if (full() || !reserve(instruction.nodeId, ports)) return false
+    instructions.push(instruction)
+    done.add(instruction.nodeId)
+    return true
+  }
   /** Put a remote whose page shows values in the sketch, whether or not a wire
    *  reaches one of its controls. `fed` are the live widgets with a reading. */
   const requireRemote = (nodeId: string, fed: ReadonlySet<string>): void => {
     remoteFed.set(nodeId, fed)
-    if (done.has(nodeId) || full() || !reserve(nodeId, Object.keys(webRemoteOutputTypes(byId.get(nodeId)!.data.properties)))) return
-    instructions.push({ kind: 'remote', nodeId })
-    done.add(nodeId)
+    append({ kind: 'remote', nodeId }, Object.keys(webRemoteOutputTypes(byId.get(nodeId)!.data.properties)))
+  }
+  /** Declare the struct a clock from another board is read into. False when its link carries no time. */
+  const requireLinkedClock = (nodeId: string): boolean => {
+    const emission = linkEmission(byId.get(nodeId)!)
+    return emission !== null && append({ kind: 'gpio', nodeId, emission }, ['dateTime'])
   }
   // Include unwired hardware when diagnostics are explicitly requested.
   for (const node of nodes) {
@@ -358,7 +371,7 @@ export function createControlGraph(
     instructions.push({ kind: 'gpio', nodeId: node.id, emission })
     done.add(node.id)
   }
-  return { instructions, errors, resolve, input, requireRemote, remoteEmission, usedSamples, wirePins: boardTakesWirePins(nodes), nodes, dims: { w, h } }
+  return { instructions, errors, resolve, input, requireRemote, requireLinkedClock, remoteEmission, usedSamples, wirePins: boardTakesWirePins(nodes), nodes, dims: { w, h } }
 }
 
 /** Emit each producer exactly once in dependency order. Values live for the
