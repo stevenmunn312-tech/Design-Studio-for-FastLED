@@ -498,7 +498,7 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   }
   // What this board sends over a board link, resolved through the same graph
   // so a value the template cannot evaluate is refused here as well.
-  const link = templateBoardLink(nodes, graph, context.sourceExpressions ?? {}, clockFor, context.label)
+  const link = templateBoardLink(nodes, graph, context.sourceExpressions ?? {}, context.engineId, clockFor, context.label)
   for (const error of link?.errors ?? []) errors.add(error)
   // Keep the consumer in the headline and retain the typed cause (cycle,
   // invalid handle, limits) for an actionable error from either entry point.

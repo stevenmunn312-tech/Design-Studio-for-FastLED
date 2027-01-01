@@ -27,13 +27,15 @@ export interface TemplateBoardLink {
 
 /**
  * The template half of a board link, or null when the partition holds no link
- * node. `ownerExpressions` is the generator's field table; `clockFor` answers
+ * node. `ownerExpressions` is the field table of the show or player the sketch
+ * runs, which is `engineId` and no other on the board; `clockFor` answers
  * an RTC's struct, as the template's own clock layouts read it.
  */
 export function templateBoardLink(
   nodes: readonly StudioNode[],
   graph: ReturnType<typeof createControlGraph>,
   ownerExpressions: DisplaySourceExpressions,
+  engineId: string | null,
   clockFor: (rtcId: string) => string | null,
   generatorLabel: string,
 ): TemplateBoardLink | null {
@@ -58,6 +60,12 @@ export function templateBoardLink(
     }
     if (field !== null) {
       if (isGeneratorOwnerNodeType(type)) {
+        if (source.id !== engineId) {
+          const [name, runs] = [label(source.id), engineId === null ? 'another show' : label(engineId)]
+          errors.push(`${name}: its board runs ${runs}’s sketch, which does not run this one, so another board cannot show its readings. `
+            + `Wire ${runs} there instead, or give ${name} its own Board.`)
+          return null
+        }
         const expression = ownerExpressions[field]
         if (!expression) { refuse(source.id, `"${field}"`); return null }
         fields.add(field)

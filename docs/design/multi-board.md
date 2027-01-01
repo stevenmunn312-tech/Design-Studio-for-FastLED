@@ -290,6 +290,8 @@ FQBN. The Graph Health drawer merges findings by id and prefixes a board-specifi
   collection order differs from the leader's gets a warning ("Board N's show will not stay in
   step").
 - A link needs ESP-NOW on both ends: an ESP32 with a radio (classic, S2, S3, C3, C6) or an ESP8266.
+- A board's sketch runs one show or player. A Display wire to another board from a second one on the
+  same board is refused on the sending board, by name.
 - A wire a link cannot carry keeps the cross-board error with the type and the fix ("Audio cannot
   cross boards. Put the microphone on Board 1."). For a Web Remote's phone page it names the live
   items the wire is for.

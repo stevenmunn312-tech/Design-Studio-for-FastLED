@@ -8,6 +8,7 @@ import { syncDisplayNodesInContent } from '../../../state/displayNodeSync'
 import type { GroupRegistry } from '../../../state/evaluator/types'
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../../state/nodeLibrary'
+import { buildBoardDiagnostics, findDeployBlockingErrorsForBoard } from '../../../utils/multiBoardValidation'
 import { findOutputRuntimeIssues } from '../../../utils/validateGraph'
 import { boundDisplaySourceFields } from '../customDisplayControlGraph'
 import { controlGraphCpp, MAX_CONTROL_GRAPH_NODES } from '../../controlGraph'
@@ -332,6 +333,36 @@ describe.each(['show', 'player'] as const)('live items in a %s', (engine) => {
       const cpp = generateShowSketch(part.nodes, part.edges, groups, { displayDocuments: documents })
       expect(cpp).not.toContain('_patNameStr_show')
     }
+  })
+
+  it('does not send the readings of a show this sketch does not run', () => {
+    const send = (source: string) => {
+      const panel = node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'glass', ...away })
+      const { nodes, edges } = graph(engine, design(), [node('board-root', 'Board'), node('board-2', 'Board'), panel, node('other', 'PatternSlideshow'), node('out2', 'MatrixOutput', { width: 8, height: 8, dataPin: 26 })],
+        [edge('set', 'patternset', 'other', 'patternset'), edge('other', 'frame', 'out2', 'frame'), edge(source, 'display', 'tft', 'display')])
+      const glass = { ...design(BROWSER), displayId: 'glass', surface: undefined, designSize: { width: 240, height: 320 } } as DisplayDocument
+      const named = nodes.map((entry) => (entry.id === 'other' ? { ...entry, data: { ...entry.data, label: 'Porch show' } } : entry))
+      const synced = syncDisplayNodesInContent({ nodes: named, edges }, { glass })
+      const part = boardPartition(synced.nodes, synced.edges, 'board-root')
+      const esp32 = 'esp32:esp32:esp32'
+      const before = [
+        ...findDeployBlockingErrorsForBoard(synced.nodes, synced.edges, 'board-root', esp32, { glass }, groups).map((error) => `deploy ${error}`),
+        ...buildBoardDiagnostics(synced.nodes, synced.edges, { targets: { 'board-root': esp32, 'board-2': esp32 }, displayDocuments: { glass }, groups })
+          .filter(({ severity }) => severity === 'error').map(({ message }) => `health ${message}`),
+      ].filter((message) => message.includes('another board cannot show its readings'))
+      return { ...(engine === 'show' ? showControlRouting : playerControlGraph)(part.nodes, part.edges, { glass }, 'engine', groups), before }
+    }
+    const own = send('engine')
+    expect(own.before).toEqual([])
+    expect(own.errors).toEqual([])
+    expect([...own.link!.fields]).toContain('selection')
+    const other = send('other')
+    // Once, however many of its fields the panel reads.
+    expect(other.errors).toEqual([expect.stringMatching(/^Porch show: .* does not run this one, .*Wire .* there instead, or give Porch show its own Board\.$/)])
+    expect([...other.link!.fields]).toEqual([])
+    expect(other.link!.sends.every(({ expr }) => expr === null)).toBe(true)
+    // Said before an upload, once at the gate and once in Graph Health.
+    expect(other.before.map((message) => message.split(' ')[0])).toEqual(['deploy', 'health'])
   })
 
   it('reads another board’s power monitor and clock over the link', () => {
