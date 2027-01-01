@@ -7,7 +7,8 @@
  * history manually and tracking stays paused while the animation frames
  * stream through the store (the same pause trick `enterGraph` uses).
  */
-import { useGraphStore } from '../state/graphStore'
+import { useGraphStore, type StudioEdge, type StudioNode } from '../state/graphStore'
+import { isPhoneLiveInput } from '../state/displays/phoneLive'
 import { exposableInputsFor } from '../state/propertyInputs'
 import { useUiStore } from '../state/uiStore'
 import { untanglePortOrders, type OrderedPort } from './portOrder'
@@ -23,6 +24,29 @@ const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2
 function asPorts(value: unknown): OrderedPort[] {
   if (!Array.isArray(value)) return []
   return value.filter((port): port is OrderedPort => !!port && typeof port === 'object' && typeof port.id === 'string')
+}
+
+/**
+ * The wires that place nodes left to right. A Web Remote's controls are read
+ * before the graph and its live items after it, so a reading coming back from
+ * something the remote drives would put the remote right of what it controls.
+ */
+function layoutEdges(nodes: readonly StudioNode[], edges: readonly StudioEdge[]): StudioEdge[] {
+  const typeOf = new Map(nodes.map((node) => [node.id, node.data.nodeType]))
+  const isLive = (edge: StudioEdge) => isPhoneLiveInput(typeOf.get(edge.target), edge.targetHandle)
+  const targetsOf = new Map<string, string[]>()
+  for (const edge of edges) if (!isLive(edge)) targetsOf.set(edge.source, [...targetsOf.get(edge.source) ?? [], edge.target])
+  const drives = new Map<string, Set<string>>()
+  const drivenBy = (id: string) => {
+    if (!drives.has(id)) {
+      // A Set visits what is added to it while it is walked.
+      const reached = new Set(targetsOf.get(id))
+      for (const next of reached) for (const target of targetsOf.get(next) ?? []) reached.add(target)
+      drives.set(id, reached)
+    }
+    return drives.get(id)!
+  }
+  return edges.filter((edge) => !isLive(edge) || !drivenBy(edge.target).has(edge.source))
 }
 
 interface RunTidyOptions {
@@ -67,7 +91,7 @@ export function runTidy(options: RunTidyOptions = {}): number {
       width: n.measured?.width ?? FALLBACK_W,
       height: n.measured?.height ?? FALLBACK_H,
     })),
-    s.edges.map((edge) => ({
+    layoutEdges(s.nodes, s.edges).map((edge) => ({
       source: edge.source,
       target: edge.target,
       // Port order is what keeps a bundle of wires from crossing. The centre

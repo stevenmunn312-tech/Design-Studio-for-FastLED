@@ -166,7 +166,9 @@ each held by a test that reads the stylesheet.
 - Entering a group runs `runTidy({ scope: 'all' })` from an effect in
   `NodeGraphCanvas.tsx` keyed on `activeGraphId`, never from the store (`tidyGraph.ts`
   imports the store). The effect remembers the last graph it tidied, so a re-render in
-  the same group does not re-tidy; the root graph is left alone. Tidy fits the view when
+  the same group does not re-tidy; the root graph is left alone. A reading
+  that comes back to a Web Remote from something it drives does not place nodes
+  (`layoutEdges`), or the remote lands right of what it controls. Tidy fits the view when
   its glide ends, superseding `enterGraph`'s fit, and is a history entry, so Undo restores
   the seed layout.
 - The main LED Output pane draws a ring, corkscrew or positioned string where its LEDs
