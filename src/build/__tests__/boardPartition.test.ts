@@ -25,6 +25,18 @@ function edge(source: string, target: string): StudioEdge {
 
 const ids = (nodes: readonly StudioNode[]) => nodes.map((n) => n.id)
 
+describe('boardPartition — where an engine runs', () => {
+  it('keeps a show on its own board when a Web Remote elsewhere shows it and drives other LEDs', () => {
+    const nodes = [
+      node('board-root', 'Board'), node('board-2', 'Board'), node('fill', 'SolidColor'), node('out', 'MatrixOutput'), node('remote', 'WebRemoteInput'),
+      node('far', 'PatternSlideshow'), node('farOut', 'MatrixOutput', { boardId: 'board-2' }),
+    ]
+    const edges = [edge('fill', 'out'), edge('far', 'farOut'), edge('far', 'remote'), edge('remote', 'out')]
+    expect(ids(boardPartition(nodes, edges, 'board-root').nodes)).not.toContain('far')
+    expect(ids(boardPartition(nodes, edges, 'board-2').nodes)).toContain('far')
+  })
+})
+
 describe('boardPartition — board identity', () => {
   it('lists boards with the primary first whatever the root order', () => {
     const nodes = [node('board-2', 'Board'), node('p', 'SolidColor'), node('board-root', 'Board')]

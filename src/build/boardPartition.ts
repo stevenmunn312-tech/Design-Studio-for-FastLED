@@ -276,6 +276,9 @@ function membership(nodes: readonly StudioNode[], edges: readonly StudioEdge[]):
     const [partBoard] = partBoards
     for (const reader of readers) anchor(reader.id, partBoard)
   }
+  // An engine runs where its frames go. The walk ends at a node with a board of
+  // its own: a Web Remote that shows one board's show may drive another's LEDs.
+  const placed = new Set(anchors.keys())
   for (const node of nodes) {
     if (!isGeneratorOwnerNodeType(nodeTypeOf(node))) continue
     const seen = new Set<string>([node.id])
@@ -286,7 +289,7 @@ function membership(nodes: readonly StudioNode[], edges: readonly StudioEdge[]):
         if (seen.has(next) || boardIds.has(next)) continue
         seen.add(next)
         const target = byId.get(next)!
-        if (isBoardAttachedNodeType(nodeTypeOf(target))) {
+        if (placed.has(next)) {
           if (nodeTypeOf(target) === 'MatrixOutput') anchor(node.id, boardIdOf(target, primaryId, boardIds))
           continue
         }
