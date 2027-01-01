@@ -9,6 +9,14 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-02
+
+1.3.0 adds control from a phone page, Home Assistant and a touch screen, wireless
+updates, and a PlatformIO export. It retunes many of the bundled patterns and fixes
+about 300 faults. Projects from 1.0 and later open unchanged. New hardware and network
+features are experimental until the [support matrix](docs/release/beta-support-matrix.md)
+says otherwise.
+
 ### Added
 
 - The Build Diagram plans **clocked LED strips** (APA102, SK9822 and HD107): the clock

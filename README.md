@@ -4,21 +4,23 @@
 
 Design Studio for FastLED is a live, node-based creative environment for LED strings, matrices, rings, corkscrew installations, and tiled panels. Connect patterns, palettes, signals, effects, audio analysis, and hardware output; watch the result move instantly; then generate or upload the same design as FastLED C++.
 
-**Version 1.2 · 240 modules · included patterns · Windows, macOS, and Linux packaging · MIT core**
+**Version 1.3 · 240 modules · included patterns · Windows, macOS, and Linux packaging · MIT core**
 
 [Releases](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/releases) · [Run from source](#run-from-source) · [Help test hardware](#help-test-hardware)
 
 ![A Field Transform patch running in Design Studio for FastLED: three noise fields bend one image, shown live on a 16×16 LED matrix](docs/images/readme/design-studio-overview.webp)
 
-## What's new in 1.2
+## What's new in 1.3
 
-- **54 more bundled patterns.** Twenty-one calm scenes on the Standard shelf, and thirty-three audio-reactive patterns, three of them small games that play themselves in time with the music.
-- **ESP-NOW Input (experimental).** Send a number from your own sketch on another ESP32 straight to a design, with no router. The node copies the sender code for you.
-- **Your own bitmap fonts** on Text and Clock Display, saved with the project.
-- **FastLED example sketches preview as pasted** in a Code node.
-- **Flash Blink** checks a board, cable and port with a sketch that needs no wiring and nothing from the project.
-- **Safer saving.** Many faults that could lose or overwrite work are fixed, along with preview differences and boards that did not build.
-- **FastLED 3.10.10 and fbuild 2.5.61.** The first upload after updating takes longer while they download.
+- **Design your own phone page.** Lay out a Web Remote in the screen designer, with live readings, dials and up to 32 controls, and check it in Phone preview.
+- **Home Assistant (experimental).** An ESP32 appears as a light whose effects can be your show's patterns.
+- **Wireless updates (experimental).** Upload to an ESP32 or ESP8266 over your own Wi-Fi after the first USB upload.
+- **Export PlatformIO (experimental).** Download a design as a project with every library pinned.
+- **Auto Change and Pattern Set Switch.** Hold a show on one pattern until you change it, or swap between two collections.
+- **Five starters** for touch screen, IR remote, phone and ESP-NOW control, and many more settings that take a wire.
+- **Clocked LED strips in the Build Diagram** (APA102, SK9822, HD107), and two more chipsets, SK6822 and APA106.
+- **Better bundled patterns.** Many are retuned or rebuilt under the same names, with a clearer response to music.
+- **About 300 fixes** across the preview, shows, uploads and boards, and smaller sketches.
 
 The [changelog](CHANGELOG.md) has the full list. Projects, patterns and share links made in 1.0 or later open in every later version. Work saved before 1.0 may use node names that no longer exist; see [Versioning and releases](docs/release/versioning-and-releases.md).
 

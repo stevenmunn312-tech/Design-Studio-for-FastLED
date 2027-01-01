@@ -10,7 +10,7 @@ quote either heading as literal `##` text elsewhere in the file.
 
 **Scope:** the ESP32-S3, classic ESP32 and ESP8266 rows below, on Windows 11
 with Chrome, for exactly the features and upload paths each row names. Every
-other board family compiles in the [1.2.0 matrix](../reports/compile/release-1-2-0.md)
+other board family compiles in the [1.3.0 matrix](../reports/compile/release-1-3-0.md)
 but has no hardware record, so it is experimental. The rows were recorded from June to September 2026 on fbuild
 2.5.0 to 2.5.21 and arduino-cli; none has been rerun on the current engine
 (fbuild 2.5.61, arduino-cli 1.5.1) or FastLED 3.10.10.
@@ -19,7 +19,7 @@ but has no hardware record, so it is experimental. The rows were recorded from J
 sketch per family built from a shell on fbuild 2.5.56 (2026-11-28): STM32,
 RP2040, Teensy 4.1, AVR, megaAVR, SAMD21, SAMD51, UNO R4 WiFi, nRF52840 DK,
 ESP8266, classic ESP32 and ESP32-S3
-([record](clean-machine-smoke-test.md#long-paths-off)). The 1.2.0 matrix repeats
+([record](clean-machine-smoke-test.md#long-paths-off)). The 1.3.0 matrix repeats
 the compile on fbuild 2.5.61 and Arduino CLI. Only the ESP32-S3 has built and
 uploaded from a packaged app.
 
@@ -425,7 +425,7 @@ hand.
   higher supply voltage), the JST pad (GPIO27; Mini GPIO13), STEMMA QT, and the
   diagram checked once a render exists.
 - **Profiles authored 2026-11-29 to 2026-11-30**, measured renders unless noted.
-  The [1.2.0 matrix](../reports/compile/release-1-2-0.md#boards) lists the targets whose pattern
+  The [1.3.0 matrix](../reports/compile/release-1-3-0.md#boards) lists the targets whose pattern
   sketch compiles. None has a bench row:
   - Batch 1: Arduino Uno R3 (`arduino-uno-r3-dip`), Nano (`arduino-nano-classic`),
     Mega 2560 Rev3 (`arduino-mega-2560-rev3`), Espressif ESP32-DevKitC V4

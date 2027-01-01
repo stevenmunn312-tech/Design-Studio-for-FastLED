@@ -72,7 +72,8 @@ checks find go in. It ships without signed macOS packages, as 1.2.0 did. In orde
   ([run](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/53150876526)):
   390 of 391 legs passed. The other sent the Bluetooth Music Player to fbuild, which
   the app never does; it passed on Arduino CLI and is now skipped on fbuild.
-- [ ] Changelog, version, README, support matrix, third-party notices and Help.
+- [x] Changelog, version, README, support matrix, third-party notices and Help.
+  The changelog date moves to the tag date if it differs.
 - [ ] Desktop Packages built and smoke tested before the tag.
 - [ ] Tag `v1.3.0`, publish the release, and submit the same run's MSIX to the Store.
 

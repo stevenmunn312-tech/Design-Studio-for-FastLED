@@ -179,6 +179,7 @@ Compile checks:
 - [Patterns and shows](reports/compile/patterns-and-shows.md)
 - [v1 targeted pass](reports/compile/v1-targeted-pass.md)
 - [1.2.0 compile matrix](reports/compile/release-1-2-0.md)
+- [1.3.0 compile matrix](reports/compile/release-1-3-0.md)
 
 `scripts/compile-fixtures/compile-matrix.py` builds the fixture families one at
 a time and writes a log and summary to `artifacts/compile-matrix/`; run it with

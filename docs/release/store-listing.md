@@ -66,17 +66,17 @@ Design LED effects visually, preview them live, and upload them to your microcon
 Limit 1,500 characters.
 
 ```text
-Version 1.2.0 adds patterns and fixes many faults.
-- 54 more bundled patterns: 21 calm scenes, and 33 that follow music, including three small games that play themselves.
-- ESP-NOW Input (experimental): send a number from your own sketch on another ESP32 to your design, with no router.
-- Draw Text and Clock Display in your own bitmap font.
-- FastLED's example sketches preview in a Code node as you paste them.
-- Flash Blink checks your board, cable and port before you wire anything.
-- The Stereo VU Meter works in a music-synced SD show, and the Performance Generator takes your own choice of palettes.
-- SK9822 and HD107 LEDs.
-Fixes: opening the app twice while it starts no longer freezes it, saving no longer loses or overwrites work in several cases, the preview matches the board more closely, and more boards build.
-The first upload after this update takes longer, because the app downloads newer versions of FastLED and the build tools.
-New hardware support is experimental until it has been tested on real hardware.
+Version 1.3.0 adds new ways to control your LEDs and fixes about 300 faults.
+- Design your own phone page for the Web Remote, with live readings, dials and up to 32 controls.
+- Home Assistant (experimental): an ESP32 appears as a light, and its effects can be your show's patterns.
+- Wireless updates (experimental): upload to an ESP32 or ESP8266 over your own Wi-Fi after the first USB upload.
+- Export a design as a PlatformIO project (experimental).
+- Auto Change holds a show on one pattern until you change it. Pattern Set Switch swaps between two collections.
+- Five starters for touch screen, IR remote, phone and ESP-NOW control.
+- The Build Diagram wires APA102, SK9822 and HD107 strips. SK6822 and APA106 LEDs are new.
+- Many bundled patterns are retuned or rebuilt, with a clearer response to music.
+Fixes: the preview matches the board more closely, shows start and end cleanly, uploads and Cancel are more reliable, and sketches are smaller.
+Projects from 1.0 and later open unchanged. New hardware support is experimental until it has been tested on real hardware.
 ```
 
 ## Product features
