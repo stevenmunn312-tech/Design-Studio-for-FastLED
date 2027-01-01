@@ -1,6 +1,8 @@
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { previewAudioCapabilityKind } from '../../state/audio/audioCapabilities'
 import { NODE_LIBRARY } from '../../state/nodeLibrary'
+import { WEB_REMOTE_NODE_TYPE } from '../../state/peripherals/webRemote'
+import { phoneLiveRemotes } from '../../codegen/emitOrder'
 
 interface PortLike {
   id?: string
@@ -14,11 +16,13 @@ const AUDIO_REACTIVE_TYPES = new Set(['FFTAnalyzer', 'BeatDetect', 'PercussionDe
       && definition.inputs.some((port) => port.id === 'audio' && port.dataType === 'audio'))
     .map((definition) => definition.type)])
 
+/** What ends at an LED output or is shown on a Web Remote's page. */
 function outputReachableNodeIds(nodes: StudioNode[], edges: StudioEdge[]): Set<string> {
   const reachable = new Set<string>()
-  const stack = nodes
-    .filter((node) => ['MatrixOutput', 'GroupOutput'].includes(String(node.data.nodeType)))
-    .map((node) => node.id)
+  const stack = [
+    ...nodes.filter((node) => ['MatrixOutput', 'GroupOutput'].includes(String(node.data.nodeType))),
+    ...phoneLiveRemotes(nodes, edges),
+  ].map((node) => node.id)
 
   while (stack.length > 0) {
     const nodeId = stack.pop()!
@@ -60,7 +64,8 @@ export function graphConsumesAudio(nodes: StudioNode[], edges: StudioEdge[]): bo
       return hasIncomingAudioSource(nodes, edges, node.id, 'audio')
     }
 
-    if (nodeType === 'Group') {
+    // Both take sound at inputs of their own making: a phone page's is its Spectrum.
+    if (nodeType === 'Group' || nodeType === WEB_REMOTE_NODE_TYPE) {
       const inputs = ((node.data as { inputs?: PortLike[] }).inputs ?? [])
       return inputs.some((port) => port.id && port.dataType === 'audio'
         && hasIncomingAudioSource(nodes, edges, node.id, port.id))

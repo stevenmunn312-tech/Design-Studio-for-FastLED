@@ -312,6 +312,10 @@ Design context: [networking](../../design/networking.md#web-remote).
   normal sketch the remote's emitter pushes to `phoneLivePublication`, never to
   its own loop lines, which run before the graph. What it stores and what
   `webRemoteFirmware` sends must come from the same readings (`fed`).
+- **Sound shown on a page counts as used.** `graphConsumesAudio` walks back from
+  `phoneLiveRemotes` as well as the LED outputs, which is what lets the preview
+  start the computer's microphone. Touch panels are not roots there yet: a
+  design set aside, or a panel switched off, keeps its wires but shows no sound.
 - **Undo.** A page's wires are graph history, unlike a Touch node's: a designer
   undo returns only those of the controls and live items it brings back, and
   either kind of step leaves out a wire that would pass the live item limit
@@ -337,6 +341,8 @@ Design context: [networking](../../design/networking.md#web-remote).
   and glyph check itself for `surface: 'phone'` and keeps the touch rules. Every
   add asks `addRefusal` in the editor, which for a page is
   `phoneEditRefusal`; a refused phone edit is also shown above the workbench.
+  A change of Reads that takes a wire with its input does not ask, since Undo
+  restores it: `commitReads` says so there and in the announcement, for pages and panels.
   A paste onto or from a page moves the copied group as one piece
   (`pasteDisplayWidgets`, `fromPhone`), and drops a control's `source` and every
   `controlRole` going onto a page and a Toggle's `initial` going onto a panel.

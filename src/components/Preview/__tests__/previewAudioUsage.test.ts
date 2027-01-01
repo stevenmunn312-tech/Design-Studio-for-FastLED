@@ -109,6 +109,39 @@ describe('graphConsumesAudio', () => {
     )).toBe(true)
   })
 
+  describe('with sound shown only on a phone page', () => {
+    const audio = node('audio', 'Audio', { sourceId: 'kind:microphone' })
+    const remote = (inputs: { id: string; dataType: string }[] = []) => {
+      const made = node('r', 'WebRemoteInput')
+      return { ...made, data: { ...made.data, inputs } } as unknown as StudioNode
+    }
+    const SPECTRUM = { id: 'widget:bars:value', dataType: 'audio' }
+    const METER = { id: 'widget:meter:value', dataType: 'float' }
+
+    it('counts sound wired straight into a Spectrum', () => {
+      const wire = edge('e1', 'audio', 'audio', 'r', SPECTRUM.id)
+      expect(graphConsumesAudio([audio, remote([SPECTRUM])], [wire])).toBe(true)
+      // The decoder has no stand-in without its player.
+      expect(graphConsumesAudio([node('audio', 'Audio', { sourceId: 'kind:decoder' }), remote([SPECTRUM])], [wire])).toBe(false)
+    })
+
+    it('counts sound that reaches a Value Meter through an FFT', () => {
+      const shown = edge('e2', 'fft', 'bass', 'r', METER.id)
+      const nodes = [audio, node('fft', 'FFTAnalyzer'), remote([METER])]
+      expect(graphConsumesAudio(nodes, [edge('e1', 'audio', 'audio', 'fft', 'audio'), shown])).toBe(true)
+      expect(graphConsumesAudio(nodes, [shown])).toBe(false)
+    })
+
+    it('does not count sound the page does not show', () => {
+      const fft = node('fft', 'FFTAnalyzer')
+      const heard = edge('e1', 'audio', 'audio', 'fft', 'audio')
+      expect(graphConsumesAudio([audio, fft, remote()], [heard])).toBe(false)
+      expect(graphConsumesAudio([audio, fft, remote([SPECTRUM, METER])], [heard])).toBe(false)
+      expect(graphConsumesAudio([audio, fft, node('clock', 'RTCInput'), remote([METER])],
+        [heard, edge('e2', 'clock', 'hour', 'r', METER.id)])).toBe(false)
+    })
+  })
+
   it('returns true when a Show Engine consumes directly wired audio', () => {
     expect(graphConsumesAudio(
       [
