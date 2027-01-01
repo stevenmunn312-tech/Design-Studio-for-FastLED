@@ -197,6 +197,66 @@ describe('DisplayEditor on a phone page', () => {
     expect([page().widgets.length, live()]).toEqual([1, 1])
   })
 
+  describe('a change of Reads that removes a wire', () => {
+    const REMOVED = '1 connection was removed with the input it used. Undo brings it back.'
+    const readout = (id: string, y: number, source?: string) => placed(id, 'Numeric Readout', 16, y, 160, 48, {
+      properties: { ...defaultDisplayWidgetProperties('Numeric Readout'), ...(source ? { source } : {}) },
+    })
+    const into = () => useGraphStore.getState().edges.filter((edge) => edge.target === 'r').map((edge) => edge.targetHandle)
+    const setReads = (view: RenderResult, value: string) => fireEvent.change(reads(view), { target: { value } })
+    const fromGraph = (view: RenderResult) => setReads(view, reads(view).options[0].value)
+    /** The page with an LED output to read from. */
+    const openWithOutput = (widgets: DisplayWidget[], handle: string) => {
+      const view = openLive(widgets)
+      act(() => {
+        useGraphStore.setState((state) => ({ nodes: [...state.nodes, node('out', 'MatrixOutput')] }))
+        useGraphStore.getState().onConnect(handle === 'display'
+          ? { source: 'out', sourceHandle: 'display', target: 'r', targetHandle: handle }
+          : { source: 'clock', sourceHandle: 'hour', target: 'r', targetHandle: handle })
+      })
+      flush()
+      useGraphStore.temporal.getState().clear()
+      expect(into()).toEqual([handle])
+      return view
+    }
+
+    it('says so when the last widget leaves the Display input, and Undo restores the wire', () => {
+      const view = openWithOutput([readout('a', 16, 'level')], 'display')
+      const confirm = vi.fn()
+      act(() => { useUiStore.setState({ requestConfirm: confirm }) })
+      pick(view, 'Numeric Readout, a')
+      fromGraph(view)
+      expect(into()).toEqual([])
+      expect([announced(view), shown(view)]).toEqual([REMOVED, REMOVED])
+      expect(confirm).not.toHaveBeenCalled()
+      undo()
+      expect(into()).toEqual(['display'])
+      expect(reads(view).value).toBe('level')
+      expect(shown(view)).toBeNull()
+    })
+
+    it('says nothing while another widget still reads the Display input', () => {
+      const view = openWithOutput([readout('a', 16, 'level'), readout('b', 80, 'level')], 'display')
+      pick(view, 'Numeric Readout, a')
+      fromGraph(view)
+      expect(into()).toEqual(['display'])
+      expect(announced(view)).not.toContain('removed')
+      expect(shown(view)).toBeNull()
+    })
+
+    it('says so when a widget gives up its own wire, and Undo restores it', () => {
+      const view = openWithOutput([readout('a', 16)], 'widget:a:value')
+      pick(view, 'Numeric Readout, a')
+      setReads(view, 'level')
+      expect(into()).toEqual([])
+      expect([announced(view), shown(view)]).toEqual([REMOVED, REMOVED])
+      undo()
+      expect(into()).toEqual(['widget:a:value'])
+      expect(inputs()).toEqual(['widget:a:value'])
+      expect(shown(view)).toBeNull()
+    })
+  })
+
   it('hides what belongs to a panel', () => {
     const view = open()
     expect(view.queryByRole('group', { name: 'Display orientation' })).toBeNull()

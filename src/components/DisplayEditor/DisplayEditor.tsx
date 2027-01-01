@@ -389,8 +389,10 @@ export default function DisplayEditor() {
   // stops covering the screen they are about to fill. Per visit on purpose:
   // reopening an empty screen offers the templates again.
   const [startDismissed, setStartDismissed] = useState(false)
-  // Why the last edit of a phone page was refused, until the design changes.
-  const [refusal, setRefusal] = useState<string | null>(null)
+  // Why the last edit of a phone page was refused, or which wires the last one
+  // removed, until the design changes.
+  const [notice, setNotice] = useState<{ text: string; document: DisplayDocument | undefined } | null>(null)
+  if (notice && notice.document !== persisted) setNotice(null)
   const [phonePreviewOpen, setPhonePreviewOpen] = useState(false)
   // Closed with its remote or design, so an undo does not open it again.
   if (phonePreviewOpen && (!phoneRemote || !persisted)) setPhonePreviewOpen(false)
@@ -419,8 +421,6 @@ export default function DisplayEditor() {
     enterDisplayHistoryScope(displayId)
     return () => leaveDisplayHistoryScope(displayId)
   }, [displayId])
-
-  useEffect(() => { setRefusal(null) }, [persisted])
 
   useEffect(() => {
     if (!gesture.current) {
@@ -501,7 +501,21 @@ export default function DisplayEditor() {
   /** Say why nothing happened. A phone page shows the reason as well as announcing it. */
   const refuse = (reason: string) => {
     setAnnouncement(reason)
-    if (isPhone) setRefusal(reason)
+    if (isPhone) setNotice({ text: reason, document: persisted })
+  }
+
+  /** Store a change of what a widget reads, and say when a wire went with the input it used. */
+  const commitReads = (next: DisplayDocument) => {
+    const before = rootGraphEdges(useGraphStore.getState())
+    const stored = commit(next)
+    const kept = new Set(rootGraphEdges(useGraphStore.getState()).map((edge) => edge.id))
+    const lost = before.filter((edge) => !kept.has(edge.id)).length
+    if (lost === 0) return
+    const text = lost === 1
+      ? '1 connection was removed with the input it used. Undo brings it back.'
+      : `${lost} connections were removed with the inputs they used. Undo brings them back.`
+    setAnnouncement(text)
+    setNotice({ text, document: stored })
   }
 
   const select = (widgetId: string | null, additive = false) => {
@@ -1044,7 +1058,7 @@ export default function DisplayEditor() {
   const openScreen = (screenId: string, message?: string) => {
     setScreenChoice(screenId)
     setSelectedIds([])
-    setRefusal(null)
+    setNotice(null)
     const index = displayScreens(document).findIndex((screen) => screen.id === screenId)
     setAnnouncement(message ?? `${displayScreens(document)[index]?.name ?? 'Screen'} open, screen ${index + 1} of ${displayScreens(document).length}.`)
   }
@@ -1414,7 +1428,7 @@ export default function DisplayEditor() {
       </nav>
 
       {/* The announcement below says this already, so it is read out once. */}
-      {refusal && <p className={styles.refusal} aria-hidden="true">{refusal}</p>}
+      {notice && <p className={styles.notice} aria-hidden="true">{notice.text}</p>}
 
       <div className={styles.body}>
         <aside className={styles.palette} aria-label="Widget palette">
@@ -1758,7 +1772,7 @@ export default function DisplayEditor() {
                   const isLive = phoneLiveItems(document, wiredHandles).some((item) => item.widgetId === selected.id)
                   const reason = isLive ? null : phoneLiveRefusal(document, [next], wiredHandles)
                   if (reason) refuse(reason)
-                  else commit(updateDisplayWidget(document, selected.id, () => next))
+                  else commitReads(updateDisplayWidget(document, selected.id, () => next))
                 }
                 return (
                   <label>Reads
@@ -1782,7 +1796,7 @@ export default function DisplayEditor() {
               {!isPhone && displayWidgetTakesValue(selected.type) && !displayWidgetSourceOnlyField(selected.type) && (() => {
                 const fields = displaySourceFieldsForWidget(sourceKind, selected.type)
                 const source = typeof selected.properties.source === 'string' ? selected.properties.source : ''
-                const setSource = (next: string) => commit(updateDisplayWidget(document, selected.id, (widget) => ({
+                const setSource = (next: string) => commitReads(updateDisplayWidget(document, selected.id, (widget) => ({
                   ...widget,
                   properties: { ...widget.properties, source: next },
                 })))

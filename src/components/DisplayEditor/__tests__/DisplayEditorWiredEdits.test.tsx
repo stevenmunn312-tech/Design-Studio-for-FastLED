@@ -169,6 +169,43 @@ describe('DisplayEditor edits around wires and history', () => {
     expect(confirm.mock.calls[0][0].message).toContain('1 connection to it will be removed too.')
   })
 
+  it('says when a change of Reads removes the wire into the widget, and only then', () => {
+    useGraphStore.setState({ nodes: [panel('one'), node('out', 'MatrixOutput', {})] })
+    const view = render(<DisplayEditor />)
+    fireEvent.click(view.getByRole('button', { name: 'Add Numeric Readout widget' }))
+    act(() => {
+      useGraphStore.setState({
+        edges: [
+          { id: 'source', source: 'out', sourceHandle: 'display', target: 'one', targetHandle: 'display' },
+          { id: 'wired', source: 'src', sourceHandle: 'out', target: 'one', targetHandle: 'widget:numeric-readout:value' },
+        ] as StudioEdge[],
+      })
+    })
+    flush()
+    useGraphStore.temporal.getState().clear()
+    const wires = () => useGraphStore.getState().edges.map((edge) => edge.id).sort()
+    const reads = () => view.getByRole('combobox', { name: /Reads/ }) as HTMLSelectElement
+    const removed = '1 connection was removed with the input it used. Undo brings it back.'
+    const fromGraph = reads().value
+
+    fireEvent.change(reads(), { target: { value: 'level' } })
+    expect(wires()).toEqual(['source'])
+    expect(view.getAllByText(removed)).toHaveLength(2)
+    flush()
+    act(() => { useGraphStore.temporal.getState().undo() })
+    flush()
+    expect(wires()).toEqual(['source', 'wired'])
+
+    // The panel's Display input stays, so giving up a field removes nothing.
+    act(() => { useGraphStore.setState({ edges: useGraphStore.getState().edges.filter((edge) => edge.id === 'source') }) })
+    fireEvent.click(view.getByRole('button', { name: 'Add Text widget' }))
+    fireEvent.click(view.getByRole('button', { name: /^Numeric Readout, .*Position/ }))
+    fireEvent.change(reads(), { target: { value: 'level' } })
+    fireEvent.change(reads(), { target: { value: fromGraph } })
+    expect(wires()).toEqual(['source'])
+    expect(view.queryByText(removed)).toBeNull()
+  })
+
   it('does not call a shared design wired on one panel unconnected', () => {
     useGraphStore.setState({ nodes: [panel('one'), panel('two'), node('touch', 'TouchInput', { panelId: 'two' })] })
     const view = render(<DisplayEditor />)
