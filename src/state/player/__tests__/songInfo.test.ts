@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  SONG_INFO_PORTS, SONG_STATUSES, SONG_TAG_FIELDS,
+  SONG_INFO_PORTS, SONG_STATUSES,
   blankSongInfo, resolveSongInfo, songInfoOutputs,
 } from '../songInfo'
 import { NODE_LIBRARY } from '../../nodeLibrary'
@@ -45,7 +45,7 @@ describe('the Music Player reports what it is playing', () => {
   it('carries the tags a display would want as text', () => {
     const def = NODE_LIBRARY.find((n) => n.type === 'SongInfo')!
     const strings = def.outputs.filter((port) => port.dataType === 'string').map((port) => port.id)
-    for (const field of SONG_TAG_FIELDS) expect(strings, field).toContain(field)
+    for (const field of ['title', 'artist', 'album', 'genre', 'year']) expect(strings, field).toContain(field)
     expect(strings).toContain('status')
   })
 

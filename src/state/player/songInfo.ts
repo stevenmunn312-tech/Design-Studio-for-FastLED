@@ -75,9 +75,6 @@ export const SONG_INFO_PORTS = [
   field: keyof SongInfo
 }>
 
-/** The fields a file's own tags supply, which only the player can read. */
-export const SONG_TAG_FIELDS = ['title', 'artist', 'album', 'genre', 'year'] as const
-
 /** Port values for one `SongInfo`, keyed as the graph expects them. */
 export function songInfoOutputs(info: SongInfo): Record<string, string | number | boolean> {
   const out: Record<string, string | number | boolean> = {}

@@ -12,7 +12,6 @@
 // and a missing one stays that way rather than showing a stale value from the
 // previous track.
 
-import { SONG_TAG_FIELDS } from '../../state/player/songInfo'
 import type { MusicPlayerSource } from '../../state/upload/buildMode'
 
 /** Bytes each tag field is stored in. A display row holds far less than this. */
@@ -166,8 +165,6 @@ export function playerSongInfoCpp(source: MusicPlayerSource = 'SD Card'): string
     + SONG_INFO_ACCESSORS_CPP
 }
 
-export const PLAYER_SONG_INFO_CPP = playerSongInfoCpp()
-
 /**
  * The player-side expression behind each Music Player output port.
  *
@@ -198,6 +195,3 @@ export const PLAYER_SONG_EXPRESSIONS: Record<string, string> = {
 /** Whether any of these fields is read from the song block. The volume is the audio library's own. */
 export const readsSongInfo = (fields: Iterable<string>): boolean => (
   [...fields].some((field) => /\bsong/.test(PLAYER_SONG_EXPRESSIONS[field] ?? '')))
-
-/** Tag fields, for a generator that wants to name what only the device reads. */
-export const PLAYER_TAG_EXPRESSIONS = SONG_TAG_FIELDS.map((field) => PLAYER_SONG_EXPRESSIONS[field])
