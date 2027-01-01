@@ -400,8 +400,8 @@ from it.
 - **Checks before a build** (`webRemoteValidationIssues`). Errors: more than 16 live items or one
   Spectrum, counted from the page and from the saved `phoneLive` list. A wire that a show or player
   cannot carry to a live item is an error from its own control routing. Warnings: a bound item its source cannot
-  answer, a designed page the sketch leaves out (no wire, or in a normal sketch wires that reach
-  nothing it builds), and on an ESP8266 a reply that could pass 8 KB. A page of live items alone
+  answer, a designed page the sketch leaves out (no wire, or wires that reach nothing it builds;
+  silent while another error stops a show or player build), and on an ESP8266 a reply that could pass 8 KB. A page of live items alone
   still needs an LED output. A wire no board link carries gets the cross-board error alone.
 - **Measuring the cost.** `scripts/bench/web-remote-load.py` polls a board as one or two phones
   with the page open do and reports the reply times; frame rate and longest pause come from the
@@ -434,9 +434,11 @@ Live items by generator:
 
 | Generator | Support |
 | --- | --- |
-| Normal sketch | Every wired item; bound items from an LED output or a clock. Nothing in it has a song or a pattern list |
-| Pattern show | The pattern's name, place and count, and wired items the control graph carries |
-| SD player | The song, the pattern's name, place and count, and wired items the control graph carries |
+| Normal sketch | Every wired item; bound items from an LED output, a clock or a power monitor. Nothing in it has a song or a pattern list |
+| Pattern show | The pattern's name, place and count; an LED output it drives, a clock or a power monitor; and wired items the control graph carries |
+| SD player | The song, and the pattern's name, place and count; the LED output it drives, a clock or a power monitor; and wired items the control graph carries |
+
+A page has one Display input, so its bound items all read one of those sources.
 
 A show or player cannot send a Spectrum, or a wire its control graph cannot carry; both stop the build
 by name. It cannot show another board's song or clock either: a show or player board that receives a
