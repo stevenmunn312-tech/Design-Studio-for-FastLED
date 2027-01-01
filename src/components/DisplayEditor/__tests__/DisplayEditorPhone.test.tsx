@@ -309,6 +309,18 @@ describe('DisplayEditor on a phone page', () => {
     expect(added.properties.showLabel).toBeUndefined()
   })
 
+  it('does not let the browser drag an icon as a picture instead of its widget', () => {
+    const view = open([], (document) => ({
+      ...document,
+      widgets: [placed('go', 'Button', 16, 16, 72, 72, {
+        properties: { ...defaultDisplayWidgetProperties('Button'), assetId: 'control:06-ember-pulse:pattern-next', presentation: 'icon' },
+      })],
+    }))
+    const icon = view.container.querySelector('button[data-widget-type="Button"] img')!
+    // False is a prevented default: no native drag, so the pointer stays with the widget.
+    expect(fireEvent.dragStart(icon)).toBe(false)
+  })
+
   it('draws a control where the page starts it', () => {
     const view = open([LEVEL, { ...ON, properties: { initial: true } }])
     click(view, 'Place On on the screen')

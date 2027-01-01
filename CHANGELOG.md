@@ -219,6 +219,8 @@ share link, migrating it where a shape has changed.
 - A small OLED or a fixed colour screen counts a name by its characters, as the preview
   does. The board counted bytes, so an accented or non-Latin name was cut too early
   and drew several `?` for one letter.
+- A button, toggle or image with an icon can be dragged in the screen designer. Only
+  its edges took hold; a press on the icon dragged a ghost of the picture.
 - **Tidy** keeps a Web Remote left of what it controls when readings come back to its
   page. It was moved to the far right.
 - An undo that cannot bring a wire back, because the phone page has no room among its

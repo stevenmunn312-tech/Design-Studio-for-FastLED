@@ -1628,6 +1628,8 @@ export default function DisplayEditor() {
                 transform: `scale(${zoom})`,
               }}
               onPointerDown={() => select(null)}
+              // The browser drags an icon as a picture, which cancels the widget's own drag.
+              onDragStart={(event) => event.preventDefault()}
             >
               {onScreen.map((widget) => {
                 const definition = DISPLAY_WIDGET_LIBRARY[widget.type]
