@@ -52,9 +52,17 @@ static char songGenre[SONG_FIELD_BYTES]  = "";
 static char songYear[SONG_FIELD_BYTES]   = "";
 static uint32_t songBitrateKbps = 0;
 
+// A text that fills the field may have been cut, here or in a buffer of the same
+// size on its way, so a last UTF-8 character that is not whole is left out.
 static void _songSet(char *dst, const char *value) {
   size_t n = 0;
   while (value[n] != 0 && n < (size_t)(SONG_FIELD_BYTES - 1)) n++;
+  if (n == (size_t)(SONG_FIELD_BYTES - 1)) {
+    size_t last = n - 1;
+    while (last > 0 && ((unsigned char)value[last] & 0xC0) == 0x80) last--;
+    unsigned char lead = (unsigned char)value[last];
+    if (last + (lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1) > n) n = last;
+  }
   memcpy(dst, value, n);
   dst[n] = 0;
 }
@@ -101,9 +109,7 @@ void audio_bitrate(const char *info) {
 // row. Called at open, before any tag callback has had a chance to fire.
 static void songResetFromFile(const char *fileName) {
   char base[SONG_FIELD_BYTES];
-  size_t n = 0;
-  while (fileName[n] != 0 && n < (size_t)(SONG_FIELD_BYTES - 1)) { base[n] = fileName[n]; n++; }
-  base[n] = 0;
+  _songSet(base, fileName);
   char *dot = strrchr(base, '.');
   if (dot) *dot = 0;
   songReset(base);
