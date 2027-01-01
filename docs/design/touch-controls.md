@@ -316,7 +316,8 @@ holds the fixture dark would mislead.
   the fixture would return to. Custom widgets bind through `LED_OUTPUT_FIELDS`
   (`normalSketchSourceExpressions` in firmware).
 - A show latches status with the pixels. A player reports the driven output's
-  manual settings and does not fold in master brightness. An undriven output
+  wired Enabled and Brightness, or its manual settings, and does not fold in
+  master brightness. An undriven output
   stays unresolved (warning). Omitting the status provider keeps that warning
   so nothing paints an empty LED Status.
 - Terminal registries derive from "inputs, and no outputs or the output

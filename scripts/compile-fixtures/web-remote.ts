@@ -20,6 +20,9 @@
  *   slideshow's pattern name, place and count, and the player's pattern, song
  *   title, elapsed time and progress, are bound; the rest is wired from the
  *   page's own controls.
+ * - `live-show-output` and `live-player-output`: the same two with the LED
+ *   output on the page's one Display input, reading the brightness and Enabled
+ *   that the page's own Slider and Toggle are wired to.
  *   Each live sketch prints the app's RAM estimate for the remote, to hold
  *   against the compiler's, and reports telemetry, so it also serves the load
  *   measurement (scripts/bench/web-remote-load.py).
@@ -363,6 +366,7 @@ const LIVE_SHOW: LiveKind = {
     edge('pc', 'patternset', 'pm', 'patternset'),
     edge('pm', 'frame', 'out', 'frame'),
     wire('level', 'pm', 'transitionSec'),
+    wire('level', 'out', 'brightness'),
     wire('mode', 'out', 'enabled'),
     edge('pm', 'display', 'remote', 'display'),
   ],
@@ -380,11 +384,19 @@ const LIVE_PLAYER: LiveKind = {
     edge('pc', 'patternset', 'pm', 'patternset'),
     edge('pm', 'frame', 'out', 'frame'),
     wire('level', 'pm', 'volume'),
+    wire('level', 'out', 'brightness'),
     wire('mode', 'out', 'enabled'),
     edge('pm', 'display', 'remote', 'display'),
   ],
   generate: PLAYER.generate,
 }
+/** The same sketch with the LED output on the page's one Display input. */
+const withOutputReadings = (kind: LiveKind): LiveKind => ({
+  ...kind,
+  widgets: [...WIRED, ['dim', 'Progress', { source: 'brightness' }], ['percent', 'Numeric Readout', { source: 'level' }],
+    ['lit', 'Status Indicator', { source: 'lit' }]],
+  edges: kind.edges.map((entry) => (entry.targetHandle === 'display' ? edge('out', 'display', 'remote', 'display') : entry)),
+})
 
 function liveDesign(widgets: readonly LiveWidget[]): DisplayDocument {
   const two = addDisplayScreen(createPhoneDocument(DESIGN_ID, []), 'More')
@@ -481,6 +493,16 @@ function liveSketch(name: string, kind: LiveKind, target: typeof ESP32): string 
   return source
 }
 
+/** A live sketch whose readings must be the page's own Slider and Toggle, not the output's fields. */
+function outputSketch(name: string, kind: LiveKind): string {
+  const source = liveSketch(name, withOutputReadings(kind), ESP32)
+  const level = 'constrain((float)(fminf(fmaxf(n_remote_remote_level, 0.0f), 1.0f)), 0.0f, 1.0f)'
+  for (const stored of [`(float)(${level});`, `lroundf(${level} * 100.0f)`, '(n_remote_remote_mode) ? 1.0f : 0.0f;']) {
+    if (!source.includes(stored)) throw new Error(`${name}.ino does not store ${stored}`)
+  }
+  return source
+}
+
 const sketches: Record<string, string> = {
   'list-32': sketch('esp32-generic-devkit-38pin', 27),
   'list-32-esp8266': sketch('esp8266-lolin-d1-mini', 5),
@@ -494,6 +516,8 @@ const sketches: Record<string, string> = {
   'live-show': liveSketch('live-show', LIVE_SHOW, ESP32),
   'live-show-small': liveSketch('live-show-small', LIVE_SHOW, ESP8266),
   'live-player': liveSketch('live-player', LIVE_PLAYER, ESP32),
+  'live-show-output': outputSketch('live-show-output', LIVE_SHOW),
+  'live-player-output': outputSketch('live-player-output', LIVE_PLAYER),
 }
 
 const outDir = resolve(process.argv[2] ?? 'artifacts/web-remote-compile')

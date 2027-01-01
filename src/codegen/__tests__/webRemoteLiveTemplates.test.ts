@@ -286,6 +286,59 @@ describe.each(PLAYERS)('a %s that is asked for its volume alone', (engine) => {
   })
 })
 
+describe.each(BUILDS)('what an LED output says of itself in a %s sketch', (engine) => {
+  const readings = [bound('dim', 'brightness'), bound('pct', 'level'), bound('lit', 'lit', 'Status Indicator')]
+  const page = design(SLIDER, { id: 'on', type: 'Toggle' }, ...readings)
+  const LEVEL_CPP = 'fminf(fmaxf(n_r_remote_level, 0.0f), 1.0f)'
+  const ENABLED = edge('r', 'remote:on', 'out', 'enabled')
+  const parts = [node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'LED Status' })]
+  const shown = [edge('out', 'display', 'r', 'display'), edge('out', 'display', 'tft', 'display')]
+  const stored = (cpp: string) => [...storeOf(cpp).matchAll(/_wrLive_r\[\d\] = (.*);/g)].map(([, expression]) => expression)
+  /** The same output and wires in a sketch with no show in it. */
+  const normal = (wires: StudioEdge[], out: Record<string, unknown>) => {
+    const displayDocuments = { page }
+    const content = syncDisplayNodesInContent({
+      nodes: [node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }), node('fill', 'SolidColor'),
+        node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 27, ...out }), node('r', 'WebRemoteInput', { displayId: 'page' }), ...parts],
+      edges: [edge('fill', 'frame', 'out', 'frame'), ...wires],
+    }, displayDocuments)
+    return generateCpp(content.nodes, content.edges, {}, { displayDocuments })
+  }
+
+  it.each([
+    ['wired', [...LEVEL, ENABLED], {}, LEVEL_CPP, 'n_r_remote_on'],
+    ['wired over its fields', [...LEVEL, ENABLED], { outputBrightness: 0.3, enabled: false }, LEVEL_CPP, 'n_r_remote_on'],
+    ['dimmed by its field, with Enabled wired', [ENABLED], { outputBrightness: 0.4 }, '0.400f', 'n_r_remote_on'],
+    ['switched off by its field, with Brightness wired', LEVEL, { enabled: false }, LEVEL_CPP, 'false'],
+  ] as const)('matches a normal sketch when %s', (_, wired, out, level, lit) => {
+    const wires = [...wired, ...shown]
+    const cpp = sketch(engine, page, { parts, wires, out })
+    const plain = normal(wires, out)
+    const brightness = `constrain((float)(${level}), 0.0f, 1.0f)`
+    expect(stored(cpp)).toEqual([`(float)(${brightness})`, `(float)(((float)lroundf(${brightness} * 100.0f)))`, lit === 'false' ? '0.0f' : `(${lit}) ? 1.0f : 0.0f`])
+    expect(stored(cpp)).toEqual(stored(plain))
+    expect(firstUseBeforeDeclaration(cpp)).toEqual([])
+    // The fixed LED Status screen reads the same pair.
+    const panel = (text: string) => [...new Set(loopOf(text).split('\n').filter((line) => /bool _tftLit_|snprintf\(_tftLevel_/.test(line)).map((line) => line.trim()))]
+    expect(panel(cpp).join('\n')).toContain(level)
+    // A normal sketch folds a constant `false` away, and some players keep its line.
+    expect(panel(cpp)).toEqual(expect.arrayContaining(panel(plain)))
+  })
+
+  it('reads them on a custom panel', () => {
+    const documents = { page: design(SLIDER, { id: 'on', type: 'Toggle' }), glass: glassOf(...readings) }
+    const content = syncDisplayNodesInContent({
+      nodes: [node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }), node('set', 'PatternCollection', { patternIds: ['a', 'b'] }), ...ENGINES[engine](),
+        node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 27 }), node('r', 'WebRemoteInput', { displayId: 'page' }), glassPanel()],
+      edges: [edge('set', 'patternset', 'engine', 'patternset'), edge('engine', 'frame', 'out', 'frame'), ...LEVEL, ENABLED, edge('out', 'display', 'tft', 'display')],
+    }, documents)
+    const loop = loopOf(built(engine, content.nodes, content.edges, documents))
+    expect(loop).toContain(`constrain((float)(${LEVEL_CPP}), 0.0f, 1.0f)`)
+    expect(loop).toMatch(/_cd\w+\([^\n]*n_r_remote_on/)
+    expect(loop).not.toContain('constrain((float)(1.0f)')
+  })
+})
+
 describe('a page that shows an engine the sketch does not run', () => {
   const second = [node('other', 'PatternSlideshow'), node('out2', 'MatrixOutput', { width: 8, height: 8, dataPin: 26 })]
   const wires = [...LEVEL, edge('set', 'patternset', 'other', 'patternset'), edge('other', 'frame', 'out2', 'frame'), edge('other', 'display', 'r', 'display')]

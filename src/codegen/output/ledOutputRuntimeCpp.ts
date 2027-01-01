@@ -50,7 +50,8 @@ export function ledOutputRuntimeExpressions(
   latched: boolean,
 ): LedOutputRuntimeExpressions {
   const enabled = scalar?.enabledExpr ?? manual.enabledExpr
-  const brightness = scalar?.brightnessExpr ?? manual.brightnessExpr
+  // Held to its range here, so a status reading of a NaN wire is the pixels' 0.
+  const brightness = scalar?.brightnessExpr ? finiteClampCpp(scalar.brightnessExpr) : manual.brightnessExpr
   return {
     enabledExpr: latched ? (enabled ? `(${enabled}) && _ledOn_${latchId}` : `_ledOn_${latchId}`) : enabled,
     brightnessExpr: latched

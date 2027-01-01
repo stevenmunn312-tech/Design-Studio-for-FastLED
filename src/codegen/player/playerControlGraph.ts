@@ -133,8 +133,9 @@ export function playerControlGraph(
       ...audioSourceInput,
     ] : [...(postChain?.inputs ?? []), ...outputScalars, ...vuInputs],
     sourceExpressions: PLAYER_SOURCE_EXPRESSIONS,
-    // The player applies the output's own fields and refuses direct wires, so
-    // status does not latch and does not fold in the player's master brightness.
+    // The output's wired Enabled and Brightness, or its own fields. Its Controls
+    // and LED actions are refused, so status does not latch, and it does not
+    // fold in the player's master brightness: the player dims its own frame.
     ledStatus: { drivenIds: new Set(drivenOutput ? [drivenOutput.id] : []), latch: false },
     show: master && light ? { engineId: master.id, ...light } : null,
     phoneDesign,

@@ -372,8 +372,13 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
     const output = byId.get(outputId)
     if (!output || output.data.nodeType !== 'MatrixOutput') return null
     const manual = ledOutputManualExprs(output.data.properties)
+    // A show reads the output's wires as an output's; a player reads them with its own inputs.
+    const wired = scalarOutputs.get(outputId) ?? {
+      enabledExpr: scalarInputs.get(`${outputId}:enabled`) ?? null,
+      brightnessExpr: scalarInputs.get(`${outputId}:brightness`) ?? null,
+    }
     const runtime = ledOutputRuntimeExpressions(
-      safeId(outputId), manual, scalarOutputs.get(outputId),
+      safeId(outputId), manual, wired,
       context.ledStatus.latch && bundles.has(outputId),
     )
     return drivenOutputLedStatus(output, runtime)
