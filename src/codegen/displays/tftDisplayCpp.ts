@@ -34,7 +34,7 @@ import { POWER_MONITOR_FIELDS, POWER_MONITOR_UNITS } from '../../state/periphera
 import { DISPLAY_FONT } from '../../state/displays/displayFont'
 import { displayFontTableCpp, displayGlyphFoldCpp } from './displayFontCpp'
 import { tftInitStreamCpp } from './tftInitSequence'
-import { cppStringLiteral, DISPLAY_TEXT_BUFFER_BYTES } from '../../state/displays/displayText'
+import { cppStringLiteral, DISPLAY_TEXT_BUFFER_BYTES, displayString } from '../../state/displays/displayText'
 import {
   TFT_LETTER_SPACING, TFT_SCROLL_GAP, TFT_SCROLL_HOLD_STEPS, TFT_SCROLL_STEP_MS,
   tftMadctl, tftRotatedSize, tftTextCapacity, tftWindowOrigin,
@@ -352,8 +352,8 @@ export function tftDisplayHelpersCpp(
 // resting there first, with a gap before it comes round again: tftScrollOffset()
 // and tftScrollWindow() in the preview. It moves whole characters because
 // there is no framebuffer to clip half a glyph against, and it reads the name
-// in place rather than from the cache, which holds only the first
-// TFT_SLOT_CHARS of it.
+// itself rather than the cache, which holds only the first TFT_SLOT_CHARS of
+// it, as one byte a character, so a UTF-8 character moves as one.
 static void _tftName(TftPanel &p, uint8_t slot, int x, int y, int w, int h, int scale, int align,
                      const char *text, uint16_t color, uint16_t background, bool full) {
   if (text == 0) text = "";
@@ -362,7 +362,10 @@ static void _tftName(TftPanel &p, uint8_t slot, int x, int y, int w, int h, int 
   if (changed) p.scrollMs[slot] = now;
   int stride = (TFT_FONT_W + TFT_SPACING) * scale;
   int capacity = w < (TFT_FONT_W * scale) ? 0 : (w + (TFT_SPACING * scale)) / stride;
-  int len = (int)strlen(text);
+  char shown[${DISPLAY_TEXT_BUFFER_BYTES}];
+  int len = 0;
+  for (const char *c = text; *c && len < (int)sizeof(shown) - 1; c++) if ((*c & 0xC0) != 0x80) shown[len++] = *c;
+  shown[len] = 0;
   if (capacity <= 0 || len <= capacity) {
     if (changed || full) _tftField(p, x, y, w, h, scale, align, text, color, background);
     return;
@@ -377,7 +380,7 @@ static void _tftName(TftPanel &p, uint8_t slot, int x, int y, int w, int h, int 
   int at = x;
   if (align == TFT_ALIGN_RIGHT) at = x + w - drawn;
   else if (align == TFT_ALIGN_CENTER) at = x + ((w - drawn) / 2);
-  _tftCell(p, x, y, w, h, at, text, capacity, offset, period, scale, color, background);
+  _tftCell(p, x, y, w, h, at, shown, capacity, offset, period, scale, color, background);
 }
 `
     : ''
@@ -451,9 +454,13 @@ ${writeBytesBody}
     ? `static bool _tftTextDirty(TftPanel &p, uint8_t slot, const char *text) {
   if (slot >= TFT_TEXT_SLOTS) return true;
   if (text == 0) text = "";
-  if (strncmp(p.text[slot], text, TFT_SLOT_CHARS) == 0) return false;
-  strncpy(p.text[slot], text, TFT_SLOT_CHARS);
-  p.text[slot][TFT_SLOT_CHARS] = 0;
+  // Kept as it is drawn, one byte a character, so the slot covers the row.
+  char shown[TFT_SLOT_CHARS + 1];
+  int n = 0;
+  for (const char *c = text; *c && n < TFT_SLOT_CHARS; c++) if ((*c & 0xC0) != 0x80) shown[n++] = *c;
+  shown[n] = 0;
+  if (strcmp(p.text[slot], shown) == 0) return false;
+  strcpy(p.text[slot], shown);
   return true;
 }`
     : ''
@@ -912,12 +919,14 @@ static void _tftFit(char *dst, size_t dstSize, const char *text, int pixels, int
   int capacity = pixels < (TFT_FONT_W * scale) ? 0 : (pixels + (TFT_SPACING * scale)) / stride;
   if (capacity < 0) capacity = 0;
   if ((size_t)capacity > dstSize - 1) capacity = (int)dstSize - 1;
-  int len = (int)strlen(text);
-  if (len <= capacity) { memcpy(dst, text, len); dst[len] = 0; return; }
-  if (capacity <= 3) { memcpy(dst, text, capacity); dst[capacity] = 0; return; }
-  memcpy(dst, text, capacity - 3);
-  dst[capacity - 3] = '.'; dst[capacity - 2] = '.'; dst[capacity - 1] = '.';
-  dst[capacity] = 0;
+  // One byte a character: the rest of a UTF-8 character is not counted or drawn.
+  int len = 0;
+  for (const char *c = text; *c; c++) if ((*c & 0xC0) != 0x80) len++;
+  int keep = len <= capacity ? len : capacity <= 3 ? capacity : capacity - 3;
+  int n = 0;
+  for (const char *c = text; *c && n < keep; c++) if ((*c & 0xC0) != 0x80) dst[n++] = *c;
+  if (keep < len) while (n < capacity) dst[n++] = '.';
+  dst[n] = 0;
 }
 
 // A field repaints its whole cell, background included. Without that, a
@@ -1109,6 +1118,9 @@ function nameLines(
   ]
 }
 
+/** The wired LED output's name, cut where the preview cuts it. */
+const fixtureName = (display: TftDisplayEmit): string => displayString(display.ledStatus?.name ?? '')
+
 /**
  * Whether LED Status has to scroll its fixture's name. The name is settled
  * when the sketch is generated, so one that fits brings no scrolling with it.
@@ -1116,7 +1128,7 @@ function nameLines(
 function ledStatusNameScrolls(display: TftDisplayEmit): boolean {
   const size = tftRotatedSize(display.controller, display.rotation)
   const field = ledStatusGeometry(size.width, size.height, display.controller.round).name
-  return (display.ledStatus?.name.length ?? 0) > tftTextCapacity(field.w, field.scale)
+  return [...fixtureName(display)].length > tftTextCapacity(field.w, field.scale)
 }
 
 /** A field's coordinates, exactly as the shared geometry resolved them. */
@@ -1296,9 +1308,9 @@ function ledStatusLoop(display: TftDisplayEmit, width: number, height: number): 
   const fixture = status ? ledStatusCountText(status.ledCount) : ''
   const lines: string[] = [
     ...(ledStatusNameScrolls(display)
-      ? nameLines(display, 'Name', s.name, g.name, cppStringLiteral(status?.name ?? ''), 'TFT_C_TEXT')
+      ? nameLines(display, 'Name', s.name, g.name, cppStringLiteral(fixtureName(display)), 'TFT_C_TEXT')
       : [
-        `      const char *_tftName_${id} = ${cppStringLiteral(status?.name ?? '')};`,
+        `      const char *_tftName_${id} = ${cppStringLiteral(fixtureName(display))};`,
         `      if (_tftTextDirty(${p}, ${s.name}, _tftName_${id}) || _tftFull_${id}) `
           + `_tftField(${p}, ${fieldArgs(g.name)}, _tftName_${id}, TFT_C_TEXT, TFT_C_BG);`,
       ]),

@@ -53,15 +53,15 @@ const field = (x: number, y: number, w: number, h: number, scale: number, align:
   ({ x, y, w, h, scale, align })
 
 /** Fields chosen for their edges: alignment, an ellipsis, both panel edges,
- * lower case and an unsupported character, and a name that scrolls. */
+ * lower case and letters of more than one byte, and a name that scrolls. */
 const FIELDS: FieldCase[] = [
   { field: field(52, 2, 100, 16, 2, 'left'), text: 'Hello 12', color: 0xffff, background: CELL },
   { field: field(0, 20, 160, 24, 3, 'center'), text: 'WAIT', color: 0xfd20, background: GROUND },
   { field: field(10, 46, 70, 16, 2, 'right'), text: 'TRUNCATED TEXT', color: 0x8410, background: CELL },
   { field: field(120, 110, 60, 16, 2, 'left'), text: 'EDGE', color: 0xffff, background: CELL },
   { field: field(-4, -5, 50, 16, 2, 'left'), text: 'NEG', color: 0x07e0, background: CELL },
-  { field: field(90, 64, 70, 8, 1, 'left'), text: 'ab?~z', color: 0xf800, background: CELL },
-  { field: field(0, 76, 150, 16, 2, 'left'), text: 'A VERY LONG TRACK NAME', color: 0xffff, background: CELL, name: true },
+  { field: field(90, 64, 70, 8, 1, 'left'), text: 'abé~ж', color: 0xf800, background: CELL },
+  { field: field(0, 76, 150, 16, 2, 'left'), text: 'À VERY LONG жук NAME', color: 0xffff, background: CELL, name: true },
 ]
 const FILL = { x: 100, y: 94, w: 70, h: 40, color: 0x1234 }
 /** A Fixed Transport style button: outline, face, and its label as a field. */
@@ -253,6 +253,10 @@ ${button}
   printf("%lx\\n", changes);
   _tftFillRect(p, ${FILL.x}, ${FILL.y}, ${FILL.w}, ${FILL.h}, ${hex(FILL.color)});
   ${parallel ? '' : 'assert(SPI.pixelTransfers == 0 && !SPI.transaction);'}
+  // A change past the first 32 bytes is a change when it is on the row.
+  _tftTextDirty(p, 1, "Название узора номер 1");
+  assert(!_tftTextDirty(p, 1, "Название узора номер 1"));
+  assert(_tftTextDirty(p, 1, "Название узора номер 2"));
   for (int i = 0; i < ${W * H}; i++) printf("%x\\n", ram[i]);
   return 0;
 }

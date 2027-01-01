@@ -91,8 +91,8 @@ export interface TemplateControlContext {
    * LED outputs whose status this template can publish.
    *
    * `latch` is true when a Controls bundle on that output is the same latch
-   * the pixels read. A player keeps it false: direct output wires are refused
-   * and the sketch applies only the output's own fields.
+   * the pixels read. A player keeps it false: it reads the output's wired
+   * Enabled and Brightness, and refuses Controls into an output.
    */
   ledStatus?: { drivenIds: ReadonlySet<string>; latch: boolean }
   /**

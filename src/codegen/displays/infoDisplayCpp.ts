@@ -24,7 +24,7 @@ import {
   OLED_LETTER_SPACING, OLED_PAGE_HEIGHT,
   type OledController, type OledTransport,
 } from '../../state/displays/oledSurface'
-import { cppStringLiteral } from '../../state/displays/displayText'
+import { cppStringLiteral, DISPLAY_TEXT_BUFFER_BYTES } from '../../state/displays/displayText'
 import { DTOSTRF_INCLUDE_CPP } from './dtostrfCpp'
 
 /** Driver, primitives and the glyph table, emitted once per sketch. */
@@ -360,12 +360,14 @@ static void _oledFit(char *dst, size_t dstSize, const char *text, int pixels) {
   int capacity = pixels < OLED_FONT_W ? 0 : (pixels + OLED_SPACING) / stride;
   if (capacity < 0) capacity = 0;
   if ((size_t)capacity > dstSize - 1) capacity = (int)dstSize - 1;
-  int len = (int)strlen(text);
-  if (len <= capacity) { memcpy(dst, text, len); dst[len] = 0; return; }
-  if (capacity <= 3) { memcpy(dst, text, capacity); dst[capacity] = 0; return; }
-  memcpy(dst, text, capacity - 3);
-  dst[capacity - 3] = '.'; dst[capacity - 2] = '.'; dst[capacity - 1] = '.';
-  dst[capacity] = 0;
+  // One byte a character: the rest of a UTF-8 character is not counted or drawn.
+  int len = 0;
+  for (const char *c = text; *c; c++) if ((*c & 0xC0) != 0x80) len++;
+  int keep = len <= capacity ? len : capacity <= 3 ? capacity : capacity - 3;
+  int n = 0;
+  for (const char *c = text; *c && n < keep; c++) if ((*c & 0xC0) != 0x80) dst[n++] = *c;
+  if (keep < len) while (n < capacity) dst[n++] = '.';
+  dst[n] = 0;
 }
 
 static void _oledHLine(OledPanel &p, int x, int y, int w) {
@@ -743,7 +745,7 @@ export function infoDisplayLoopCpp(display: InfoDisplayEmit): string[] {
         `THUMB_W_${stem}, THUMB_H_${stem});`,
       `        else _oledThumb(${p}, ${g.thumb.x}, ${g.thumb.y}, ` +
         `THUMB_W_${stem}, THUMB_H_${stem}, _thumbByte_${stem}, _oledSel_${display.id});`,
-      `        char _oledName_${display.id}[40];`,
+      `        char _oledName_${display.id}[${DISPLAY_TEXT_BUFFER_BYTES}];`,
       `        _patName_${stem}_read(_oledName_${display.id}, sizeof(_oledName_${display.id}), _oledSel_${display.id});`,
       `        _oledFit(_oledBuf_${display.id}, sizeof(_oledBuf_${display.id}), _oledName_${display.id}, ${g.name.w});`,
       `        _oledText(${p}, ${g.name.x}, ${g.name.y}, _oledBuf_${display.id});`,

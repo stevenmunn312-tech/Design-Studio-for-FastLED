@@ -321,7 +321,7 @@ describe('the loop', () => {
     expect(show).toContain('#define TFT_SCROLL_STEP_MS 300')
     expect(show).toContain('uint32_t scrollMs[TFT_SCROLL_SLOTS];')
     // It reads the name in place, so nothing is cut at the cache's length.
-    expect(show).toContain('_tftCell(p, x, y, w, h, at, text, capacity, offset, period, scale, color, background);')
+    expect(show).toContain('_tftCell(p, x, y, w, h, at, shown, capacity, offset, period, scale, color, background);')
   })
 
   it('scrolls a fixture name only when it is too long for its row', () => {
@@ -331,6 +331,8 @@ describe('the loop', () => {
     const short = status('LED String')
     expect(tftDisplayHelperProfile([short]).scrollSlots).toBe(0)
     expect(tftDisplayLoopCpp(short).join('\n')).not.toContain('_tftName(')
+    // The preview's own cut of a name longer than a text holds.
+    expect(tftDisplayLoopCpp(status('x'.repeat(80))).join('\n')).toContain(`"${'x'.repeat(60)}..."`)
     const long = status('Front of house chandelier ring')
     expect(tftDisplayHelperProfile([long]).scrollSlots).toBe(1)
     expect(tftDisplayLoopCpp(long).join('\n')).toContain('_tftName(_tft_tft1, 0, ')

@@ -229,7 +229,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       payload = {
         layout: 'Pattern Browser',
         data: {
-          name: selection.names[chosen] ?? '',
+          name: patternNameText(selection.names[chosen] ?? ''),
           ordinal: chosen >= 0 ? chosen + 1 : 0,
           count: selection.count,
           thumbnail,
