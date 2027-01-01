@@ -76,7 +76,10 @@ checks find go in. It ships without signed macOS packages, as 1.2.0 did. In orde
   The changelog date moves to the tag date if it differs.
 - [x] Desktop Packages built from `261e85ee1` and smoke tested before the tag: all five
   passed ([results](docs/release/clean-machine-smoke-test.md#results)).
-- [ ] Tag `v1.3.0`, publish the release, and submit the same run's MSIX to the Store.
+- [x] Tag `v1.3.0` at `261e85ee1`; the draft release's packages passed the smoke test
+  and its notes are written.
+- [ ] Short board test of the Store package in a new standard account.
+- [ ] Publish the release, and submit the same run's MSIX to the Store.
 
 ## Release after 1.3.0
 
