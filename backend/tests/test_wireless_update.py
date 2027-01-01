@@ -227,6 +227,16 @@ def test_a_malformed_target_is_refused(network):
         wireless_update.target_from(network)
 
 
+def test_finds_a_boards_number_by_its_name(client, monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", _lookup({"lamp.local": "192.168.1.9"}, []))
+    find = lambda host: client.get("/api/board/address", params={"host": host})
+    assert find("lamp.local").json() == {"ok": True, "address": "192.168.1.9"}
+    missing = find("other.local").json()
+    assert missing["ok"] is False and "answers to other.local" in missing["error"]
+    for bad in ["", "lamp", "example.com", "a b.local", "x/y.local"]:
+        assert find(bad).status_code == 400, bad
+
+
 # ── The endpoints ─────────────────────────────────────────────────────────────
 
 TARGET = {"host": "192.168.1.9", "password": PASSWORD}

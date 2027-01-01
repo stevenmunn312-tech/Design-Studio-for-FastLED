@@ -1958,6 +1958,18 @@ def serial_monitor(port: str, baud: int = 115200):
     return _PortStreamingResponse(stream(), release, media_type="text/plain; charset=utf-8")
 
 
+@router.get("/api/board/address")
+def find_board_address(host: str = ""):
+    """The number behind a board's `.local` name, for a phone that cannot look it up."""
+    if not re.fullmatch(r"[a-z0-9-]{1,63}\.local", host):
+        return JSONResponse({"ok": False, "error": "host must be a board's .local name"}, status_code=400)
+    try:
+        return {"ok": True, "address": wireless_update.resolve(host)}
+    except wireless_update.WirelessError:
+        return {"ok": False, "error": f"No board on this network answers to {host}. Check that the board is "
+                                      "powered, and that this computer is on the same network."}
+
+
 @router.post("/api/rtc/set")
 def set_rtc_time(payload: dict = Body(...)):
     """Set a DS3231 through a Studio-generated sketch already on the board.

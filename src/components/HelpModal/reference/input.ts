@@ -277,7 +277,8 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'To show a reading, place its widget in the page design, then wire a value into the input it adds to this node, or wire a source into Display and pick the field in the widget’s settings.',
       'To lay the page out, press Design page and place each control from Connected. A control you have not placed is not on the page. A placed control shows its name above it, which unticking Show Label hides. A Button is different: its face shows its text or else its name, or only its icon if you chose an icon alone. Longer page adds room, and the designer shows the page size: at most 64 KB on an ESP32 and 32 KB on an ESP8266, images included.',
       'Enter the Wi-Fi network in the Board’s Network settings (Network settings in the body opens them) and upload to an ESP32 or ESP8266.',
-      'On a phone on the same network, open the address shown at the top of the node, or the board’s IP address.',
+      'On a phone on the same network, open the address shown at the top of the node.',
+      'If the phone cannot open the .local address, press Find address on the node and open the number instead. This is common on a phone that is running the hotspot the board uses. Your computer must be on the same network as the board to find it. Type http:// in front. The number can change when the board reconnects; press Find again, or set a fixed address in the Board’s Network settings.',
       'With several boards, choose the board that serves the page in Runs on; its controls reach the other boards over a link.',
     ],
     outputs: {

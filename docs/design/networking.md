@@ -459,7 +459,9 @@ channel back to every phone, and the poll already shows the board's state.
   Button with **Go to screen** does something) and a page with nothing placed are warnings.
 - The page has no password: anyone on the network can open it and move the controls, as anyone can
   send Art-Net. It reads and writes only the controls' values.
-- Not shown in Studio: the board's IP address. mDNS covers phones that resolve `.local`.
+- **Find address** on the node asks the helper (`GET /api/board/address`) for the number behind the
+  `.local` name, because a phone hosting the hotspot often cannot resolve it. It shares `resolve` with
+  wireless updates, answers only local addresses and is never saved. A fixed address shows at once.
 
 ## ESP-NOW Input
 

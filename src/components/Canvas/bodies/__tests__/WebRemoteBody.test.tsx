@@ -13,6 +13,10 @@ import { RANGE_TRAVEL_STEPS, rangePosition } from '../../../../state/rangeScale'
 import { useUiStore } from '../../../../state/uiStore'
 
 const remeasure = vi.hoisted(() => vi.fn())
+const findBoardAddress = vi.hoisted(() => vi.fn())
+vi.mock('../../../../utils/backendClient', async (orig) => ({
+  ...await orig<typeof import('../../../../utils/backendClient')>(), findBoardAddress,
+}))
 
 // React Flow's <Handle> needs flow context; a plain stand-in is enough here.
 vi.mock('@xyflow/react', async (orig) => {
@@ -423,5 +427,45 @@ describe('Web Remote page design', () => {
     expect(screen.getByRole('dialog', { name: 'Phone preview' })).toBeTruthy()
     fireEvent.click(button('Close'))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('Web Remote address by number', () => {
+  const board = (network: Record<string, unknown>) => ({
+    id: 'board-root', type: 'studioNode', position: { x: 0, y: 0 },
+    data: { label: 'Board', nodeType: 'Board', category: 'output', properties: network, inputs: [], outputs: [] },
+  }) as unknown as StudioNode
+  const show = (network: Record<string, unknown> = {}) => {
+    useGraphStore.setState({ nodes: [board(network), remote([])], edges: [], activeGraphId: ROOT_GRAPH_ID, graphData: {}, trusted: true })
+    render(<WebRemoteBody nodeId="remote" />)
+  }
+  beforeEach(() => { findBoardAddress.mockReset() })
+
+  it('finds the number behind the .local name when asked, and not before', async () => {
+    findBoardAddress.mockResolvedValue({ address: '10.0.0.7' })
+    show({ wifiHostname: 'lamp' })
+    expect(findBoardAddress).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Find address' }))
+    expect(await screen.findByText('http://10.0.0.7')).toBeTruthy()
+    expect(findBoardAddress).toHaveBeenCalledWith('lamp.local')
+    expect(screen.getByText('http://lamp.local')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Find again' })).toBeTruthy()
+    // Another name is another board, so the number goes.
+    act(() => { useGraphStore.setState({ nodes: [board({ wifiHostname: 'desk' }), remote([])] }) })
+    expect(screen.queryByText('http://10.0.0.7')).toBeNull()
+  })
+
+  it('says why when no board answers, and lets you ask again', async () => {
+    findBoardAddress.mockResolvedValue({ error: 'No board on this network answers to lamp.local.' })
+    show({ wifiHostname: 'lamp' })
+    fireEvent.click(screen.getByRole('button', { name: 'Find address' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('answers to lamp.local')
+    expect((screen.getByRole('button', { name: 'Find address' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('shows a fixed address at once, with nothing to find', () => {
+    show({ wifiHostname: 'lamp', useDhcp: false, staticIp: '192.168.1.50', staticGateway: '192.168.1.1', staticSubnet: '255.255.255.0' })
+    expect(screen.getByText('http://192.168.1.50')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Find address' })).toBeNull()
   })
 })

@@ -35,6 +35,8 @@ import {
 import { drawnWebRemoteRows, webRemoteControlGroups } from '../../../state/peripherals/webRemoteRows'
 import { useUiStore } from '../../../state/uiStore'
 import { boardNetworkIdentity } from '../../../state/peripherals/boardNetwork'
+import { wirelessDefaultHost } from '../../../state/peripherals/wirelessUpdates'
+import { findBoardAddress } from '../../../utils/backendClient'
 import { useNodeBoardId } from '../../Hardware/boardSelection'
 import { displayWidgetDefinition, isDisplayRgb, TOUCH_CONTROL_ADD_DATA_TYPE, TOUCH_CONTROL_ADD_HANDLE } from '../../../state/displays/displayRegistry'
 import { DISPLAY_DOCUMENT_LIMITS, type DisplayWidgetProperty } from '../../../state/displays/displayDocument'
@@ -384,13 +386,29 @@ export default function WebRemoteBody({ nodeId, inputHint }: {
     drawnInputs.map((port) => port.id).join('|'), inputs.length > 0,
     drawn.map((row) => `${row.group}/${row.id}`).join('|'), foldable > 0, design !== undefined, noPageRoom, fullPage !== null,
   ].join('::')
-  useEffect(() => updateNodeInternals(nodeId), [editing, nodeId, portKey, updateNodeInternals])
 
   // The page answers to the name of the board it runs on.
   const boardId = useNodeBoardId(nodeId)
   const hostname = useGraphStore((s) =>
     webRemoteMdnsName(boardNetworkIdentity(rootGraphNodes(s).find((node) => node.id === boardId)).hostname))
   const address = `http://${hostname}.local`
+  // A fixed address is known already; any other is looked up, and holds for the name it was asked of.
+  const host = useGraphStore((s) => {
+    const board = rootGraphNodes(s).find((node) => node.id === boardId)
+    return board ? wirelessDefaultHost(board) : `${hostname}.local`
+  })
+  const fixed = !host.endsWith('.local')
+  const [lookup, setLookup] = useState<{ host: string; address?: string; error?: string } | null>(null)
+  const asked = lookup?.host === host ? lookup : null
+  const finding = asked !== null && !asked.address && !asked.error
+  const number = fixed ? host : asked?.address
+  const findAddress = async () => {
+    setLookup({ host })
+    const found = await findBoardAddress(host)
+    // The name may have changed, and been asked again, while this was away.
+    setLookup((now) => (now?.host === host ? { host, ...found } : now))
+  }
+  useEffect(() => updateNodeInternals(nodeId), [editing, nodeId, portKey, number, asked?.error, updateNodeInternals])
 
   const openDesign = () => {
     if (!design) useGraphStore.getState().createPhoneDesign(nodeId)
@@ -422,6 +440,19 @@ export default function WebRemoteBody({ nodeId, inputHint }: {
           <span className={`nodrag ${styles.address}`} title="Open this on a phone on the same network">{address}</span>
           <CopyTextButton className={`nodrag ${styles.toolButton}`} text={address} label="Copy" title="Copy this address" />
         </div>
+        <div className={`${styles.addressRow} ${styles.numberRow}`}>
+          {number && <>
+            <span className={`nodrag ${styles.address}`} title="The same page by number, for a phone that cannot open the .local name">{`http://${number}`}</span>
+            <CopyTextButton className={`nodrag ${styles.toolButton}`} text={`http://${number}`} label="Copy" title="Copy the address by number" />
+          </>}
+          {!fixed && (
+            <button type="button" className={`nodrag ${styles.toolButton}`} disabled={finding} onClick={() => { void findAddress() }}
+              title="Look up the board's number from this computer, for a phone that cannot open the .local name. Both must be on the same network.">
+              {finding ? 'Looking…' : number ? 'Find again' : 'Find address'}
+            </button>
+          )}
+        </div>
+        {asked?.error && <p className={styles.note} role="alert">{asked.error}</p>}
         {inMainGraph && (
           <button ref={designButton} type="button" className={`nodrag ${styles.toolButton}`} onClick={openDesign}>
             {design ? 'Edit page' : 'Design page'}

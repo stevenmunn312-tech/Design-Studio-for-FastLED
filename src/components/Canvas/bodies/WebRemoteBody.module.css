@@ -33,6 +33,15 @@
   cursor: text;
 }
 
+/* A number split over two lines reads as another number: the buttons move down instead. */
+.numberRow {
+  flex-wrap: wrap;
+}
+
+.numberRow .address {
+  white-space: nowrap;
+}
+
 .toolButton {
   flex: 0 0 auto;
   padding: calc(var(--space-0) * 0.5) calc(var(--space-0) * 1.75);

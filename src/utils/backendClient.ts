@@ -11,6 +11,7 @@ import type { WirelessTarget } from '../state/peripherals/wirelessUpdates'
 import { withSaveFormat } from '../state/saveFormat'
 import { EMBEDDED } from './embedMode'
 import { HelperRefusedError } from './helperRefusedError'
+import { parseIpv4 } from './ipv4'
 
 const ENV_URL = (import.meta.env as Record<string, string | undefined>).VITE_BACKEND_URL
 // Set by `/helper-origin.js` when the desktop app's helper serves this page
@@ -196,6 +197,18 @@ export async function monitorSerial(
   const res = await helperRequest(`/api/serial/monitor?${query}`, { signal })
   // A refusal throws with the helper's own reason (the port is in use, say).
   await pipeStream(res, onData)
+}
+
+/** The number a board's `.local` name stands for, looked up by this computer. */
+export async function findBoardAddress(host: string): Promise<{ address: string } | { error: string }> {
+  try {
+    const res = await helperFetch(`/api/board/address?${new URLSearchParams({ host })}`, {}, TOOL_REQUEST_TIMEOUT_MS)
+    const data = await res.json() as { address?: unknown; error?: unknown }
+    if (typeof data.address === 'string' && parseIpv4(data.address)) return { address: data.address }
+    return { error: typeof data.error === 'string' ? data.error : 'These build tools cannot look up a board. Update them and try again.' }
+  } catch (error) {
+    return { error: helperErrorText(error) }
+  }
 }
 
 /** Ask a running Studio-generated sketch to write its connected DS3231. */

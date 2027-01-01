@@ -25,6 +25,8 @@ share link, migrating it where a shape has changed.
   with no download: the **Omron SS-01GL lever microswitch** and the **DFRobot
   capacitive soil moisture sensor** (SEN0193). The two nodes' Help examples use
   them, so the example's toggle and slider work. They read "unavailable" before.
+- **Find address** on the Web Remote node shows the board's address as a number, for a
+  phone that cannot open the `.local` name, such as one running the hotspot.
 - **Auto Change** on Pattern Slideshow and Music Player. Turn it off and the show
   stays on one pattern until a button, encoder, IR remote, Web Remote, touch screen
   or Home Assistant changes it. The node then shows its Previous Pattern and Next
