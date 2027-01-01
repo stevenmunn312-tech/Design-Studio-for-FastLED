@@ -11,10 +11,12 @@ import { webRemoteRamBytes } from '../../state/peripherals/webRemoteRam'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { syncDisplayNodesInContent } from '../../state/displayNodeSync'
 import { generateCpp } from '../../codegen/cppGenerator'
+import { generateShowSketch } from '../../codegen/showGenerator'
 import { estimateFirmwareRam, firmwareRamContributors } from '../firmwareRamEstimate'
 import { buildBoardDiagnostics, buildDiagnosticsForBoard, findDeployBlockingErrorsForBoard, validateBoards } from '../multiBoardValidation'
 import { findDisplayGeneratorIssues } from '../displayGeneratorValidation'
 import { webRemoteValidationIssues } from '../partValidation'
+import { buildShowPlayerForMeasurement } from '../showUpload'
 import { buildGraphDiagnostics, findDeployBlockingErrors, validateGraph } from '../validateGraph'
 
 /*
@@ -375,6 +377,41 @@ describe('live items', () => {
       expect(cards).toEqual([])
       expect(errors).toEqual([])
       expect(health).toEqual([])
+    })
+
+    it('says that a page is not served when the sketch leaves it out, once', () => {
+      const page = design([slider])
+      const judge = (parts: StudioNode[], wires: StudioEdge[]) => {
+        const { nodes, edges, displayDocuments, cards } = template(engine(), page, parts, wires)
+        const options = { displayDocuments }
+        const source = engine()[0].data.nodeType === 'PatternSlideshow'
+          ? () => generateShowSketch(nodes, edges, groups, options)
+          : () => buildShowPlayerForMeasurement(nodes, edges, groups, ESP32, false, '', options)!
+        const health = buildGraphDiagnostics(nodes, edges, { ...options, groups, selectedFqbn: ESP32 })
+        return {
+          source, cards: cards.map(({ id }) => id),
+          health: health.filter(({ id, nodeIds, category }) => nodeIds.includes('r') && category === 'connection' && id !== 'r-unused').map(({ id }) => id),
+          errors: findDeployBlockingErrors(nodes, edges, ESP32, displayDocuments, groups).filter((error) => !error.includes('uses pin')),
+        }
+      }
+      const parked = judge([math()], [edge('r', 'remote:level', 'math', 'a')])
+      expect(parked.source()).not.toContain('_wrServer_r')
+      expect(parked.cards).toEqual(['r-web-remote-not-served'])
+      expect(parked.health).toEqual(['r-web-remote-not-served'])
+      expect(parked.errors).toEqual([])
+      // The same Math on the way to the show, and a control wired straight in.
+      for (const served of [
+        judge([math()], [edge('r', 'remote:level', 'math', 'a'), edge('math', 'result', 'out', 'brightness')]),
+        judge([], [dim]),
+      ]) {
+        expect(served.source()).toContain('_wrServer_r.begin()')
+        expect(served.cards).toEqual([])
+        expect(served.health).toEqual([])
+      }
+      // What stops the build has said so already.
+      const refused = judge([node('fan', 'CoolingFanOutput')], [edge('r', 'remote:level', 'fan', 'speed')])
+      expect(refused.errors.length).toBeGreaterThan(0)
+      expect(refused.cards).toEqual([])
     })
 
     it('refuses a Spectrum by name, once', () => {

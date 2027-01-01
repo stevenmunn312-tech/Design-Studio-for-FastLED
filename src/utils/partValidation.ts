@@ -88,7 +88,7 @@ import { powerSupplyName, powerSupplyRating, stripSupplyFor } from '../state/per
 import { sharedSupplyInfo } from '../build/power/sharedSupply'
 import { hasUncrossableWire } from '../build/boardLinks'
 import { reachableFromOutputs } from '../codegen/emitOrder'
-import { GENERATOR_LABELS, templateControlsOf } from './displayGeneratorValidation'
+import { findOutputRuntimeIssues, GENERATOR_LABELS, templateControlsOf } from './displayGeneratorValidation'
 import { type GraphDiagnostic, nodeLabel, validationIssueMessage } from './graphDiagnostics'
 
 /** Architectures the pinned Arduino-IRremote 4.7.1 release supports and
@@ -344,15 +344,14 @@ function phoneLiveWarnings(
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
   build: BuildModeResolution<StudioNode>,
+  template: ReturnType<typeof templateControlsOf>,
   selectedFqbn: string,
   about: AboutPage,
-  groups: GroupRegistry,
-  displayDocuments: DisplayDocumentRegistry,
 ): GraphDiagnostic[] {
   const label = nodeLabel(node)
   const issues: GraphDiagnostic[] = []
-  const readings = build.engine
-    ? templateControlsOf([...nodes], [...edges], displayDocuments, groups, build)?.phoneLive?.readings ?? []
+  const readings = template
+    ? template.phoneLive?.readings ?? []
     : shownPhoneLiveReadings(items, [
       ...resolveBoundWidgets(phoneLiveSources(document), sketchSourceProbe(node, nodes, edges)).bindings,
       ...items.filter((item) => !isBound(item) && wired.has(displayWidgetPortId(item.widgetId, 'value')))
@@ -426,9 +425,14 @@ function phonePageIssues(
   // A wire no board link carries is missing from this board's graph, and the card naming it says enough.
   const wired = edges.some((edge) => edge.source === node.id || edge.target === node.id)
   if (!wired && hasUncrossableWire(node)) return issues
-  // The sketch is built back from what the graph drives, and this is not on
-  // the way. A show or player sketch is put together its own way.
-  if (!wired || (!build.engine && !isBuilt(node, nodes, edges, groups))) {
+  // A normal sketch is built back from what the graph drives; a show or player
+  // has only what its own controls read. A build that is stopped has said why.
+  const template = templateControlsOf([...nodes], [...edges], displayDocuments, groups, build)
+  const built = template
+    ? template.graph.instructions.some(({ nodeId }) => nodeId === node.id)
+      || findOutputRuntimeIssues([...nodes], [...edges], displayDocuments, groups).errors.length > 0
+    : isBuilt(node, nodes, edges, groups)
+  if (!wired || !built) {
     return [...issues, {
       ...about, id: webRemoteNotServedId(node.id), severity: 'warning',
       title: `${label}’s page is not served`,
@@ -457,7 +461,7 @@ function phonePageIssues(
       fix: 'Connect them, or remove them from the page design.',
     })
   }
-  return [...issues, ...phoneLiveWarnings(node, document, items, wiredInputs, placed, nodes, edges, build, selectedFqbn, about, groups, displayDocuments)]
+  return [...issues, ...phoneLiveWarnings(node, document, items, wiredInputs, placed, nodes, edges, build, template, selectedFqbn, about)]
 }
 
 /** The card of a designed page no sketch serves, which says more than that its node is disconnected. */
