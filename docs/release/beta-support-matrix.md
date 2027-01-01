@@ -952,8 +952,9 @@ No chip has been run. Record board, FQBN, part and address for each.
   row serving a page near each size limit to two phones on an ESP32 and an ESP8266,
   driving every control type and changing screens.
 - **Live items on a designed Web Remote page:** readings from the graph shown on
-  the phone, up to 16 with one Spectrum, in normal sketches only
-  ([design](../design/networking.md#messages)). Their cost in frame rate, pauses
+  the phone, up to 16 on a page, in normal sketches and Pattern Slideshows on ESP32 and ESP8266
+  and in SD players on ESP32 ([design](../design/networking.md#messages)). A Spectrum
+  works in normal sketches only. Their cost in frame rate, pauses
   and ESP8266 memory has not been measured. Graduating needs that measurement
   ([bench row D-02](../plans/bench-backlog.md)) on an ESP32 and an ESP8266.
 - **WIZnet WIZ850io wired Ethernet** (`EthernetModule`): in the normal sketch it

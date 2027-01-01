@@ -47,7 +47,7 @@ import { asSlideshowOrder, type PatternSlideshowOrder } from '../state/patterns/
 import { PALETTE_IDS, STUDIO_PALETTES, customPaletteDeclarationsCpp, paletteCppRef } from '../state/palettes/paletteCatalog'
 import { ledHardwareFromProps, overclockDefineCpp, fastledSetupCpp, hub75HardwareFromProps, hub75SetupCpp, hub75IncludesCpp, hub75GlobalsCpp, hub75BlitRowsCpp, psramBufferDecl, PSRAM_ALLOC_CPP } from './cppGenerator'
 import { sanitizePin } from './hardwarePins'
-import { type SwitchCpp, cppStringLiteral } from './cppLiterals'
+import { type SwitchCpp, cppStringLiteral, safeId } from './cppLiterals'
 import { i2cMultiplexerGlobalsCpp } from './peripherals/i2cMultiplexerCpp'
 import { ledSupplyVolts } from '../build/controllerSettings'
 import { ledOutputGammaExpr, ledOutputManualExprs, ledOutputRuntimeCpp, withOutputGammaTables } from './output/ledOutputRuntimeCpp'
@@ -99,6 +99,7 @@ import { playerParticleBurstCpp, playerParticlesActive, playerParticlesWiredTo, 
 export type { PlayerParticlesConfig } from './player/playerParticlesConfig'
 import { PATTERN_SELECTION_CPP, PATTERN_SELECTION_CPP_FORWARD, patternChoiceCpp } from './player/patternSelectionCpp'
 import { RESISTIVE_TOUCH_CPP_HELPERS, TFT_TOUCH_CPP_HELPERS, tftTouchGlobalCpp, tftTouchServiceCpp, tftTouchSetupCpp, type TftTouchEmit } from './displays/tftTouchCpp'
+import { webRemoteLivePublicationCpp } from './peripherals/webRemoteCpp'
 import type { BrowserThumbnails } from '../utils/browserThumbnails'
 import type { PatternNames } from '../utils/patternNames'
 
@@ -784,6 +785,7 @@ export function generatePlayerSketch(
   // wired link is started from setup (its one setup line) and leaves the
   // radio alone, so it counts as no network.
   const link = graphRouting?.link ?? null
+  const phoneLive = graphRouting?.phoneLive ?? null
   const linkFirmware = link ? boardLinkFirmware(link.plan, link.sends, {
     joinsWifi: opts.wirelessUpdate?.network.setup.length === 0
       || ((compiledGraph?.helpers ?? []).some((block) => block.includes('void _netEnsureConnected()'))
@@ -1384,6 +1386,8 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
   // A track field sent over a board link reads the same song accessors a panel does.
   const hasDisplays = hasInfoDisplays || hasSegmentDisplays || hasTftDisplays || !!graphRouting?.hasSongSources || !!customDisplays?.includes.length
     || (link?.fields.size ?? 0) > 0
+    // So does a song a phone page shows.
+    || [...(phoneLive?.ownFields ?? [])].some((field) => Object.hasOwn(PLAYER_SONG_EXPRESSIONS, field))
   const radioFirmware = radio ? internetRadioFirmware({
     ...radio, songInfo: hasDisplays, transport: hasControls, stoppable: !!opts.wirelessUpdate,
   }) : null
@@ -1432,9 +1436,9 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
   // A widget bound to the panel's source is one more reader of the cursor,
   // counted here beside the fixed layouts rather than left to reference a
   // variable no line declares.
-  // A pattern field sent over a board link reads the cursor as a bound widget does.
+  // A pattern field sent over a board link or to a phone page reads the cursor as a bound widget does.
   const boundFields = graphRouting
-    ? new Set([...boundDisplaySourceFields(graphRouting.custom), ...(link?.fields ?? [])])
+    ? new Set([...boundDisplaySourceFields(graphRouting.custom), ...(link?.fields ?? []), ...(phoneLive?.ownFields ?? [])])
     : new Set<string>()
   const boundNames = bindsAnyField(boundFields, DISPLAY_NAME_SOURCE_FIELDS)
   // A Home Assistant light that follows the player: it is told the pattern
@@ -1763,6 +1767,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     // the player. Read from the player itself, so it holds in Sequence order,
     // where no cursor is kept.
     ...(showLight?.shown('patternId') ?? []),
+    ...(phoneLive ? webRemoteLivePublicationCpp(safeId(phoneLive.nodeId), phoneLive.items, phoneLive.readings) : []),
   ].filter(Boolean).join('\n') : ''
 
   /*

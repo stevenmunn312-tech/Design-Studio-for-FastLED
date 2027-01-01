@@ -109,6 +109,8 @@ export interface TemplatePhoneLive {
   /** The whole list, in the order the page and the reply index by; null is an item that cannot be shown. */
   items: readonly (PhoneLiveItem | null)[]
   readings: PhoneLiveReading[]
+  /** The fields read from the template's own song and pattern table, which then has to be in the sketch. */
+  ownFields: ReadonlySet<string>
 }
 
 export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[], documents: DisplayDocumentRegistry | undefined, context: TemplateControlContext, groups: GroupRegistry = {}) {
@@ -480,13 +482,17 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
       })
     }
     // Without a Display wire a bound item has no reading, as in the phone preview.
+    let ownSource = false
     if (incoming.has(`${remote.id}:${PHONE_LIVE_SOURCE_INPUT}`) && readsSource(remote.id)) {
       const { expressions, live: current } = sourceFor(remote.id)
+      ownSource = expressions === context.sourceExpressions
       readings.push(...resolveBoundWidgets(phoneLiveSources(document), expressions, current).bindings)
     }
     const shown = shownPhoneLiveReadings(items, readings)
-    graph.requireRemote(remote.id, new Set(shown.map(({ widgetId }) => widgetId)))
-    return { nodeId: remote.id, items: live, readings: shown }
+    const fed = new Set(shown.map(({ widgetId }) => widgetId))
+    graph.requireRemote(remote.id, fed)
+    const ownFields = new Set(items.flatMap((item) => (ownSource && item.field !== null && fed.has(item.widgetId) ? [item.field] : [])))
+    return { nodeId: remote.id, items: live, readings: shown, ownFields }
   }
   // What this board sends over a board link, resolved through the same graph
   // so a value the template cannot evaluate is refused here as well.

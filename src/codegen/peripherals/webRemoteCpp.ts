@@ -27,8 +27,8 @@
  * no quantiser without a ranged control, no hold timer without a Button, no
  * hue helper without a Colour Picker.
  *
- * A normal sketch also sends the page's live items. The remote's block runs
- * before the graph, so what the page shows is stored after it
+ * A sketch also sends the page's live items. The remote's block runs before the
+ * graph and the LED output, so what the page shows is stored after them
  * (`webRemoteLivePublicationCpp`), at most every 50 ms, and a request reads
  * the store. Both run in `loop()`, which is where every sketch serves the page,
  * so nothing guards the store. A reading is the same value

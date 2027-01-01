@@ -763,8 +763,7 @@ export function estimateFirmwareRam(
   const radioBytes = boardLinkRadioBytes(nodes)
   const webRemoteBytes = nodes.reduce((sum, node) => (
     node.data.nodeType === WEB_REMOTE_NODE_TYPE
-      // A show or player stores no live values.
-      ? sum + webRemoteRamBytes(node.data.properties, new Set(order === null ? [] : (incomingByTarget.get(node.id) ?? []).map((edge) => edge.targetHandle ?? '')))
+      ? sum + webRemoteRamBytes(node.data.properties, new Set((incomingByTarget.get(node.id) ?? []).map((edge) => edge.targetHandle ?? '')))
       : sum), 0)
 
   // A show or player composes in a canvas of its own, which render resolution

@@ -325,8 +325,8 @@ The values are in control list order: a number for each control, or a string for
 A page with live items also gets `"l":[...]`, one reading for each item in the node's `phoneLive`
 order, placed or not, and null for no reading (`encodePhoneLiveValue`). `GET /s?f=1` asks for the
 Spectrum's bars too, answered as `"f":[...]`, 0 to 255 each, or `"f":null` with no audio; no other
-answer has `f`. Phone preview answers this, and so does a normal sketch. A show or a player does not
-send `l` and `f` yet.
+answer has `f`. Phone preview answers this, and so do a normal sketch, a show and a player. A show or
+player has no Spectrum to send, so it never answers with `f`.
 
 The page waits between an answer and the next poll: 100 ms with a Spectrum on screen, 250 ms with any
 other live item on screen or a Chart on any, else 1000 ms, and always at least three times as long as
@@ -382,7 +382,7 @@ from it.
   become `{"r":"<page revision>","c":[...]}`. The page reloads itself when `r` is not its own, so a
   page left open across an upload cannot drive the wrong control. It is sent `no-store`, or the
   reload could fetch the old page again. The board streams it from flash; nothing copies it to RAM.
-- **Live values.** Only the normal sketch, and only for a page with live items. The remote's block
+- **Live values.** Only for a page with live items. The remote's block
   runs before the graph, so `webRemoteLivePublicationCpp` stores what the page shows after the graph
   and the LED output, at most every 50 ms, and the reply reads the store: one `float` for a number,
   switch or colour (`NAN` is no reading), 64 bytes for a text (a first byte of 0xFF is no reading),
@@ -390,14 +390,16 @@ from it.
   store and `handleClient()` both run in `loop()`, so nothing guards it. A reading from another
   board is blank while that board is not heard. `displayInputReadings` finds the readings for a
   panel and a page alike. A wired live input makes the remote a root of the sketch
-  (`phoneLiveRemotes`), so what feeds only the page is still generated.
+  (`phoneLiveRemotes`), so what feeds only the page is still generated. A show stores at the end of
+  every pass. A player stores wherever it draws its displays, so the page keeps answering while it is
+  paused, between songs and with no card; only a file transfer over USB stops both the page and the store.
 - **Reply buffer.** With live values the reply is one `String` reserved for the longest the page can
   give, and numbers print without `%f` or a temporary `String`. The longest is 6 characters for a
   text byte, so text costs most: 381 characters for each Text, Marquee or Text Entry, 41 for each number.
   `webRemoteLiveReplyChars` works it out for the sketch and for the check below.
 - **Checks before a build** (`webRemoteValidationIssues`). Errors: more than 16 live items or one
-  Spectrum, counted from the page and from the saved `phoneLive` list, and, until shows and players
-  send live values, any fed live item in one of those builds. Warnings: a bound item its source cannot
+  Spectrum, counted from the page and from the saved `phoneLive` list. A wire that a show or player
+  cannot carry to a live item is an error from its own control routing. Warnings: a bound item its source cannot
   answer, a designed page the sketch leaves out (no wire, or in a normal sketch wires that reach
   nothing it builds), and on an ESP8266 a reply that could pass 8 KB. A page of live items alone
   still needs an LED output. A wire no board link carries gets the cross-board error alone.
@@ -427,6 +429,18 @@ from it.
 | Normal sketch | Every control, every output type |
 | Pattern show | Through the bounded control graph: floats and booleans to any destination the show accepts, a colour to a destination that takes a self-contained colour |
 | SD player | The same, through the player's control graph |
+
+Live items by generator:
+
+| Generator | Support |
+| --- | --- |
+| Normal sketch | Every wired item; bound items from an LED output or a clock. Nothing in it has a song or a pattern list |
+| Pattern show | The pattern's name, place and count, and wired items the control graph carries |
+| SD player | The song, the pattern's name, place and count, and wired items the control graph carries |
+
+A show or player cannot send a Spectrum, or a wire its control graph cannot carry; both stop the build
+by name. It cannot show another board's song or clock either: a show or player board that receives a
+display or time wire over a board link is refused before upload.
 
 `createControlGraph` builds a Web Remote as a typed source with `webRemoteControlEmission`, which
 carries the shared network with it. The remote has outputs only: a Set input would need a second

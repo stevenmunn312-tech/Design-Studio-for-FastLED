@@ -23,7 +23,7 @@ import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 import { webRemotePageHtml } from '../state/peripherals/webRemotePage'
 import { displayLayoutIssues, displayLiveTextWidgets } from '../state/displays/displayEditor'
 import {
-  heldPhoneLive, PHONE_LIVE_LIMITS, PHONE_LIVE_SOURCE_INPUT, phoneLiveItems, phoneLiveSources, phoneWidgetName, shownPhoneLiveReadings,
+  heldPhoneLive, PHONE_LIVE_LIMITS, phoneLiveItems, phoneLiveSources, phoneWidgetName, shownPhoneLiveReadings,
   type PhoneLiveItem,
 } from '../state/displays/phoneLive'
 import { displayWidgetPortId } from '../state/displays/displayRegistry'
@@ -88,6 +88,7 @@ import { powerSupplyName, powerSupplyRating, stripSupplyFor } from '../state/per
 import { sharedSupplyInfo } from '../build/power/sharedSupply'
 import { hasUncrossableWire } from '../build/boardLinks'
 import { reachableFromOutputs } from '../codegen/emitOrder'
+import { GENERATOR_LABELS, templateControlsOf } from './displayGeneratorValidation'
 import { type GraphDiagnostic, nodeLabel, validationIssueMessage } from './graphDiagnostics'
 
 /** Architectures the pinned Arduino-IRremote 4.7.1 release supports and
@@ -298,8 +299,6 @@ function phoneLiveErrors(
   node: StudioNode,
   document: DisplayDocument,
   items: readonly PhoneLiveItem[],
-  wired: ReadonlySet<string>,
-  build: BuildModeResolution<StudioNode>,
   about: AboutPage,
 ): GraphDiagnostic[] {
   const label = nodeLabel(node)
@@ -328,22 +327,14 @@ function phoneLiveErrors(
       fix: 'Open the page design and keep only one.',
     })
   }
-  // Until shows and players send live values, what feeds an item there is refused.
-  if (build.engine) {
-    for (const item of items) {
-      if (!wired.has(isBound(item) ? PHONE_LIVE_SOURCE_INPUT : displayWidgetPortId(item.widgetId, 'value'))) continue
-      issues.push({
-        ...about, id: `${node.id}-web-remote-live-engine-${item.widgetId}`, severity: 'error',
-        title: `${label}’s page cannot show “${nameOf(item.widgetId)}” in this build`,
-        message: `${nodeLabel(build.engine)} builds a sketch that cannot send live items to a phone yet, so “${nameOf(item.widgetId)}” would stay blank.`,
-        fix: 'Disconnect what feeds it, or remove it from the page design.',
-      })
-    }
-  }
   return issues
 }
 
-/** What a normal sketch makes of the live items: those it has no reading for, and an answer too big for the board. */
+/**
+ * What the sketch makes of the live items: bound ones it has no reading for,
+ * and an answer too big for the board. A wired item a show or player cannot
+ * take is an error its own routing gives (`findOutputRuntimeIssues`).
+ */
 function phoneLiveWarnings(
   node: StudioNode,
   document: DisplayDocument,
@@ -352,23 +343,30 @@ function phoneLiveWarnings(
   placed: ReadonlySet<string>,
   nodes: readonly StudioNode[],
   edges: readonly StudioEdge[],
+  build: BuildModeResolution<StudioNode>,
   selectedFqbn: string,
   about: AboutPage,
+  groups: GroupRegistry,
+  displayDocuments: DisplayDocumentRegistry,
 ): GraphDiagnostic[] {
   const label = nodeLabel(node)
   const issues: GraphDiagnostic[] = []
-  const fed = new Set(shownPhoneLiveReadings(items, [
-    ...resolveBoundWidgets(phoneLiveSources(document), sketchSourceProbe(node, nodes, edges)).bindings,
-    ...items.filter((item) => !isBound(item) && wired.has(displayWidgetPortId(item.widgetId, 'value')))
-      .map(({ widgetId }) => ({ widgetId, role: 'value' })),
-  ]).map(({ widgetId }) => widgetId))
+  const readings = build.engine
+    ? templateControlsOf([...nodes], [...edges], displayDocuments, groups, build)?.phoneLive?.readings ?? []
+    : shownPhoneLiveReadings(items, [
+      ...resolveBoundWidgets(phoneLiveSources(document), sketchSourceProbe(node, nodes, edges)).bindings,
+      ...items.filter((item) => !isBound(item) && wired.has(displayWidgetPortId(item.widgetId, 'value')))
+        .map(({ widgetId }) => ({ widgetId, role: 'value' })),
+    ])
+  const fed = new Set(readings.map(({ widgetId }) => widgetId))
   const unanswered = items.filter((item) => isBound(item) && placed.has(item.widgetId) && !fed.has(item.widgetId))
   if (unanswered.length > 0) {
+    const builder = GENERATOR_LABELS[build.mode]
     const labels = new Map(document.widgets.map((widget) => [widget.id, widget.label || widget.type]))
     issues.push({
       ...about, id: `${node.id}-web-remote-live-unanswered`, severity: 'warning',
       title: `${label}’s page has live items with no reading`,
-      message: `A normal sketch cannot supply what these read: ${unanswered.map(({ widgetId, field }) => `${labels.get(widgetId)} ("${field}")`).join(', ')}.`,
+      message: `${builder[0].toUpperCase()}${builder.slice(1)} cannot supply what these read: ${unanswered.map(({ widgetId, field }) => `${labels.get(widgetId)} ("${field}")`).join(', ')}.`,
       fix: 'Wire a source that carries it into the Display input, set the widget to take its value from the graph, or remove it from the page.',
     })
   }
@@ -394,6 +392,7 @@ function phonePageIssues(
   selectedFqbn: string,
   art: PhonePageArt | undefined,
   groups: GroupRegistry,
+  displayDocuments: DisplayDocumentRegistry,
 ): GraphDiagnostic[] {
   const label = nodeLabel(node)
   const about = { category: 'connection' as const, nodeIds: [node.id], nodeLabel: label, screenDesignId: document.displayId }
@@ -415,7 +414,7 @@ function phonePageIssues(
     }
   }
   const items = phoneLiveItems(document, wiredInputs)
-  issues.push(...phoneLiveErrors(node, document, items, wiredInputs, build, about))
+  issues.push(...phoneLiveErrors(node, document, items, about))
   if (placed.size === 0) {
     return [...issues, {
       ...about, id: `${node.id}-web-remote-nothing-placed`, severity: 'warning',
@@ -458,8 +457,7 @@ function phonePageIssues(
       fix: 'Connect them, or remove them from the page design.',
     })
   }
-  return build.engine ? issues
-    : [...issues, ...phoneLiveWarnings(node, document, items, wiredInputs, placed, nodes, edges, selectedFqbn, about)]
+  return [...issues, ...phoneLiveWarnings(node, document, items, wiredInputs, placed, nodes, edges, build, selectedFqbn, about, groups, displayDocuments)]
 }
 
 /** The card of a designed page no sketch serves, which says more than that its node is disconnected. */
@@ -514,7 +512,7 @@ export function webRemoteValidationIssues(
   for (const node of remotes) {
     const document = namedDesign(node, displayDocuments)
     if (document) {
-      issues.push(...phonePageIssues(node, document, nodes, edges, resolveBuildMode(nodes, [...edges]), selectedFqbn, phonePageArt[document.displayId], groups))
+      issues.push(...phonePageIssues(node, document, nodes, edges, resolveBuildMode(nodes, [...edges]), selectedFqbn, phonePageArt[document.displayId], groups, displayDocuments))
       continue
     }
     if (normalizeWebRemoteControls((node.data.properties as Record<string, unknown>).controls).length > 0) continue

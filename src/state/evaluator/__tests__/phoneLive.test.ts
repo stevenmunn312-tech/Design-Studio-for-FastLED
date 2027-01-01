@@ -6,6 +6,8 @@ import { createPhoneDocument, phoneDocumentControls } from '../../displays/phone
 import { encodePhoneLiveBars, encodePhoneLiveValue, PHONE_LIVE_LIMITS, type PhoneLiveItem, type PhoneLiveValues } from '../../displays/phoneLive'
 import { readDisplaySourceField } from '../../displays/displaySourceFields'
 import type { DisplaySignal } from '../../displays/displaySignal'
+import { setGraphReader, type GraphReadState } from '../../graphReader'
+import { usePlayerTransport } from '../../player/playerTransport'
 import { shownPattern } from '../../patterns/patternSelection'
 import { syncDisplayNodesInContent } from '../../displayNodeSync'
 import { evaluateGraphFull, resetEvaluatorState } from '../../graphEvaluator'
@@ -205,6 +207,38 @@ describe('live items in the graph preview', () => {
         item('Container', 'c'), item('Chart', 'd', { field: 9 as never })]
       expect(evaluatePhoneLive(remote(entries), () => 1).l).toEqual([null, null, null, null, null, null, null, null, 1])
     })
+  })
+})
+
+describe('a show or player on the page’s Display input', () => {
+  const names = { a: { name: 'Aurora' }, b: { name: 'Ember' } } as unknown as GraphReadState['graphs']
+  let previous: () => GraphReadState
+  beforeEach(() => { previous = setGraphReader(() => ({ graphs: names, displayDocuments: {} })) })
+  afterEach(() => { setGraphReader(previous); usePlayerTransport.setState({ transport: null, localTrack: null, localClock: null, posMs: 0, playing: false, patternIndex: -1 }) })
+  const set = (engine: string) => [node('set', 'PatternCollection', { patternIds: ['a', 'b'] }), node('engine', engine)]
+  const wires = [edge('set', 'patternset', 'engine', 'patternset'), edge('engine', 'display', 'r', 'display')]
+  /** The pick may be random, so either pattern, each with its own place. */
+  const shown = () => expect.toSatisfy((value) => ['Aurora,1,2', 'Ember,2,2'].includes(String(value)))
+  const song = [widget('Text', 'title', { source: 'title' }), widget('Timecode', 'at', { source: 'elapsed' }), widget('Progress', 'bar', { source: 'progress' })]
+
+  it('sends a slideshow’s pattern name, place and count', () => {
+    const content = designed([widget('Pattern Browser', 'now', { source: 'selection', showOrdinal: true })], set('PatternSlideshow'), wires)
+    expect(live(run(content))!.l).toEqual([shown()])
+  })
+
+  it('sends a Music Player’s title, elapsed time, progress and pattern', () => {
+    const content = designed([...song, widget('Pattern Browser', 'now', { source: 'selection', showOrdinal: true })], set('PatternMaster'), wires)
+    usePlayerTransport.setState({ localTrack: { title: 'Midnight Drive', durationMs: 180_000 }, localClock: () => 45_000, playing: true })
+    expect(live(run(content))!.l).toEqual(['Midnight Drive', 45, 0.25, shown()])
+  })
+
+  it('sends a performance show’s title, elapsed time and progress', () => {
+    const content = designed(song, set('PerformanceGenerator'), wires)
+    usePlayerTransport.setState({
+      transport: { nodeId: 'engine', title: 'Midnight Drive', durationMs: 180_000, hasPrev: false, hasNext: false, toggle: () => {}, seek: () => {}, prev: () => {}, next: () => {} },
+      posMs: 45_000, playing: true,
+    })
+    expect(live(run(content))!.l).toEqual(['Midnight Drive', 45, 0.25])
   })
 })
 

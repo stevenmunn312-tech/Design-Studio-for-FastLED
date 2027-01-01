@@ -73,8 +73,10 @@ share link, migrating it where a shape has changed.
 - A designed Web Remote page shows **live items** (experimental): readouts,
   timecodes, bars, meters, gauges, charts, a Spectrum, status lights, swatches, a
   Pattern Browser and wired or bound text, up to 16 on a page with one Spectrum.
-  Normal sketches only for now; Pattern Slideshow and Music Player builds are
-  refused by name.
+  A slideshow can show its pattern's name, place and count, and an SD player
+  its song and pattern too. A Spectrum works in normal sketches only.
+- With several boards, a Pattern Slideshow or Music Player shown on another
+  board's Web Remote now stays on the board whose LEDs it drives.
 - An older version of the app that opens a project drops a Web Remote's page
   design, keeps only its first 16 controls, and drops every Dial with its wire.
 

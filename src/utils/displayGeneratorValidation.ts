@@ -22,7 +22,7 @@ import { transportTouchRegions } from '../state/displays/transportTouch'
 import {
   resolveBoundWidgets, sketchSourceProbe, unresolvedBindingIssue,
 } from '../codegen/displays/displaySourceExpressions'
-import { resolveBuildMode } from '../state/upload/buildMode'
+import { resolveBuildMode, type BuildModeResolution } from '../state/upload/buildMode'
 import { displayHasTouch, partById } from '../build/parts/partCatalogue'
 import { designControlBundle } from '../state/displays/designControlBundle'
 import { CUSTOM_DESIGN_LAYOUT, shownDesignId } from '../state/displays/transportDisplay'
@@ -53,6 +53,18 @@ export type SelectedGenerator = 'sketch' | 'show' | 'player'
 
 export function selectedGenerator(nodes: StudioNode[], edges: StudioEdge[]): SelectedGenerator {
   return resolveBuildMode(nodes, edges).mode
+}
+
+/** What a show or player sketch makes of the graph's controls and readings, or null for a normal sketch. */
+export function templateControlsOf(
+  nodes: StudioNode[],
+  edges: StudioEdge[],
+  displayDocuments: DisplayDocumentRegistry | undefined,
+  groups: GroupRegistry,
+  build: BuildModeResolution<StudioNode>,
+) {
+  return build.mode === 'show' ? showControlRouting(nodes, edges, displayDocuments, build.engine?.id, groups)
+    : build.mode === 'player' ? playerControlGraph(nodes, edges, displayDocuments, build.engine?.id, groups) : null
 }
 
 /**
@@ -149,10 +161,7 @@ export function findOutputRuntimeIssues(
     ...masterSpeedGeneratorErrors(nodes, generator),
     ...findOmittedPartIssues(nodes, edges, groups).map((issue) => `${issue.message} ${issue.fix}`),
   ]
-  const templateControls = generator === 'show'
-    ? showControlRouting(nodes, edges, displayDocuments, build.engine?.id, groups)
-    : generator === 'player'
-      ? playerControlGraph(nodes, edges, displayDocuments, build.engine?.id, groups) : null
+  const templateControls = templateControlsOf(nodes, edges, displayDocuments, groups, build)
   // An output's own Enabled and Brightness fields are fixed values, which the
   // player sketch applies to that output's frame (playerConfigFromGraph's
   // outputEnabled/outputBrightness), so they need no rule here.
@@ -194,7 +203,7 @@ export function findOutputRuntimeIssues(
  * to show there however reasonable the wire looks on the canvas.
  */
 /** How each build path names itself in a sentence about what it cannot supply. */
-const GENERATOR_LABELS: Record<'sketch' | 'show' | 'player', string> = {
+export const GENERATOR_LABELS: Record<SelectedGenerator, string> = {
   sketch: 'a normal sketch',
   show: 'a generated show controller',
   player: 'an SD player',
@@ -241,10 +250,7 @@ export function findDisplayGeneratorIssues(
   const build = resolveBuildMode(nodes, edges)
   const generator = build.mode
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
-  const templateControls = generator === 'show'
-    ? showControlRouting(nodes, edges, displayDocuments, build.engine?.id, groups)
-    : generator === 'player'
-      ? playerControlGraph(nodes, edges, displayDocuments, build.engine?.id, groups) : null
+  const templateControls = templateControlsOf(nodes, edges, displayDocuments, groups, build)
   const templateSourceIds = build.templateDisplaySourceIds ?? undefined
   const resolvedTft = new Map(playerDisplaysFromGraph(nodes as never, edges as never, {
     expressions: generator === 'show' ? SHOW_DISPLAY_EXPRESSIONS : undefined,

@@ -108,6 +108,7 @@ import {
   bindsAnyField, DISPLAY_NAME_SOURCE_FIELDS, DISPLAY_SELECTION_SOURCE_FIELDS,
 } from './displays/displaySourceExpressions'
 import { boundDisplaySourceFields } from './displays/customDisplayControlGraph'
+import { webRemoteLivePublicationCpp } from './peripherals/webRemoteCpp'
 import type { BrowserThumbnails } from '../utils/browserThumbnails'
 import type { PatternNames } from '../utils/patternNames'
 import {
@@ -1409,11 +1410,14 @@ export function generateShowSketch(
       clockFor: controls.clockFor,
     },
   )
+  const phoneLive = controls.phoneLive
   const selection = showSelectionPlan(
     resolvedDisplays,
     controls.patternCommands,
     // A pattern field sent over a board link reads the cursor as a bound widget does.
-    new Set([...boundDisplaySourceFields(controls.custom), ...(controls.link?.fields ?? [])]),
+    // A phone page names the pattern from it; the place and count it shows are read without one.
+    new Set([...boundDisplaySourceFields(controls.custom), ...(controls.link?.fields ?? []),
+      ...DISPLAY_NAME_SOURCE_FIELDS.filter((field) => phoneLive?.ownFields.has(field))]),
     !!controls.showLight?.chosen,
   )
   const selectionCpp = showSelectionCpp(
@@ -1430,9 +1434,10 @@ export function generateShowSketch(
     nodes, resolvedDisplays, { ...opts, canvas: { width, height } }, controls, selection, emitTelemetry,
   )
   const customDisplays = customDisplayShowCpp(controls.custom, opts.customDisplayAssets, emitTelemetry)
-  // The running pattern is published for the panels, the cursor and a Home
-  // Assistant light that reports it.
+  // The running pattern is published for the panels, the cursor, a Home
+  // Assistant light that reports it and a phone page that shows its place.
   const publishesPattern = displays.helpers.length > 0 || selection.used || controls.showLight !== null
+    || !!phoneLive?.ownFields.has('patternIndex')
   const outputRuntimeExpressions = (outputId: string) => {
     const id = safeId(outputId)
     // An unwired port means the field beside it, exactly as it does in the
@@ -2161,6 +2166,7 @@ export function generateShowSketch(
   if (controls.showLight) L.push(...controls.showLight.shown(SHOW_PATTERN_INDEX))
   for (const line of displays.loop) L.push(line)
   L.push(...customDisplays.loop)
+  if (phoneLive) L.push(...webRemoteLivePublicationCpp(safeId(phoneLive.nodeId), phoneLive.items, phoneLive.readings))
   if (emitTelemetry) L.push(TELEMETRY_REPORT_CPP)
   L.push(loopPacingCpp(controller.frameRate))
   L.push('}')

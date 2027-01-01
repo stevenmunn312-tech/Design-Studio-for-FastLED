@@ -26,11 +26,11 @@ const ESP8266 = 'esp8266:esp8266:nodemcuv2'
 const ICON = 'icon:power'
 
 function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
-  const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)!
+  const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
   const merged = { ...libraryDefaults(nodeType), ...properties }
   return { id, type: 'studioNode', position: { x: 0, y: 0 }, data: {
-    label: definition.label, nodeType, category: definition.category, properties: merged, inputs: definition.inputs,
-    outputs: nodeType === 'WebRemoteInput' ? webRemoteOutputs(merged.controls) : definition.outputs,
+    label: definition?.label ?? nodeType, nodeType, category: definition?.category ?? 'output', properties: merged, inputs: definition?.inputs ?? [],
+    outputs: nodeType === 'WebRemoteInput' ? webRemoteOutputs(merged.controls) : definition?.outputs ?? [],
   } } as StudioNode
 }
 const wire = (controlId: string, target = 'dim', targetHandle = 'brightness'): StudioEdge =>
@@ -342,23 +342,95 @@ describe('live items', () => {
     expect(over.cards().find(({ id }) => id === 'r-web-remote-live-items')?.message).toContain('stay blank: Numeric Readout.')
   })
 
-  it('in this stage refuses live items in a slideshow or SD player by name', () => {
-    const page = design([
-      ...readouts(2), { id: 'level', type: 'Slider', bounds: at(2) }, { ...words('Clock'), bounds: at(3), properties: { source: 'time' } }])
-    const wires = [edge('math', 'result', 'r', 'widget:n0:value'), edge('rtc', 'display', 'r', 'display'), edge('r', 'remote:level', 'out', 'brightness')]
-    const parts = [math(), node('rtc', 'RTCInput')]
-    const refused = (engine: StudioNode[], engineEdges: StudioEdge[]) => {
-      const { nodes, edges, displayDocuments } = graph(page, [...parts, ...engine], [...wires, ...engineEdges])
-      const own = edges.filter((entry) => entry.id !== fillEdge.id)
-      return webRemoteValidationIssues(nodes, ESP32, { edges: own, displayDocuments }).filter(({ severity }) => severity === 'error').map(({ message }) => message)
+  const ENGINES: [name: string, builder: string, nodes: () => StudioNode[]][] = [
+    ['Pattern Slideshow', 'A generated show controller', () => [node('engine', 'PatternSlideshow')]],
+    ['Music Player', 'An SD player', () => [node('engine', 'PatternMaster'), node('card', 'SDCard'), node('amp', 'Amplifier')]],
+    ['Performance Generator', 'An SD player', () => [node('engine', 'PerformanceGenerator'), node('card', 'SDCard'), node('amp', 'Amplifier')]],
+  ]
+  const groups = { a: { nodes: [node('in', 'SolidColor'), node('end', 'GroupOutput')], edges: [edge('in', 'frame', 'end', 'frame')] } } as unknown as GroupRegistry
+
+  /** The page beside an engine that drives the output, and every card and error about the remote. */
+  function template(engine: StudioNode[], document: DisplayDocument, parts: StudioNode[], wires: StudioEdge[], fqbn = ESP32) {
+    const content = graph(document, [...engine, node('set', 'PatternCollection', { patternIds: ['a'] }), ...parts],
+      [edge('set', 'patternset', 'engine', 'patternset'), edge('engine', 'frame', 'out', 'frame'), ...wires])
+    const nodes = content.nodes.filter(({ id }) => id !== 'fill'), edges = content.edges.filter(({ id }) => id !== fillEdge.id)
+    const { displayDocuments } = content
+    return {
+      nodes, edges, displayDocuments,
+      cards: webRemoteValidationIssues(nodes, fqbn, { edges, displayDocuments, groups }),
+      errors: findDeployBlockingErrors(nodes, edges, fqbn, displayDocuments, groups).filter((error) => error.includes('phone')),
+      health: buildGraphDiagnostics(nodes, edges, { displayDocuments, groups, selectedFqbn: fqbn }).filter(({ message }) => message.includes('phone') || message.includes('cannot supply')),
     }
-    const errors = (name: string) => ['Reading 1', 'Clock'].map((label) =>
-      `${name} builds a sketch that cannot send live items to a phone yet, so “${label}” would stay blank.`)
-    expect(refused([node('show', 'PatternSlideshow'), node('set', 'PatternCollection', { patternIds: ['a'] })],
-      [edge('set', 'patternset', 'show', 'patternset'), edge('show', 'frame', 'out', 'frame')])).toEqual(errors('Pattern Slideshow'))
-    expect(refused([node('player', 'PatternMaster'), node('card', 'SDCard'), node('amp', 'Amplifier')],
-      [edge('player', 'frame', 'out', 'frame')])).toEqual(errors('Music Player'))
-    expect(refused([], [])).toEqual([])
+  }
+
+  describe.each(ENGINES)('in a %s build', (_, builder, engine) => {
+    const dim = edge('r', 'remote:level', 'out', 'brightness')
+    const slider: Placed = { id: 'level', type: 'Slider', label: 'Level', bounds: at(0) }
+
+    it('no longer refuses supported live items', () => {
+      const page = design([slider, { ...readouts(1)[0], bounds: at(1) }, { id: 'which', type: 'Pattern Browser', label: 'Which', bounds: at(2) }])
+      const { cards, errors, health } = template(engine(), page, [math()], [dim,
+        edge('r', 'remote:level', 'math', 'a'), edge('math', 'result', 'r', 'widget:n0:value'), edge('engine', 'display', 'r', 'display')])
+      expect(cards).toEqual([])
+      expect(errors).toEqual([])
+      expect(health).toEqual([])
+    })
+
+    it('refuses a Spectrum by name, once', () => {
+      const page = design([slider, { id: 'bars', type: 'Spectrum', label: 'Sound', bounds: at(1) }])
+      const { cards, errors, health } = template(engine(), page, [node('mic', 'MicInput'), node('sound', 'Audio', { sourceId: 'mic' })],
+        [dim, edge('sound', 'audio', 'r', 'widget:bars:value')])
+      expect(cards).toEqual([])
+      expect(errors).toEqual([expect.stringContaining('the phone page cannot show “Sound”')])
+      expect(health).toHaveLength(1)
+    })
+
+    it('warns about a binding with nothing to answer it, wired or not', () => {
+      const page = design([slider,
+        { ...words('Power'), bounds: at(1), properties: { source: 'outputName' } },
+        { id: 'which', type: 'Pattern Browser', label: 'Which', bounds: at(2) },
+        // On no screen: no reading, no refusal and no warning.
+        { ...words('Spare'), properties: { source: 'time' } }])
+      const warning = (names: string) => expect.objectContaining({ id: 'r-web-remote-live-unanswered', severity: 'warning',
+        message: `${builder} cannot supply what these read: ${names}.` })
+      const wired = template(engine(), page, [], [dim, edge('engine', 'display', 'r', 'display')])
+      expect(wired.cards).toEqual([warning('Power ("outputName")')])
+      expect(wired.errors).toEqual([])
+      expect(wired.health).toHaveLength(1)
+      const bare = template(engine(), page, [], [dim])
+      expect(bare.cards).toEqual([warning('Power ("outputName"), Which ("selection")')])
+    })
+
+    it('says nothing of an item that is not on the page', () => {
+      const page = design([slider, { id: 'n0', type: 'Numeric Readout', label: 'Hidden' }, { id: 'bars', type: 'Spectrum', label: 'Sound' }])
+      const { cards, errors } = template(engine(), page, [node('mic', 'MicInput'), node('sound', 'Audio', { sourceId: 'mic' }), node('wave', 'SolidColor')],
+        [dim, edge('sound', 'audio', 'r', 'widget:bars:value'), edge('wave', 'frame', 'r', 'widget:n0:value')])
+      expect(cards).toEqual([])
+      expect(errors).toEqual([])
+    })
+
+    it('warns when a full answer is more than an ESP8266 can count on', () => {
+      const entries = Array.from({ length: 31 }, (_, index): Placed => ({ id: `e${index}`, type: 'Text Entry', label: `E${index}` }))
+      const texts = Array.from({ length: 16 }, (_, index) => ({ ...words(`T${index}`), bounds: at(index) }))
+      const wires = [dim, ...texts.map(({ id }) => edge('r', 'remote:e0', 'r', `widget:${id}:value`))]
+      const heavy = (fqbn: string) => template(engine(), design([slider, ...entries, ...texts]), [], wires, fqbn)
+        .cards.filter(({ id }) => id === 'r-web-remote-live-memory')
+      expect(heavy(ESP8266)).toHaveLength(1)
+      expect(heavy(ESP32)).toEqual([])
+    })
+
+    it('counts the live values it stores in the RAM estimate', () => {
+      const ram = (wires: StudioEdge[]) => {
+        const { nodes, edges, displayDocuments } = template(engine(), design([slider, { ...readouts(1)[0], bounds: at(1) },
+          { id: 'which', type: 'Pattern Browser', label: 'Which', bounds: at(2) }, { ...readouts(3)[2], bounds: at(3) }]), [math()], [dim, ...wires])
+        return estimateFirmwareRam(nodes, edges, displayDocuments, groups)!.webRemoteBytes
+      }
+      const bare = ram([])
+      // A number and the store's clock; then a pattern's name, place and count. What nothing feeds costs nothing.
+      const number = [edge('math', 'result', 'r', 'widget:n0:value')]
+      expect(ram(number)).toBe(bare + 4 + 4)
+      expect(ram([...number, edge('engine', 'display', 'r', 'display')])).toBe(bare + 4 + 4 + 64 + 8)
+    })
   })
 
   it('warns when a full answer is more than an ESP8266 can count on', () => {
