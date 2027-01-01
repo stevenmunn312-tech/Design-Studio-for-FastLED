@@ -1,7 +1,3 @@
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { generateCpp } from '../../cppGenerator'
 import { reachableFromOutputs } from '../../emitOrder'
@@ -19,11 +15,12 @@ import { NODE_LIBRARY, libraryDefaults } from '../../../state/nodeLibrary'
 import { PHONE_LIVE_VECTORS, type PhoneLiveVector } from '../../../state/peripherals/__tests__/phoneLiveVectors'
 import { webRemoteRamBytes } from '../../../state/peripherals/webRemoteRam'
 import { estimateFirmwareRam } from '../../../utils/firmwareRamEstimate'
+import { hasHostGpp, runHostCpp, WEB_REMOTE_HOST_CPP } from '../../../test-utils/hostCpp'
 import type { StudioEdge, StudioNode } from '../../../state/graphStore'
 import type { PhoneLiveReading } from '../../displays/displayInputExpressions'
 
 /*
- * The live values a normal sketch keeps for its phone page: what is stored,
+ * The live values a sketch keeps for its phone page: what is stored,
  * when, and the reply they go out in. The reply builder is also run on the PC
  * against the table the preview and the page script are held to; that needs a
  * g++ (WSL's on Windows) and skips without one.
@@ -159,7 +156,7 @@ describe('live values in a normal sketch', () => {
       .toEqual(webRemoteFirmware('r', properties, 'x', { design: { ...plain, live } }))
   })
 
-  it('serves no live values where a sketch does not give any, as in a show', () => {
+  it('serves no live values where a sketch does not give any', () => {
     const page = design({ id: 'level', type: 'Slider' }, READOUT)
     const item: PhoneLiveItem = { widgetId: 'temp', type: 'Numeric Readout', dataType: 'float', field: null }
     const { globals } = webRemoteFirmware('r', { controls: phoneDocumentControls(page) }, 'x', { design: { document: page, art: {}, live: [item] } })
@@ -283,87 +280,22 @@ function firmwareFor(id: string, fed: Fed[]) {
   return { globals, publish: webRemoteLivePublicationCpp(id, live, readings) }
 }
 
-const nativeGpp = spawnSync('g++', ['--version']).status === 0
-const wslGpp = !nativeGpp && process.platform === 'win32'
-  && spawnSync('wsl', ['--exec', 'g++', '--version']).status === 0
-const compilerPath = (value: string) => (wslGpp
-  ? value.replace(/\\/g, '/').replace(/^([a-z]):/i, (_, drive: string) => `/mnt/${drive.toLowerCase()}`)
-  : value)
-
-// The Arduino calls the emitted code makes. `String` counts the times it had to grow.
-const ARDUINO = `#include <cmath>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <string>
-using std::isfinite;
-#define ESP32 1
-#define FLS_NET_SUPPORTED 1
-#define PROGMEM
-#define constrain(v, lo, hi) ((v) < (lo) ? (lo) : (v) > (hi) ? (hi) : (v))
-struct __FlashStringHelper;
-#define F(text) (reinterpret_cast<const __FlashStringHelper *>(text))
-static uint32_t now = 1000;
-static uint32_t millis() { return now; }
-static char *dtostrf(double value, int width, unsigned precision, char *out) { sprintf(out, "%*.*f", width, (int)precision, value); return out; }
-static int grown = 0;
-class String {
-  std::string text; size_t room = 0;
-  String &add(const std::string &more) { text += more; if (text.size() > room) { grown++; room = text.size(); } return *this; }
-public:
-  String(const char *from = "") : text(from), room(text.size()) {}
-  void reserve(size_t bytes) { room = bytes; }
-  String &operator+=(char c) { return add(std::string(1, c)); }
-  String &operator+=(const char *more) { return add(more); }
-  String &operator+=(const __FlashStringHelper *more) { return add(reinterpret_cast<const char *>(more)); }
-  String &operator+=(int value) { return add(std::to_string(value)); }
-  size_t length() const { return text.size(); }
-  const char *c_str() const { return text.c_str(); }
-  char operator[](unsigned at) const { return text[at]; }
-  float toFloat() const { return (float)atof(text.c_str()); }
-};
-enum HTTPMethod { HTTP_GET, HTTP_POST };
-static HTTPMethod asked = HTTP_GET;
-static const char *bars = "";
-struct WebServer {
-  WebServer(int) {}
-  HTTPMethod method() const { return asked; }
-  String arg(const char *name) const { return String(name[0] == 'f' ? bars : ""); }
-  void sendHeader(const char *, const char *) {}
-  void send(int, const char *, const String &body) { printf("%s\\n", body.c_str()); }
-  void send_P(int, const char *, const char *) {}
-};
-`
-
 /** The replies of remotes fed these readings: before the first store, after it, and after it with the bars asked for. */
 function run(remotes: Fed[][], helpers = ''): { replies: Record<string, unknown>[][]; grown: number } {
   const parts = remotes.map((fed, index) => ({ id: `r${index}`, ...firmwareFor(`r${index}`, fed) }))
-  const dir = path.resolve(mkdtempSync(path.join(tmpdir(), 'remote-live-')))
-  try {
-    const source = path.join(dir, 'live.cpp')
-    const exe = path.join(dir, nativeGpp && process.platform === 'win32' ? 'live.exe' : 'live')
-    writeFileSync(source, [
-      ARDUINO, helpers,
-      ...parts.map(({ globals }) => globals),
-      ...parts.map(({ id, publish }) => `static void store_${id}() {\n${publish.join('\n')}\n}`),
-      'int main() {',
-      ...parts.flatMap(({ id }) => [
-        `  bars = ""; _wrSendState_${id}();`, `  store_${id}(); _wrSendState_${id}();`,
-        `  bars = "1"; _wrSendState_${id}();`, `  asked = HTTP_POST; _wrSendState_${id}(); asked = HTTP_GET;`,
-      ]),
-      '  printf("%d\\n", grown);', '  return 0;', '}', '',
-    ].join('\n'))
-    const args = ['-std=c++17', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-variable', source, '-o', exe]
-    execFileSync(wslGpp ? 'wsl' : 'g++', wslGpp ? ['--exec', 'g++', ...args.map(compilerPath)] : args)
-    const bytes = execFileSync(wslGpp ? 'wsl' : exe, wslGpp ? ['--exec', compilerPath(exe)] : [])
-    // Fatal: a reply that is not UTF-8 fails here.
-    const lines = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trimEnd().split(/\r?\n/)
-    const replies = parts.map((_, index) => lines.slice(index * 4, index * 4 + 4).map((line) => JSON.parse(line)))
-    return { replies, grown: Number(lines.at(-1)) }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  const lines = runHostCpp([
+    WEB_REMOTE_HOST_CPP, helpers,
+    ...parts.map(({ globals }) => globals),
+    ...parts.map(({ id, publish }) => `static void store_${id}() {\n${publish.join('\n')}\n}`),
+    'int main() {',
+    ...parts.flatMap(({ id }) => [
+      `  bars = ""; _wrSendState_${id}();`, `  store_${id}(); _wrSendState_${id}();`,
+      `  bars = "1"; _wrSendState_${id}();`, `  asked = HTTP_POST; _wrSendState_${id}(); asked = HTTP_GET;`,
+    ]),
+    '  printf("%d\\n", grown);', '  return 0;', '}', '',
+  ].join('\n'))
+  const replies = parts.map((_, index) => lines.slice(index * 4, index * 4 + 4).map((line) => JSON.parse(line)))
+  return { replies, grown: Number(lines.at(-1)) }
 }
 
 const cppText = (text: string) => JSON.stringify(text)
@@ -392,7 +324,7 @@ function rowReadings(row: PhoneLiveVector, id: string, index: number): { reading
   }
 }
 
-describe.skipIf(!nativeGpp && !wslGpp)('the reply on the host', () => {
+describe.skipIf(!hasHostGpp)('the reply on the host', () => {
   it('answers with the encoded table', () => {
     // Sixteen rows to a remote, one Spectrum each.
     const rows = PHONE_LIVE_VECTORS.map((row, index) => ({ row, id: `w${index}`, ...rowReadings(row, `w${index}`, index) }))
