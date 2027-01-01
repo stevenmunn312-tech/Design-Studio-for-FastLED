@@ -121,9 +121,16 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   const custom = customDisplayControlPlan(nodes, documents, context.widgetLabel, edges)
   const graph = createControlGraph(nodes, edges, [...custom.sources, ...(context.sampledSources ?? [])], context.show ?? null, context.phoneDesign)
   bindCustomDisplayControls(custom, graph, edges, context.widgetLabel)
-  // What reads the source wired into its Display input: a panel, or a remote whose page has live items.
+  /** A remote's live items that are on its page. One that is not shows nothing. */
+  const placedLive = (id: string): PhoneLiveItem[] => {
+    const page = context.phoneDesign?.(id)
+    if (!page?.live.length) return []
+    const placed = new Set(placedWidgets(page.document).map((widget) => widget.id))
+    return page.live.flatMap((item) => (item && placed.has(item.widgetId) ? [item] : []))
+  }
+  // What reads the source wired into its Display input: a panel, or a remote with a live item bound to a field.
   const readsSource = (id: string) => DISPLAY_NODE_TYPES.has(byId.get(id)?.data.nodeType ?? '')
-    || !!context.phoneDesign?.(id)?.live.length
+    || placedLive(id).some((item) => item.field !== null)
   const powerSources = new Map<string, DisplaySourceExpressions>()
   for (const edge of edges) {
     if (edge.targetHandle !== 'display' || !readsSource(edge.target)) continue
@@ -447,8 +454,7 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
     const remote = phoneLiveRemotes(nodes, edges).find((node) => context.phoneDesign?.(node.id)?.live.length)
     if (!remote) return null
     const { document, live } = context.phoneDesign!(remote.id)!
-    const placed = new Set(placedWidgets(document).map((widget) => widget.id))
-    const items = live.flatMap((item) => (item && placed.has(item.widgetId) ? [item] : []))
+    const items = placedLive(remote.id)
     const listed = new Set(items.map((item) => item.widgetId))
     const readings: PhoneLiveReading[] = []
     for (const port of phoneLiveInputs(document)) {
@@ -457,14 +463,14 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
       if (!parsed || !wire || !listed.has(parsed.widgetId)) continue
       const name = `“${phoneWidgetName(document, parsed.widgetId)}”`
       if (port.dataType === 'audio') {
-        errors.add(`${label(remote.id)}: the phone page cannot show ${name}, because ${context.label} does not send live sound to a phone. `
+        issues.add(`${label(remote.id)}: the phone page cannot show ${name}, because ${context.label} does not send live sound to a phone. `
           + 'Disconnect it, remove it from the page design, or build a normal sketch.')
         continue
       }
       const reference = graph.input(remote.id, port.id, port.dataType as ControlDataType)
       if (!reference) {
-        errors.add(`${label(remote.id)}: the phone page cannot show ${name}, because ${context.label} cannot work out the value wired into it. `
-          + 'Feed it from a control, a sensor or Math nodes, disconnect it, or build a normal sketch.')
+        issues.add([`${label(remote.id)}: the phone page cannot show ${name}, because ${context.label} cannot work out the value wired into it.`,
+          'Feed it from a control, a sensor or Math nodes, disconnect it, or build a normal sketch.', ...newCauses()].join(' '))
         continue
       }
       const symbol = controlReferenceCpp(reference)
@@ -474,7 +480,7 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
       })
     }
     // Without a Display wire a bound item has no reading, as in the phone preview.
-    if (incoming.has(`${remote.id}:${PHONE_LIVE_SOURCE_INPUT}`)) {
+    if (incoming.has(`${remote.id}:${PHONE_LIVE_SOURCE_INPUT}`) && readsSource(remote.id)) {
       const { expressions, live: current } = sourceFor(remote.id)
       readings.push(...resolveBoundWidgets(phoneLiveSources(document), expressions, current).bindings)
     }
@@ -486,21 +492,25 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   // so a value the template cannot evaluate is refused here as well.
   const link = templateBoardLink(nodes, graph, context.sourceExpressions ?? {}, clockFor, context.label)
   for (const error of link?.errors ?? []) errors.add(error)
-  const phoneLive = resolvePhoneLive()
   // Keep the consumer in the headline and retain the typed cause (cycle,
   // invalid handle, limits) for an actionable error from either entry point.
-  const issues = [...errors]
-  if (graph.errors.size) {
-    const detail = [...graph.errors].join(' ')
-    if (issues.length) issues[0] += ` ${detail}`
-    else issues.push(detail)
+  const [headline, ...others] = errors
+  const issues = new Set([[headline, ...graph.errors].filter(Boolean).join(' '), ...others].filter(Boolean))
+  // The phone page's own refusals come after, each with the cause its wire gave.
+  const told = new Set(graph.errors)
+  const newCauses = (): string[] => {
+    const causes = [...graph.errors].filter((cause) => !told.has(cause))
+    for (const cause of causes) told.add(cause)
+    return causes
   }
+  const phoneLive = resolvePhoneLive()
+  for (const cause of newCauses()) issues.add(cause)
   return {
     touchIds, graph, custom, displaySources, controls, bundles, scalarOutputs, scalarInputs,
     /** The light that reports this template's show's pattern, or null when none does. */
     showLight,
-    ledStatusFor, clockFor, errors: issues, link,
-    /** What the Web Remote's page shows, or null when nothing feeds a page. */
+    ledStatusFor, clockFor, errors: [...issues], link,
+    /** What the Web Remote's page shows, or null when no wire reaches its live items. A wire to one that shows nothing gives no readings. */
     phoneLive,
   }
 }

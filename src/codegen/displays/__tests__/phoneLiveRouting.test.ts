@@ -173,6 +173,44 @@ describe.each(['show', 'player'] as const)('live items in a %s', (engine) => {
     if (engine === 'show') expect(() => generateShowSketch(nodes, edges, groups, { displayDocuments })).toThrow('“Sound”')
   })
 
+  it('gives each refused item its own cause, once', () => {
+    // Heat's wire is a picture, Words' is a loop; Sound is refused first, and has no cause of its own.
+    const routing = route(engine, design(BARS, READOUT, { ...WORDS, label: 'Words' }),
+      [node('mic', 'Audio'), node('wave', 'SolidColor'), math(), math('again'), node('fmt', 'FormatNumber')], [
+        show('mic', 'audio', 'bars'), show('wave', 'frame', 'temp'), show('fmt', 'text', 'words'),
+        edge('again', 'result', 'fmt', 'value'), edge('math', 'result', 'again', 'a'), edge('again', 'result', 'math', 'a')])
+    const about = (name: string) => routing.errors.filter((error) => error.includes(name))
+    const causes = [...routing.graph.errors]
+    expect(causes).toHaveLength(2)
+    expect(routing.errors).toHaveLength(3)
+    expect(about('“Sound”')[0]).toMatch(/build a normal sketch\.$/)
+    expect(about('“Heat”')[0].endsWith(`build a normal sketch. ${causes[0]}`)).toBe(true)
+    expect(about('“Words”')[0].endsWith(`build a normal sketch. ${causes[1]}`)).toBe(true)
+  })
+
+  it('leaves a cause from elsewhere in the graph on what it belongs to', () => {
+    const routing = route(engine, design(READOUT), [node('wave', 'SolidColor'), math(), math('again')], [
+      show('wave', 'frame', 'temp'), edge('math', 'result', 'again', 'a'), edge('again', 'result', 'math', 'a'),
+      edge('math', 'result', 'out', 'brightness')])
+    const [loop, picture] = routing.graph.errors
+    expect(routing.errors).toHaveLength(2)
+    expect(routing.errors[0]).not.toContain('“Heat”')
+    expect(routing.errors[0]).toContain(loop)
+    expect(routing.errors[1]).toContain('“Heat”')
+    expect(routing.errors[1].endsWith(picture)).toBe(true)
+  })
+
+  it('emits no source that only an item off the page is bound to', () => {
+    const off = design({ id: 'x', type: 'Numeric Readout', properties: { source: 'volts' }, bounds: undefined }, READOUT)
+    const power = route(engine, off, [node('ina', 'PowerMonitorInput'), pot()], [edge('ina', 'display', 'r', 'display'), show('pot', 'value', 'temp')])
+    const clock = route(engine, design({ id: 'x', type: 'Text', properties: { source: 'time' }, bounds: undefined }, READOUT),
+      [node('rtc', 'RTCInput'), pot()], [edge('rtc', 'display', 'r', 'display'), show('pot', 'value', 'temp')])
+    for (const routing of [power, clock]) {
+      expect(routing.errors).toEqual([])
+      expect(routing.graph.instructions.map(({ nodeId }) => nodeId)).toEqual(['pot', 'r'])
+    }
+  })
+
   it('leaves out an item that is not on the page or not in the list', () => {
     const wires = [show('wave', 'frame', 'temp'), show('mic', 'audio', 'bars')]
     const parts = [node('wave', 'SolidColor'), node('mic', 'Audio')]
