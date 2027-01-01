@@ -218,6 +218,8 @@ share link, migrating it where a shape has changed.
 - A Web Remote Toggle starts where the switch it is wired to is set, in the preview
   and on the board. It started off, so LEDs with Enabled wired came up dark. A
   saved project needs no rewiring.
+- The preview starts the microphone for sound shown only on a touch screen, such
+  as a Spectrum on a custom screen.
 - A Dial on a custom screen draws its ring on the panel, with a round knob. The
   board drew no ring, and the preview drew a smaller dial than the design's.
 - A control on a custom screen can set what feeds an LED output while that

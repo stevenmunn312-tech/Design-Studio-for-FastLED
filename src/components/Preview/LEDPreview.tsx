@@ -244,7 +244,7 @@ export default function LEDPreview() {
     return s.edges.some((edge) => terminalIds.has(edge.target) && edge.targetHandle === 'frame')
   })
   const hasFrameSignal = graphHasFrameSignal
-  const graphAudioVisualizerLive = useGraphStore((s) => graphConsumesAudio(s.nodes, s.edges))
+  const graphAudioVisualizerLive = useGraphStore((s) => graphConsumesAudio(s.nodes, s.edges, s.displayDocuments))
   const graphAudioSourceKind = useGraphStore((s) => graphAudioCapabilityKind(rootGraphNodes(s)))
   // Whether the show has a spectrum at all does not depend on the position.
   const playbackHasSpectrum = useMemo(

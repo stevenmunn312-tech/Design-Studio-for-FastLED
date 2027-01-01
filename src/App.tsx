@@ -149,7 +149,7 @@ export default function App() {
   // previews with the computer's input, but only once audio reaches an
   // output, so an Audio node nobody listens to never asks for the microphone.
   const previewsComputerInput = useGraphStore((s) =>
-    graphPreviewsComputerInput(rootGraphNodes(s)) && graphConsumesAudio(s.nodes, s.edges))
+    graphPreviewsComputerInput(rootGraphNodes(s)) && graphConsumesAudio(s.nodes, s.edges, s.displayDocuments))
   // The active board's partition, so switching boards re-mirrors that board's
   // FQBN into the upload store and retargets that board's pins — never the
   // first Board node's. See docs/design/multi-board.md.

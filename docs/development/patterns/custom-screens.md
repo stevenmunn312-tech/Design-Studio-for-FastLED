@@ -322,10 +322,13 @@ Design context: [networking](../../design/networking.md#web-remote).
   and song code is emitted, and a reading from another board must not. The store
   goes after the LED output, on every path of `loop()` that serves the page.
   `webRemoteLiveTemplates.test.ts` holds each build to this.
-- **Sound shown on a page counts as used.** `graphConsumesAudio` walks back from
-  `phoneLiveRemotes` as well as the LED outputs, which is what lets the preview
-  start the computer's microphone. Touch panels are not roots there yet: a
-  design set aside, or a panel switched off, keeps its wires but shows no sound.
+- **Sound shown on a page or a screen counts as used.** `graphConsumesAudio`
+  walks back from `phoneLiveRemotes` and from the wires into placed widgets of
+  mounted designs (`mountedCustomDisplays`) as well as the LED outputs, which is
+  what lets the preview start the computer's microphone. A design set aside, a
+  panel whose Enabled property is off (and not wired) and a widget not on the
+  screen keep their wires but count for nothing. A recording asks
+  `ledsConsumeAudio`, the LEDs' use only.
 - **Undo.** A page's wires are graph history, unlike a Touch node's: a designer
   undo returns only those of the controls and live items it brings back, and
   either kind of step leaves out a wire that would pass the live item limit

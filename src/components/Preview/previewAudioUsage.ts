@@ -1,4 +1,7 @@
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
+import { placedWidgets, type DisplayDocumentRegistry } from '../../state/displays/displayDocument'
+import { parseDisplayWidgetPortId } from '../../state/displays/displayRegistry'
+import { mountedCustomDisplays, namedDesign } from '../../state/displays/mountedDisplays'
 import { previewAudioCapabilityKind } from '../../state/audio/audioCapabilities'
 import { NODE_LIBRARY } from '../../state/nodeLibrary'
 import { WEB_REMOTE_NODE_TYPE } from '../../state/peripherals/webRemote'
@@ -16,13 +19,27 @@ const AUDIO_REACTIVE_TYPES = new Set(['FFTAnalyzer', 'BeatDetect', 'PercussionDe
       && definition.inputs.some((port) => port.id === 'audio' && port.dataType === 'audio'))
     .map((definition) => definition.type)])
 
-/** What ends at an LED output or is shown on a Web Remote's page. */
-function outputReachableNodeIds(nodes: StudioNode[], edges: StudioEdge[]): Set<string> {
+/**
+ * The wires into widgets a touch screen is drawing. A panel is not walked back
+ * from as a whole: a design set aside, or a widget not placed on its screen,
+ * keeps its wire and shows nothing. A wired Enabled counts as on.
+ */
+function screenShownWires(
+  nodes: StudioNode[],
+  edges: StudioEdge[],
+  documents: DisplayDocumentRegistry,
+): StudioEdge[] {
+  return mountedCustomDisplays(nodes).flatMap(({ panel }) => {
+    const incoming = edges.filter((edge) => edge.target === panel.id)
+    if (panel.data.properties.enabled === false && !incoming.some((edge) => edge.targetHandle === 'enabled')) return []
+    const placed = new Set(placedWidgets(namedDesign(panel, documents)).map((widget) => widget.id))
+    return incoming.filter((edge) => placed.has(parseDisplayWidgetPortId(edge.targetHandle ?? '')?.widgetId ?? ''))
+  })
+}
+
+function upstreamNodeIds(edges: StudioEdge[], startIds: string[]): Set<string> {
   const reachable = new Set<string>()
-  const stack = [
-    ...nodes.filter((node) => ['MatrixOutput', 'GroupOutput'].includes(String(node.data.nodeType))),
-    ...phoneLiveRemotes(nodes, edges),
-  ].map((node) => node.id)
+  const stack = [...startIds]
 
   while (stack.length > 0) {
     const nodeId = stack.pop()!
@@ -53,11 +70,10 @@ function hasIncomingAudioSource(
   ) !== null
 }
 
-export function graphConsumesAudio(nodes: StudioNode[], edges: StudioEdge[]): boolean {
-  const reachable = outputReachableNodeIds(nodes, edges)
-
+/** Whether any of `nodeIds` takes sound at inputs that expect it. */
+function anyConsumesAudio(nodes: StudioNode[], edges: StudioEdge[], nodeIds: Set<string>): boolean {
   return nodes.some((node) => {
-    if (!reachable.has(node.id)) return false
+    if (!nodeIds.has(node.id)) return false
 
     const nodeType = String(node.data.nodeType ?? '')
     if (AUDIO_REACTIVE_TYPES.has(nodeType)) {
@@ -73,4 +89,36 @@ export function graphConsumesAudio(nodes: StudioNode[], edges: StudioEdge[]): bo
 
     return false
   })
+}
+
+function ledOutputIds(nodes: StudioNode[]): string[] {
+  return nodes
+    .filter((node) => ['MatrixOutput', 'GroupOutput'].includes(String(node.data.nodeType)))
+    .map((node) => node.id)
+}
+
+/** Whether what the LEDs show uses sound. */
+export function ledsConsumeAudio(nodes: StudioNode[], edges: StudioEdge[]): boolean {
+  return anyConsumesAudio(nodes, edges, upstreamNodeIds(edges, ledOutputIds(nodes)))
+}
+
+/** Whether sound is used by the LEDs, or shown on a Web Remote's page or a touch screen. */
+export function graphConsumesAudio(
+  nodes: StudioNode[],
+  edges: StudioEdge[],
+  documents: DisplayDocumentRegistry = {},
+): boolean {
+  const shown = screenShownWires(nodes, edges, documents)
+  // A Spectrum on the screen takes the sound itself.
+  if (shown.some((wire) => {
+    const panel = nodes.find((node) => node.id === wire.target)!
+    const port = ((panel.data as { inputs?: PortLike[] }).inputs ?? []).find((input) => input.id === wire.targetHandle)
+    return port?.dataType === 'audio' && hasIncomingAudioSource(nodes, edges, panel.id, wire.targetHandle!)
+  })) return true
+
+  return anyConsumesAudio(nodes, edges, upstreamNodeIds(edges, [
+    ...ledOutputIds(nodes),
+    ...phoneLiveRemotes(nodes, edges).map((node) => node.id),
+    ...shown.map((wire) => wire.source),
+  ]))
 }

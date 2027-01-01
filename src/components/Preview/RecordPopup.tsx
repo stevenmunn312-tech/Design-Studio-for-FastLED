@@ -14,7 +14,7 @@ import { previewStyleLabel, type PreviewStyle } from './previewStyles'
 import { captureSequence, gifScaleLimit, loopBlendFrames } from './recordCapture'
 import { previewGridDimensions } from './previewGrid'
 import { liveAudioAvailable, recordAudioTimeline, type RecordedAudioFrame } from './recordAudio'
-import { graphConsumesAudio } from './previewAudioUsage'
+import { ledsConsumeAudio } from './previewAudioUsage'
 import styles from './RecordPopup.module.css'
 import EditableRange from '../EditableRange/EditableRange'
 
@@ -63,7 +63,7 @@ export default function RecordPopup({ onClose }: { onClose: () => void }) {
   // The live preview's own dimensions, so a long string is exported whole and a
   // strip keeps its single row.
   const { width: gridW, height: gridH } = previewGridDimensions(route, 0, false)
-  const audioReactive = useGraphStore((s) => graphConsumesAudio(s.nodes, s.edges))
+  const audioReactive = useGraphStore((s) => ledsConsumeAudio(s.nodes, s.edges))
   // The recorder renders through the preview's own renderers, so it needs the
   // same effective style the canvas is using — including UI FX being off.
   const uiEffectsEnabled = useUiStore((s) => s.uiEffectsEnabled)
