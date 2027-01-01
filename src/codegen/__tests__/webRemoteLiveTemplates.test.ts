@@ -8,7 +8,7 @@ import { syncDisplayNodesInContent } from '../../state/displayNodeSync'
 import type { GroupRegistry } from '../../state/evaluator/types'
 import type { StudioEdge, StudioNode } from '../../state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../state/nodeLibrary'
-import { firstUseBeforeDeclaration } from '../../test-utils/emittedDeclarations'
+import { firstUseBeforeDeclaration, undeclaredPlayerNames } from '../../test-utils/emittedDeclarations'
 import { hasHostGpp, runHostCpp, WEB_REMOTE_HOST_CPP } from '../../test-utils/hostCpp'
 import { buildShowPlayerForMeasurement } from '../../utils/showUpload'
 import { generateCpp } from '../cppGenerator'
@@ -245,6 +245,44 @@ describe.each(PLAYERS)('what a %s emits for its own song and pattern', (engine) 
     const place = sketch(engine, design(SLIDER, bound('place', 'patternIndex')), { wires })
     expect(place).toContain('_wrLive_r[0] = (float)(((float)(_sel_player.active + 1)));')
     expect(place).not.toContain('_patName')
+  })
+})
+
+/** A panel's design, and the panel that shows it. */
+const glassOf = (...widgets: Widget[]) => ({ ...design(...widgets), displayId: 'glass', surface: undefined, designSize: { width: 240, height: 320 } } as DisplayDocument)
+const glassPanel = (properties: Record<string, unknown> = {}) => (
+  node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'glass', ...properties }))
+
+describe.each(PLAYERS)('a %s that is asked for its volume alone', (engine) => {
+  /** The sketch of this board when one thing reads these fields: a page, a panel, or a panel on another board. */
+  const readBy = (reader: 'page' | 'panel' | 'link', ...widgets: Widget[]) => {
+    const documents: Record<string, DisplayDocument> = reader === 'page' ? { page: design(SLIDER, ...widgets) } : { glass: glassOf(...widgets) }
+    const content = syncDisplayNodesInContent({
+      nodes: [
+        node('board-root', 'Board', { profileId: 'esp32-generic-devkit-38pin' }), node('set', 'PatternCollection', { patternIds: ['a', 'b'] }), ...ENGINES[engine](),
+        node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 27 }),
+        ...(reader === 'page' ? [node('r', 'WebRemoteInput', { displayId: 'page' })] : [glassPanel(reader === 'link' ? { boardId: 'board-2' } : {})]),
+        ...(reader === 'link' ? [node('board-2', 'Board')] : []),
+      ],
+      edges: [edge('set', 'patternset', 'engine', 'patternset'), edge('engine', 'frame', 'out', 'frame'),
+        ...(reader === 'page' ? [...LEVEL, DISPLAY] : [edge('engine', 'display', 'tft', 'display')])],
+    }, documents)
+    const here = boardPartition(content.nodes, content.edges, 'board-root')
+    return built(engine, here.nodes, here.edges, documents)
+  }
+
+  it.each(['page', 'panel', 'link'] as const)('declares what a %s reads, and no song code', (reader) => {
+    const cpp = readBy(reader, bound('vol', 'volume'))
+    expect(loopOf(cpp)).toContain('audio.getVolume()')
+    expect(undeclaredPlayerNames(cpp)).toEqual([])
+    expect(cpp).not.toMatch(/\b(?:song(?!Clock)[A-Z]|_songSet|_btMetadata|_btTitle|_radioSong)/)
+  })
+
+  it.each(['page', 'panel', 'link'] as const)('declares what a %s reads of the song, and no volume', (reader) => {
+    const cpp = readBy(reader, TITLE)
+    expect(loopOf(cpp)).toContain('songTitle')
+    expect(undeclaredPlayerNames(cpp)).toEqual([])
+    expect(cpp).not.toContain('getVolume')
   })
 })
 

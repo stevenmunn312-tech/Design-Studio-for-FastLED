@@ -1766,6 +1766,8 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     ...(showLight?.shown('patternId') ?? []),
     ...(phoneLive ? webRemoteLivePublicationCpp(safeId(phoneLive.nodeId), phoneLive.items, phoneLive.readings) : []),
   ].filter(Boolean).join('\n') : ''
+  // The volume is the audio library's own, so a sketch may read it with no song code.
+  const readsVolume = (graphRouting ? publishDisplaysCpp : displayLoopCpp).includes('audio.getVolume()')
 
   /*
    * Bench telemetry, added to the finished sketch rather than threaded through
@@ -1978,7 +1980,7 @@ ${bluetooth ? `// The player's volume step at full volume: 0-1 volume is set and
 // against this one scale, so a panel showing it reads back what it sets.
 static const uint8_t PLAYER_MAX_VOLUME = ${c.maxVolume};
 uint32_t audioPosMs = 0;      // how long the phone's current track has streamed
-${bluetoothSinkGlobalsCpp({ name: bluetooth.name, tap: decoderTap, songInfo: hasDisplays, transport: hasControls })}
+${bluetoothSinkGlobalsCpp({ name: bluetooth.name, tap: decoderTap, songInfo: hasDisplays, volumeRead: readsVolume, transport: hasControls })}
 
 // The shared SPI helper is a function. Arduino inserts every prototype above
 // the first function body, so it has to follow ShowEvent: beside the pin

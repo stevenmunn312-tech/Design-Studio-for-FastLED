@@ -20,6 +20,8 @@ export interface BluetoothSinkCpp {
   tap: boolean
   /** A panel shows the track: keep AVRCP metadata for songPoll(). */
   songInfo: boolean
+  /** Something reads the volume back. */
+  volumeRead: boolean
   /** Player Controls or a touch panel can play and pause. Skips call the sink directly. */
   transport: boolean
 }
@@ -139,7 +141,7 @@ ${sink.transport ? `
     if (step > PLAYER_MAX_VOLUME) step = PLAYER_MAX_VOLUME;
     _a2dp.set_volume((uint8_t)((step * A2DP_VOLUME_MAX + 10) / 21));
   }
-${sink.songInfo ? `  uint8_t getVolume() {
+${sink.volumeRead ? `  uint8_t getVolume() {
     return (uint8_t)((_a2dp.get_volume() * 21 + A2DP_VOLUME_MAX / 2) / A2DP_VOLUME_MAX);
   }
 ` : ''}

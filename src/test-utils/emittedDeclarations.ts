@@ -32,3 +32,21 @@ export function firstUseBeforeDeclaration(source: string): string[] {
   }
   return faults
 }
+
+/**
+ * The player's own names a sketch mentions and does not declare first: its
+ * song fields, cursor, volume and source globals, and the calls on its `audio`
+ * object that a class declared in the sketch does not have. The card and radio
+ * players take that class from the audio library, which is not read here.
+ */
+export function undeclaredPlayerNames(source: string): string[] {
+  const code = source.replace(/"(?:\\.|[^"\\\n])*"/g, '""').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
+  const names = new Set([...code.matchAll(/\b(?:_?song[A-Z]|_(?:bt|radio|sel_|patName|text)|player[A-Z]|PLAYER_)\w*/g)].map(([name]) => name))
+  const missing = [...names].filter((name) => {
+    const declared = new RegExp(`^ *(?:#define|static|volatile|extern|const|void|bool|char|float|int|u?int\\d+_t|size_t|struct|class|enum|[\\w:]+ (?=${name}\\b))[^;{}=()]*\\b${name}\\b`, 'm').exec(code)
+    return !declared || code.search(new RegExp(`\\b${name}\\b`)) < declared.index
+  })
+  const audio = /^class (\w+) \{[\s\S]*?^\};\n\1 audio;/m.exec(code)?.[0]
+  const members = audio ? [...new Set([...code.matchAll(/\baudio\.(\w+)\(/g)].map(([, name]) => name))] : []
+  return [...missing, ...members.filter((name) => !new RegExp(`^ +[\\w ]+ ${name}\\(.*\\{`, 'm').test(audio!)).map((name) => `audio.${name}()`)]
+}
