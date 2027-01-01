@@ -351,7 +351,12 @@ describe('a designed phone page', () => {
     expect(page.querySelectorAll('[dir]')).toHaveLength(4)
     // `start` would follow the words, so each of these names its side.
     expect(page.querySelector<HTMLElement>('.x')!.style.textAlign).toBe('right')
-    expect(page.defaultView!.getComputedStyle(page.querySelector('.pb')!).textAlign).toBe('left')
+    expect(page.querySelector<HTMLElement>('.pb')!.style.textAlign).toBe('left')
+  })
+
+  it('aligns a Pattern Browser as it is asked to', () => {
+    const { page } = render(design([{ id: 'p', type: 'Pattern Browser', bounds: at(0, 0, 200, 64), properties: { align: 'center' } }]))
+    expect(page.querySelector<HTMLElement>('.pb')!.style.textAlign).toBe('center')
   })
 
   it('names a reversed range from its lower end', () => {

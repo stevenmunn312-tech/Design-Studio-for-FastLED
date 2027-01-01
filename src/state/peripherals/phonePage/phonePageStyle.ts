@@ -157,7 +157,7 @@ export function phonePageStyle(
     has('status')
       ? '.sl{display:flex;align-items:center;gap:6px;max-width:100%}.sl i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--in)}' : '',
     has('swatch') ? '.sq{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;text-align:center;white-space:pre-line}' : '',
-    has('browser') ? '.pb{width:100%;text-align:left}' : '',
+    has('browser') ? '.pb{width:100%}' : '',
     has('gauge')
       ? '.gv{position:absolute;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;text-align:center;font-variant-numeric:tabular-nums}' : '',
     has('chart', 'spectrum') ? '.ch{width:100%;height:100%;padding:4px;overflow:visible;fill:var(--in)}' : '',

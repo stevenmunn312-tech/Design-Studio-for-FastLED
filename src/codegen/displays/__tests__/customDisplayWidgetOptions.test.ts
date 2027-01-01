@@ -118,4 +118,9 @@ describe('Pattern Browser position', () => {
     expect(normalizeDisplayWidgetProperties('Pattern Browser', { showThumbnail: true, showOrdinal: false }, 64, 24))
       .toEqual({ showOrdinal: false })
   })
+
+  it.each([['left', 'LEFT'], ['center', 'CENTER'], ['right', 'RIGHT']])('aligns the name and its place: %s', (align, constant) => {
+    const setup = customDisplayLvglSetupCpp(bound(one('Pattern Browser', { align }), [])).join('\n')
+    expect(setup).toContain(`lv_obj_set_style_text_align(_cd_screen[0].object, LV_TEXT_ALIGN_${constant}, LV_PART_MAIN);`)
+  })
 })

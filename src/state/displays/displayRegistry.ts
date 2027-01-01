@@ -718,13 +718,13 @@ export const DISPLAY_WIDGET_LIBRARY: Readonly<Record<DisplayWidgetType, DisplayW
   },
   'Pattern Browser': {
     type: 'Pattern Browser', label: 'Pattern Browser', description: 'The running pattern by name, and its place in the collection.',
-    portRoles: input('patternselect', 'Pattern'), defaultProperties: { showOrdinal: true },
+    portRoles: input('patternselect', 'Pattern'), defaultProperties: { showOrdinal: true, align: 'left' },
     minimumVisualSize: { width: 96, height: 72 }, allowedDisplayClasses: TOUCH_TFT,
     previewRenderer: 'pattern-browser', lvglEmitter: 'pattern-browser',
     // No thumbnail: pattern pictures are baked for the 1-bit OLED, and a
     // colour screen has no picture of a pattern to draw. A saved
     // `showThumbnail` is dropped on load like any retired property.
-    propertyInspector: [toggle('showOrdinal', 'Show position')],
+    propertyInspector: [toggle('showOrdinal', 'Show position'), select('align', 'Alignment', ['left', 'center', 'right'])],
     states: VALUE_STATES, assetSlots: NO_ASSETS, validateProperties: noPropertyIssues,
   },
   'Image/Icon': {

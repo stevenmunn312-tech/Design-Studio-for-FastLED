@@ -268,6 +268,13 @@ describe('display widget preview, as the glass draws it', () => {
     expect(browser.container.textContent).not.toContain('✦')
     expect(draw(widget('Pattern Browser', { showOrdinal: false })).container.textContent).toBe('No patterns')
   })
+
+  it('aligns the pattern name, on the left unless asked', () => {
+    const align = (properties = {}) => (draw(widget('Pattern Browser', properties)).container.firstElementChild as HTMLElement)
+      .style.getPropertyValue('--widget-text-align')
+    expect(align()).toBe('left')
+    expect(align({ align: 'center' })).toBe('center')
+  })
 })
 
 /*

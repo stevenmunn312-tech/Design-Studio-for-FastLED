@@ -389,7 +389,7 @@ function readingHtml(widget: PlacedDisplayWidget, page: PhonePageDrawing): strin
     case 'Pattern Browser':
       parts.add('browser')
       return box(
-        `<span class="pb" style="${row}"><span class="e y"${LIVE_WORDS}>${DISPLAY_PATTERN_BROWSER_EMPTY}</span>`
+        `<span class="pb" style="${row};text-align:${tokens.align}"><span class="e y"${LIVE_WORDS}>${DISPLAY_PATTERN_BROWSER_EMPTY}</span>`
           + `${properties.showOrdinal === false ? '' : `<span class="e">${displayPatternOrdinal(0, 0)}</span>`}</span>`,
         `${readingOf(widget, page, 'p')}${group}`)
     case 'Arc Gauge': {
