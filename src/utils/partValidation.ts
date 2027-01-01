@@ -272,6 +272,36 @@ function isBuilt(node: StudioNode, nodes: readonly StudioNode[], edges: readonly
   return flat.errors.length > 0 || reachableFromOutputs(flat.nodes, flat.edges).some(({ id }) => id === node.id)
 }
 
+/**
+ * Whether an error a show or player build stops with is what keeps this remote
+ * out: one about the remote itself or something its wires reach, or one that
+ * names no node and may be about anything. The errors are sentences, so a node
+ * is matched by its name.
+ */
+function keptOutByError(
+  remote: StudioNode,
+  nodes: readonly StudioNode[],
+  edges: readonly StudioEdge[],
+  displayDocuments: DisplayDocumentRegistry,
+  groups: GroupRegistry,
+): boolean {
+  const { errors } = findOutputRuntimeIssues([...nodes], [...edges], displayDocuments, groups)
+  if (errors.length === 0) return false
+  const flat = expandGroups([...nodes], [...edges], groups)
+  if (flat.errors.length > 0) return true
+  const reached = new Set([remote.id])
+  for (const id of reached) {
+    for (const edge of flat.edges) if (edge.source === id) reached.add(edge.target)
+  }
+  const names = (error: string, entry: StudioNode) => (
+    [nodeLabel(entry), String(entry.data.label || entry.id)].some((name) => (
+      [':', '.', ','].some((mark) => error.includes(name + mark)))))
+  return errors.some((error) => {
+    const named = flat.nodes.filter((entry) => names(error, entry))
+    return named.length === 0 || named.some(({ id }) => reached.has(id))
+  })
+}
+
 const pageKilobytes = (bytes: number) => Math.ceil(bytes / 1024)
 
 /**
@@ -426,11 +456,12 @@ function phonePageIssues(
   const wired = edges.some((edge) => edge.source === node.id || edge.target === node.id)
   if (!wired && hasUncrossableWire(node)) return issues
   // A normal sketch is built back from what the graph drives; a show or player
-  // has only what its own controls read. A build that is stopped has said why.
+  // has only what its own controls read. An error that names the remote or what
+  // it feeds has said why the page is out; any other leaves that to this card.
   const template = templateControlsOf([...nodes], [...edges], displayDocuments, groups, build)
   const built = template
     ? template.graph.instructions.some(({ nodeId }) => nodeId === node.id)
-      || findOutputRuntimeIssues([...nodes], [...edges], displayDocuments, groups).errors.length > 0
+      || keptOutByError(node, nodes, edges, displayDocuments, groups)
     : isBuilt(node, nodes, edges, groups)
   if (!wired || !built) {
     return [...issues, {

@@ -408,7 +408,12 @@ describe('live items', () => {
         expect(served.cards).toEqual([])
         expect(served.health).toEqual([])
       }
-      // What stops the build has said so already.
+      // An error that has nothing to do with the page does not hide it.
+      const beside = judge([math(), node('fan', 'CoolingFanOutput'), node('wave', 'Wave')],
+        [edge('r', 'remote:level', 'math', 'a'), edge('wave', 'result', 'fan', 'speed')])
+      expect(beside.errors.length).toBeGreaterThan(0)
+      expect(beside.cards).toEqual(['r-web-remote-not-served'])
+      // What keeps the page out has said so already.
       const refused = judge([node('fan', 'CoolingFanOutput')], [edge('r', 'remote:level', 'fan', 'speed')])
       expect(refused.errors.length).toBeGreaterThan(0)
       expect(refused.cards).toEqual([])
