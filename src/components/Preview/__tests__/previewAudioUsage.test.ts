@@ -149,7 +149,8 @@ describe('graphConsumesAudio', () => {
     const METER = { id: 'widget:meter:value', dataType: 'float' }
     const panel = (props: Record<string, unknown> = {}) => {
       const defaults = NODE_LIBRARY.find((n) => n.type === 'TransportDisplay')!.defaultProperties
-      const made = node('p', 'TransportDisplay', { ...defaults, tftLayout: 'Custom design', displayId: 'screen', ...props })
+      const made = node('p', 'TransportDisplay', { ...defaults, tftLayout: 'Custom design', displayId: 'screen',
+        partId: 'ili9341-xpt2046-touch-320x240', ...props })
       return { ...made, data: { ...made.data, inputs: [...made.data.inputs as object[], SPECTRUM, METER] } } as unknown as StudioNode
     }
     const bounds = { x: 0, y: 0, width: 100, height: 60 }
@@ -194,6 +195,60 @@ describe('graphConsumesAudio', () => {
       // The panel's own inputs are not widgets.
       expect(graphConsumesAudio([audio, fft, panel()],
         [heard, edge('e2', 'fft', 'bass', 'p', 'screen')], design())).toBe(false)
+    })
+
+    describe('with a control on a page or a screen driving the LEDs', () => {
+      const out = node('out', 'MatrixOutput')
+      const touch = node('t', 'TouchInput', { panelId: 'p' })
+      const slid = edge('o1', 't', 'widget:slider:out', 'out', 'brightness')
+
+      it('does not count sound the remote only shows', () => {
+        const remote = node('r', 'WebRemoteInput')
+        const page = { ...remote, data: { ...remote.data, inputs: [SPECTRUM] } } as unknown as StudioNode
+        const nodes = [audio, page, out]
+        const edges = [edge('e1', 'audio', 'audio', 'r', SPECTRUM.id), edge('o1', 'r', 'control:speed', 'out', 'brightness')]
+        expect(ledsConsumeAudio(nodes, edges)).toBe(false)
+        expect(graphConsumesAudio(nodes, edges)).toBe(true)
+      })
+
+      it('does not count sound the panel only shows', () => {
+        const nodes = [audio, fft, panel(), touch, out]
+        const edges = [heard, metered, slid]
+        expect(ledsConsumeAudio(nodes, edges, design())).toBe(false)
+        expect(graphConsumesAudio(nodes, edges, design())).toBe(true)
+      })
+
+      it('does not count sound into a switched off or unplaced widget of the control\'s panel', () => {
+        expect(graphConsumesAudio([audio, fft, panel({ enabled: false }), touch, out], [heard, metered, slid], design())).toBe(false)
+        const unplaced = design([{ id: 'meter', type: 'ValueMeter' }])
+        expect(graphConsumesAudio([audio, fft, panel(), touch, out], [heard, metered, slid], unplaced)).toBe(false)
+      })
+
+      it('counts sound a Set wire carries into the control', () => {
+        const set = edge('e2', 'fft', 'bass', 'p', 'widget:slider:set')
+        const nodes = [audio, fft, panel(), touch, out]
+        expect(ledsConsumeAudio(nodes, [heard, set, slid], design())).toBe(true)
+        // Another widget's Set wire does not reach this output.
+        const other = edge('e2', 'fft', 'bass', 'p', 'widget:other:set')
+        expect(ledsConsumeAudio(nodes, [heard, other, slid], design())).toBe(false)
+        // A dark panel, a design set aside and glass without touch all rest.
+        for (const props of [{ enabled: false }, { tftLayout: 'Now Playing' }, { partId: 'none' }]) {
+          expect(ledsConsumeAudio([audio, fft, panel(props), touch, out], [heard, set, slid], design())).toBe(false)
+        }
+      })
+
+      it('counts sound that switches the panel with the control', () => {
+        const gate = edge('e2', 'fft', 'bass', 'p', 'enabled')
+        expect(ledsConsumeAudio([audio, fft, panel(), touch, out], [heard, gate, slid], design())).toBe(true)
+      })
+
+      it('counts a Set wire of a control carried on Controls', () => {
+        const widgets = design([{ id: 'dim', type: 'Slider', bounds, properties: { controlRole: 'outputBrightness' } }])
+        const bundle = edge('o1', 't', 'controls', 'out', 'controls')
+        const set = edge('e2', 'fft', 'bass', 'p', 'widget:dim:set')
+        expect(ledsConsumeAudio([audio, fft, panel(), touch, out], [heard, set, bundle], widgets)).toBe(true)
+        expect(ledsConsumeAudio([audio, fft, panel(), touch, out], [heard, metered, bundle], widgets)).toBe(false)
+      })
     })
 
     it('is not a use by the LEDs', () => {

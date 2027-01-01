@@ -329,8 +329,10 @@ Design context: [networking](../../design/networking.md#web-remote).
   mounted designs (`mountedCustomDisplays`) as well as the LED outputs, which is
   what lets the preview start the computer's microphone. A design set aside, a
   panel whose Enabled property is off (and not wired) and a widget not on the
-  screen keep their wires but count for nothing. A recording asks
-  `ledsConsumeAudio`, the LEDs' use only.
+  screen keep their wires but count for nothing. Reached through a control
+  output, a Web Remote passes the walk on to nothing and a Touch node only to
+  its panel's Enabled and that widget's Set wire, never to what is only shown.
+  A recording asks `ledsConsumeAudio`, the LEDs' use only.
 - **Undo.** A page's wires are graph history, unlike a Touch node's: a designer
   undo returns only those of the controls and live items it brings back, and
   either kind of step leaves out a wire that would pass the live item limit
