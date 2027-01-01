@@ -93,6 +93,29 @@ def test_gives_up_on_the_whole_request_as_the_page_does(part: str, monkeypatch: 
         thread.join()
 
 
+def test_a_late_byte_gives_a_silent_board_no_more_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The time left is for the whole request: a read that starts late gets only the rest of it."""
+    monkeypatch.setattr(load, "TIMEOUT_S", 1.0)
+    done = threading.Event()
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        def late() -> None:
+            client, _ = server.accept()
+            with client:
+                client.recv(1024)
+                done.wait(0.8)
+                client.sendall(b"H")
+                done.wait(10)
+
+        thread = threading.Thread(target=late, daemon=True)
+        thread.start()
+        started = time.monotonic()
+        with pytest.raises(TimeoutError):
+            load.fetch(f"127.0.0.1:{server.getsockname()[1]}", "/s")
+        assert 0.9 < time.monotonic() - started < 1.4
+        done.set()
+        thread.join()
+
+
 def test_sums_up_reply_times() -> None:
     assert load.summary([float(ms) for ms in range(1, 21)]) == "median 10 ms, 95th percentile 19 ms, maximum 20 ms"
     assert load.summary([7.0]) == "median 7 ms, 95th percentile 7 ms, maximum 7 ms"

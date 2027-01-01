@@ -37,12 +37,16 @@ class Results:
     failed: int = 0
 
 
-def cut(sock: socket.socket) -> None:
-    """End a connection from another thread, which wakes a read waiting on it."""
-    try:
-        sock.shutdown(socket.SHUT_RDWR)
-    except OSError:
-        pass
+class RequestSocket(socket.socket):
+    """A connection whose every read waits only for what is left of the request's time."""
+    ends = 0.0
+
+    def recv_into(self, *args) -> int:
+        left = self.ends - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("timed out")
+        self.settimeout(left)
+        return super().recv_into(*args)
 
 
 def fetch(host: str, path: str) -> float:
@@ -53,23 +57,17 @@ def fetch(host: str, path: str) -> float:
     """
     started = time.monotonic()
     connection = http.client.HTTPConnection(host, timeout=TIMEOUT_S)
-    limit = None
     try:
         connection.connect()
-        limit = threading.Timer(max(0.0, TIMEOUT_S - (time.monotonic() - started)), cut, [connection.sock])
-        limit.daemon = True
-        limit.start()
+        connection.sock = RequestSocket(fileno=connection.sock.detach())
+        connection.sock.settimeout(TIMEOUT_S)
+        connection.sock.ends = started + TIMEOUT_S
         connection.request("GET", path)
         response = connection.getresponse()
         response.read()
-        # A cut reply of no stated length reads as a whole one.
-        if time.monotonic() - started >= TIMEOUT_S:
-            raise TimeoutError("timed out")
         if response.status != 200:
             raise http.client.HTTPException(f"HTTP {response.status}")
     finally:
-        if limit is not None:
-            limit.cancel()
         connection.close()
     return (time.monotonic() - started) * 1000
 
