@@ -68,7 +68,10 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 checks find go in. It ships without signed macOS packages, as 1.2.0 did. In order:
 
 - [x] Plan clocked LED strips in the Build Diagram, and add SK6822 and APA106.
-- [ ] Full compile matrix on GitHub, both engines, from the frozen commit.
+- [x] Full compile matrix on GitHub, both engines, from the frozen commit
+  ([run](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/53150876526)):
+  390 of 391 legs passed. The other sent the Bluetooth Music Player to fbuild, which
+  the app never does; it passed on Arduino CLI and is now skipped on fbuild.
 - [ ] Changelog, version, README, support matrix, third-party notices and Help.
 - [ ] Desktop Packages built and smoke tested before the tag.
 - [ ] Tag `v1.3.0`, publish the release, and submit the same run's MSIX to the Store.
