@@ -74,7 +74,8 @@ checks find go in. It ships without signed macOS packages, as 1.2.0 did. In orde
   the app never does; it passed on Arduino CLI and is now skipped on fbuild.
 - [x] Changelog, version, README, support matrix, third-party notices and Help.
   The changelog date moves to the tag date if it differs.
-- [ ] Desktop Packages built and smoke tested before the tag.
+- [x] Desktop Packages built from `261e85ee1` and smoke tested before the tag: all five
+  passed ([results](docs/release/clean-machine-smoke-test.md#results)).
 - [ ] Tag `v1.3.0`, publish the release, and submit the same run's MSIX to the Store.
 
 ## Release after 1.3.0
