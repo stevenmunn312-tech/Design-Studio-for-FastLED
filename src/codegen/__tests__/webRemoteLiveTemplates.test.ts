@@ -238,9 +238,43 @@ describe.each(PLAYERS)('what a %s emits for its own song and pattern', (engine) 
     expect(cpp).toContain('_selBegin(_sel_player);')
     expect(loopOf(cpp)).toContain('_selSetActive(_sel_player, PATTERN_COUNT,')
     for (const absent of ['songTitle', 'songPoll']) expect(cpp, absent).not.toContain(absent)
+    // The volume is asked of the audio library, not of the song block.
+    const volume = sketch(engine, design(SLIDER, bound('vol', 'volume')), { wires })
+    expect(volume).toContain('_wrLive_r[0] = (float)((PLAYER_MAX_VOLUME ? audio.getVolume()')
+    for (const absent of ['songTitle', 'songPoll', 'songReset', '_songSet', '_patName', 'PatternSel']) expect(volume, absent).not.toContain(absent)
     const place = sketch(engine, design(SLIDER, bound('place', 'patternIndex')), { wires })
     expect(place).toContain('_wrLive_r[0] = (float)(((float)(_sel_player.active + 1)));')
     expect(place).not.toContain('_patName')
+  })
+})
+
+describe('a page that shows an engine the sketch does not run', () => {
+  const second = [node('other', 'PatternSlideshow'), node('out2', 'MatrixOutput', { width: 8, height: 8, dataPin: 26 })]
+  const wires = [...LEVEL, edge('set', 'patternset', 'other', 'patternset'), edge('other', 'frame', 'out2', 'frame'), edge('other', 'display', 'r', 'display')]
+  it('sends no reading from a player, and emits nothing for one', () => {
+    const cpp = sketch('player', design(SLIDER, BROWSER), { parts: second, wires })
+    expect(stores(cpp)).toBe(0)
+    for (const absent of ['_patName', '_sel_player', 'songTitle']) expect(cpp, absent).not.toContain(absent)
+  })
+
+  it('emits none of the sketch’s own pattern names or song for a panel', () => {
+    const glass = { ...design(BROWSER), displayId: 'glass', surface: undefined, designSize: { width: 240, height: 320 } } as DisplayDocument
+    const panel = node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'glass' })
+    const documents = { glass }
+    const content = (source: string) => syncDisplayNodesInContent({
+      nodes: [node('board', 'Board', { profileId: 'esp32-generic-devkit-38pin' }), node('set', 'PatternCollection', { patternIds: ['a', 'b'] }),
+        ...ENGINES.player(), node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 27 }), ...second, panel],
+      edges: [edge('set', 'patternset', 'engine', 'patternset'), edge('engine', 'frame', 'out', 'frame'),
+        edge('set', 'patternset', 'other', 'patternset'), edge('other', 'frame', 'out2', 'frame'), edge(source, 'display', 'tft', 'display')],
+    }, documents)
+    const [own, other] = ['engine', 'other'].map((source) => {
+      const { nodes, edges } = content(source)
+      return built('player', nodes, edges, documents)
+    })
+    expect(own).toContain('_patNameStr_player(_sel_player.active)')
+    for (const absent of ['_patName', '_sel_player']) expect(other, absent).not.toContain(absent)
+    // A panel that shows no song needs no song block.
+    for (const cpp of [own, other]) expect(cpp).not.toMatch(/\b(?:song(?!Clock)[A-Z]|_songSet)/)
   })
 })
 

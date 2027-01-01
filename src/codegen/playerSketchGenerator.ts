@@ -68,7 +68,7 @@ import {
   STRUCTURE_FLAG_BUILDING, STRUCTURE_FLAG_DOWNBEAT, STRUCTURE_FLAG_DROP, STRUCTURE_FLAG_TEMPO_STABLE, STRUCTURE_RECORD_BYTES,
   VIBE_FLAG_BASS_SPIKE, VIBE_FLAG_MID_SPIKE, VIBE_FLAG_TREBLE_SPIKE, VIBE_LEVEL_SCALE, VIBE_RECORD_BYTES,
 } from '../audio/detectorTrack'
-import { PLAYER_SONG_EXPRESSIONS, playerSongInfoCpp } from './player/playerSongInfoCpp'
+import { PLAYER_SONG_EXPRESSIONS, playerSongInfoCpp, readsSongInfo } from './player/playerSongInfoCpp'
 import {
   BLUETOOTH_INCLUDES_CPP, BLUETOOTH_SONG_POLL_CPP, BLUETOOTH_TAP_CPP, bluetoothSinkGlobalsCpp,
 } from './player/bluetoothSinkCpp'
@@ -1383,11 +1383,15 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
   const hasInfoDisplays = displays.info.length > 0
   const hasSegmentDisplays = displays.segment.length > 0
   const hasTftDisplays = displays.tft.length > 0
-  // A track field sent over a board link reads the same song accessors a panel does.
-  const hasDisplays = hasInfoDisplays || hasSegmentDisplays || hasTftDisplays || !!graphRouting?.hasSongSources || !!customDisplays?.includes.length
-    || (link?.fields.size ?? 0) > 0
-    // So does a song a phone page shows.
-    || [...(phoneLive?.ownFields ?? [])].some((field) => Object.hasOwn(PLAYER_SONG_EXPRESSIONS, field))
+  // A widget bound to the panel's source is one more reader of the song and the
+  // cursor, counted here beside the fixed layouts rather than left to reference
+  // a variable no line declares. So is a field sent over a board link or to a
+  // phone page.
+  const boundFields = graphRouting
+    ? new Set([...boundDisplaySourceFields(graphRouting.custom), ...(link?.fields ?? []), ...(phoneLive?.ownFields ?? [])])
+    : new Set<string>()
+  const hasDisplays = hasInfoDisplays || hasSegmentDisplays || hasTftDisplays || !!graphRouting?.hasSongSources
+    || readsSongInfo(boundFields)
   const radioFirmware = radio ? internetRadioFirmware({
     ...radio, songInfo: hasDisplays, transport: hasControls, stoppable: !!opts.wirelessUpdate,
   }) : null
@@ -1433,13 +1437,6 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
   // The player cursor belongs to the player, not to whichever panel happens
   // to show it. Physical pattern controls need the same state even when there
   // is no OLED Pattern Browser in the build.
-  // A widget bound to the panel's source is one more reader of the cursor,
-  // counted here beside the fixed layouts rather than left to reference a
-  // variable no line declares.
-  // A pattern field sent over a board link or to a phone page reads the cursor as a bound widget does.
-  const boundFields = graphRouting
-    ? new Set([...boundDisplaySourceFields(graphRouting.custom), ...(link?.fields ?? []), ...(phoneLive?.ownFields ?? [])])
-    : new Set<string>()
   const boundNames = bindsAnyField(boundFields, DISPLAY_NAME_SOURCE_FIELDS)
   // A Home Assistant light that follows the player: it is told the pattern
   // the player is on, and a pattern chosen on it lands on the cursor.

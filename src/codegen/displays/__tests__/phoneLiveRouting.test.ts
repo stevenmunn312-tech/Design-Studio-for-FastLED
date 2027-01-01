@@ -355,6 +355,50 @@ describe.each(['show', 'player'] as const)('live items in a %s', (engine) => {
     }
   })
 
+  /** A page and a panel that both read one source, on one board. */
+  function reading(source: string, widgets: Widget[], parts: StudioNode[], wires: StudioEdge[]) {
+    const panel = node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'glass' })
+    const { nodes, edges, displayDocuments } = graph(engine, design(...widgets), [panel, ...parts],
+      [...wires, edge(source, 'display', 'r', 'display'), edge(source, 'display', 'tft', 'display')])
+    const glass = { ...design(...widgets), displayId: 'glass', surface: undefined, designSize: { width: 240, height: 320 } } as DisplayDocument
+    const documents = { ...displayDocuments, glass }
+    const synced = syncDisplayNodesInContent({ nodes, edges }, documents)
+    return (engine === 'show' ? showControlRouting : playerControlGraph)(synced.nodes, synced.edges, documents, 'engine', groups)
+  }
+
+  it.each(['PatternSlideshow', 'PatternMaster', 'PerformanceGenerator'])('reads nothing from a %s this sketch does not run, on a page or a panel', (type) => {
+    const routing = reading('other', [BROWSER, { id: 'of', type: 'Numeric Readout', properties: { source: 'patternCount' } }],
+      [node('other', type), node('out2', 'MatrixOutput', { width: 8, height: 8, dataPin: 26 })],
+      [edge('set', 'patternset', 'other', 'patternset'), edge('other', 'frame', 'out2', 'frame')])
+    expect(routing.phoneLive!.readings).toEqual([])
+    expect([...routing.phoneLive!.ownFields]).toEqual([])
+    expect(routing.custom.displays[0].bindings).toEqual({})
+    expect(routing.custom.unresolvedSources.map(({ field }) => field)).toEqual(['selection', 'patternCount'])
+    // Nor are this sketch's own pattern names emitted for it.
+    expect([...boundDisplaySourceFields(routing.custom)]).toEqual([])
+  })
+
+  it('reads the status of an output it drives, and nothing from one it does not', () => {
+    const widgets: Widget[] = [BROWSER, { id: 'lit', type: 'Status Indicator', properties: { source: 'lit' } }]
+    const parts = [node('out2', 'MatrixOutput', { width: 8, height: 8, dataPin: 26 })]
+    const driven = reading('out', widgets, parts, [])
+    expect(driven.phoneLive!.readings.map(({ widgetId }) => widgetId)).toEqual(['lit'])
+    const idle = reading('out2', widgets, parts, [])
+    expect(idle.phoneLive!.readings).toEqual([])
+    expect(idle.custom.displays[0].bindings).toEqual({})
+    expect(idle.custom.unresolvedSources.map(({ field }) => field)).toEqual(['selection', 'lit'])
+  })
+
+  it('keeps a panel with no Display wire on the sketch’s own source', () => {
+    const panel = node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'glass' })
+    const { nodes, edges } = graph(engine, design(BROWSER), [panel])
+    const glass = { ...design(BROWSER), displayId: 'glass', surface: undefined, designSize: { width: 240, height: 320 } } as DisplayDocument
+    const synced = syncDisplayNodesInContent({ nodes, edges }, { glass })
+    const routing = (engine === 'show' ? showControlRouting : playerControlGraph)(synced.nodes, synced.edges, { glass }, 'engine', groups)
+    expect(routing.custom.displays[0].bindings.now[0].expression).toBe(ENGINES[engine][1].selection)
+    expect([...boundDisplaySourceFields(routing.custom)]).toEqual(['selection'])
+  })
+
   it('holds the page to the control graph’s limits', () => {
     const chain = Array.from({ length: MAX_CONTROL_GRAPH_NODES + 1 }, (_, index) => math(`m${index}`))
     const long = route(engine, design(READOUT), chain,
@@ -378,6 +422,19 @@ it('answers a player’s song, and a Song Info text it has to sample', () => {
     { widgetId: 'title', role: 'value', expression: PLAYER_SOURCE_EXPRESSIONS.title },
   ])
   expect(routing.sample.join('\n')).toContain('char n_song_artist[')
+})
+
+it('answers from a Performance Generator, and from a slideshow behind a Pattern Set Switch', () => {
+  const document = design(BROWSER)
+  const wire = edge('engine', 'display', 'r', 'display')
+  const player = graph('player', document, [], [wire])
+  const nodes = player.nodes.map((entry) => (entry.id === 'engine' ? node('engine', 'PerformanceGenerator') : entry))
+  expect(playerControlGraph(nodes, player.edges, player.displayDocuments, 'engine', groups).phoneLive!.readings).toHaveLength(3)
+
+  const show = graph('show', document, [node('set2', 'PatternCollection', { patternIds: ['pattern'] }), node('pick', 'PatternSetSwitch')],
+    [wire, edge('set', 'patternset', 'pick', 'a'), edge('set2', 'patternset', 'pick', 'b'), edge('pick', 'patternset', 'engine', 'patternset')])
+  const edges = show.edges.filter(({ id }) => id !== 'set-patternset-engine-patternset')
+  expect(showControlRouting(show.nodes, edges, show.displayDocuments, 'engine', groups).phoneLive!.readings).toHaveLength(3)
 })
 
 it('leaves a remote without a page design to its list page', () => {

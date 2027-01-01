@@ -33,6 +33,8 @@ export interface DisplaySourceReading {
   expressions: DisplaySourceExpressions
   /** C++ that is true while the readings are current; absent for a source on this board. */
   live?: string
+  /** True when a template's own song and pattern table answers. */
+  own?: true
 }
 
 export interface BoundWidgetBinding {
@@ -92,7 +94,7 @@ export function unresolvedBindingIssue(
   generatorLabel: string,
 ): string {
   return `${panelLabel}: a widget reads "${field}", which ${generatorLabel} cannot supply. `
-    + 'Wire a source that carries it into the panel, or set the widget to take its value from the graph.'
+    + 'Wire a source this sketch runs, and that carries it, into the panel, or set the widget to take its value from the graph.'
 }
 
 /**

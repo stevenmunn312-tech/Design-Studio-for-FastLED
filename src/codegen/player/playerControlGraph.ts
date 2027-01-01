@@ -119,7 +119,7 @@ export function playerControlGraph(
     || edges.some((edge) => edge.target === particleWire.source && edge.targetHandle === 'enabled'))
   const beatSwitchWired = edges.some((edge) => edge.target === master?.id && edge.targetHandle === 'beatTransitions')
   const routing = templateControlRouting(nodes, edges, documents, {
-    label: 'an SD player', widgetLabel: 'the SD player',
+    label: 'an SD player', widgetLabel: 'the SD player', engineId: master?.id ?? null,
     destinationIds: new Set(master ? [master.id] : []), sampledSources: sources,
     scalarInputs: master?.data.nodeType === 'PatternMaster' ? [
       ...(master.data.properties.beatTransitions === true || beatSwitchWired || bursts ? [{ nodeId: master.id, port: 'beat', type: 'bool' as const }] : []),

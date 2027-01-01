@@ -367,7 +367,7 @@ function phoneLiveWarnings(
       ...about, id: `${node.id}-web-remote-live-unanswered`, severity: 'warning',
       title: `${label}’s page has live items with no reading`,
       message: `${builder[0].toUpperCase()}${builder.slice(1)} cannot supply what these read: ${unanswered.map(({ widgetId, field }) => `${labels.get(widgetId)} ("${field}")`).join(', ')}.`,
-      fix: 'Wire a source that carries it into the Display input, set the widget to take its value from the graph, or remove it from the page.',
+      fix: 'Wire a source this sketch runs, and that carries it, into the Display input, set the widget to take its value from the graph, or remove it from the page.',
     })
   }
   const answer = webRemoteLiveReplyChars(phoneDocumentControls(document), items, fed)

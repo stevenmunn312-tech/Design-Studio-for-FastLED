@@ -207,6 +207,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- A custom screen wired to a show, player or LED output that the sketch does not
+  run stays blank, with a warning. It showed the song or pattern of the one the
+  sketch does run.
 - A **Pattern Slideshow** listening to a microphone or line input no longer drops to
   about 10 fps on a dual-core ESP32. Listening now runs on the second core, so it
   takes no time from the LEDs.

@@ -153,8 +153,8 @@ export function customDisplayControlPlan(
       // cable. Kept rather than resolved here: which fields have a reading is
       // the generator's fact, not the plan's.
       widgetSources: panelNode.data.properties.widgetSources,
-      // Its source is on another board. Set by `bindCustomDisplaySources`.
-      linkedSource: false }]
+      // Its source is the template's own show or player. Set by `bindCustomDisplaySources`.
+      ownSource: false }]
   })
   /*
    * A design set aside for a fixed layout keeps its widget ports and wires, so
@@ -241,8 +241,8 @@ export function bindCustomDisplaySources(
   sourceFor: (panelId: string) => DisplaySourceReading,
 ): void {
   for (const display of plan.displays) {
-    const { expressions, live } = sourceFor(display.panelNodeId)
-    display.linkedSource = live !== undefined
+    const { expressions, live, own } = sourceFor(display.panelNodeId)
+    display.ownSource = own === true
     const resolved = resolveBoundWidgets(display.widgetSources, expressions, live)
     for (const { widgetId, role, ...reading } of resolved.bindings) {
       const bindings = display.bindings[widgetId] ?? (display.bindings[widgetId] = [])
@@ -254,11 +254,11 @@ export function bindCustomDisplaySources(
   }
 }
 
-/** Every source field bound on any screen in this plan that reads a source on this board. */
+/** Every source field bound on any screen in this plan that reads the template's own show or player. */
 export function boundDisplaySourceFields(plan: ReturnType<typeof customDisplayControlPlan>): Set<string> {
   const fields = new Set<string>()
   for (const display of plan.displays) {
-    if (display.linkedSource) continue
+    if (!display.ownSource) continue
     for (const entry of Object.values((display.widgetSources ?? {}) as Record<string, { field?: unknown }>)) {
       const field = String(entry?.field ?? '')
       if (field) fields.add(field)

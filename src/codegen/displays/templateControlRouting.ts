@@ -69,6 +69,8 @@ export function showControlOutputIds(nodes: StudioNode[], edges: StudioEdge[], e
 export interface TemplateControlContext {
   label: string
   widgetLabel: string
+  /** The show or player this sketch runs, whose song and pattern `sourceExpressions` answers for. */
+  engineId: string | null
   /** Every node whose Controls input this template can resolve into a bundle. */
   destinationIds: ReadonlySet<string>
   sampledSources?: readonly ControlReference[]
@@ -412,11 +414,11 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
     }
     const local = powerSources.get(nodeId) ?? ledTables.get(nodeId) ?? clockTables.get(nodeId)
     if (local) return { expressions: local }
-    const source = edge?.sourceHandle === 'display' ? byId.get(edge.source) : undefined
-    // One display wire replaces the whole table. An RTC this template cannot
-    // read leaves the widgets blank rather than showing the template's own source.
-    if (source?.data.nodeType === 'RTCInput') return { expressions: {} }
-    return { expressions: context.sourceExpressions ?? {} }
+    // One display wire replaces the whole table. A source this sketch does not
+    // run or cannot read leaves the widgets blank: the template's own song and
+    // pattern would show under the other source's name.
+    if (edge && edge.source !== context.engineId) return { expressions: {} }
+    return { expressions: context.sourceExpressions ?? {}, own: true }
   }
   bindCustomDisplaySources(custom, sourceFor)
   // Enabled is a control wire like any other now: the panel keeps one latch,
@@ -484,8 +486,8 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
     // Without a Display wire a bound item has no reading, as in the phone preview.
     let ownSource = false
     if (incoming.has(`${remote.id}:${PHONE_LIVE_SOURCE_INPUT}`) && readsSource(remote.id)) {
-      const { expressions, live: current } = sourceFor(remote.id)
-      ownSource = expressions === context.sourceExpressions
+      const { expressions, live: current, own } = sourceFor(remote.id)
+      ownSource = own === true
       readings.push(...resolveBoundWidgets(phoneLiveSources(document), expressions, current).bindings)
     }
     const shown = shownPhoneLiveReadings(items, readings)

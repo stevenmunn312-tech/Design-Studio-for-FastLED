@@ -94,7 +94,7 @@ export function showControlRouting(
       && nodes.some((source) => source.id === edge.source && source.data.nodeType === 'Audio')))
   const liveBeatIds = new Set(liveBeats.map((node) => node.id))
   const routing = templateControlRouting(nodes, edges, documents, {
-    label: 'a generated show controller', widgetLabel: 'the show',
+    label: 'a generated show controller', widgetLabel: 'the show', engineId: targets.engineId,
     destinationIds: new Set([
       ...targets.outputIds,
       ...(targets.engineId ? [targets.engineId] : []),

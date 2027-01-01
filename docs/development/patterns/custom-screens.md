@@ -317,7 +317,9 @@ Design context: [networking](../../design/networking.md#web-remote).
   `requireRemote`. The remote's firmware is therefore made when that graph is
   emitted, never while it is resolved. A bound item there reads only what is
   wired into the remote's Display input; a panel without a wire still falls back
-  to the show or player itself. `phoneLive.ownFields` are the fields read from
+  to the show or player itself. A Display wire from a show, player or LED output
+  the sketch does not run answers nothing, on a page or a panel: `sourceFor`
+  compares it with the template's `engineId`. `phoneLive.ownFields` are the fields read from
   that show or player: they join the sets that decide which name table, cursor
   and song code is emitted, and a reading from another board must not. The store
   goes after the LED output, on every path of `loop()` that serves the page.

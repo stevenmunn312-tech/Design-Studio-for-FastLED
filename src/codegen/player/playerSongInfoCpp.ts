@@ -185,5 +185,9 @@ export const PLAYER_SONG_EXPRESSIONS: Record<string, string> = {
   bitrate: '((float)songBitrateKbps)',
 }
 
+/** Whether any of these fields is read from the song block. The volume is the audio library's own. */
+export const readsSongInfo = (fields: Iterable<string>): boolean => (
+  [...fields].some((field) => /\bsong/.test(PLAYER_SONG_EXPRESSIONS[field] ?? '')))
+
 /** Tag fields, for a generator that wants to name what only the device reads. */
 export const PLAYER_TAG_EXPRESSIONS = SONG_TAG_FIELDS.map((field) => PLAYER_SONG_EXPRESSIONS[field])

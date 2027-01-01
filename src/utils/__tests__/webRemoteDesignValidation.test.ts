@@ -13,6 +13,7 @@ import { syncDisplayNodesInContent } from '../../state/displayNodeSync'
 import { generateCpp } from '../../codegen/cppGenerator'
 import { estimateFirmwareRam, firmwareRamContributors } from '../firmwareRamEstimate'
 import { buildBoardDiagnostics, buildDiagnosticsForBoard, findDeployBlockingErrorsForBoard, validateBoards } from '../multiBoardValidation'
+import { findDisplayGeneratorIssues } from '../displayGeneratorValidation'
 import { webRemoteValidationIssues } from '../partValidation'
 import { buildGraphDiagnostics, findDeployBlockingErrors, validateGraph } from '../validateGraph'
 
@@ -399,6 +400,24 @@ describe('live items', () => {
       expect(wired.health).toHaveLength(1)
       const bare = template(engine(), page, [], [dim])
       expect(bare.cards).toEqual([warning('Power ("outputName"), Which ("selection")')])
+    })
+
+    it.each([
+      ['an engine this build does not run', 'PatternSlideshow'],
+      ['an LED output it does not drive', 'MatrixOutput'],
+    ])('warns on a page and a panel that show %s', (_source, type) => {
+      const page = design([slider, { id: 'which', type: 'Pattern Browser', label: 'Which', bounds: at(1) }])
+      const glass = { ...design([{ id: 'which', type: 'Pattern Browser', label: 'Which', bounds: at(0) }]), displayId: 'glass', surface: undefined, designSize: { width: 240, height: 320 } } as DisplayDocument
+      const panel = node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'glass' })
+      const { nodes, edges, displayDocuments, cards } = template(engine(), page,
+        [node('other', type, type === 'MatrixOutput' ? { width: 8, height: 8, dataPin: 26 } : {}), panel],
+        [dim, edge('other', 'display', 'r', 'display'), edge('other', 'display', 'tft', 'display')])
+      expect(cards).toEqual([expect.objectContaining({ id: 'r-web-remote-live-unanswered', severity: 'warning',
+        message: `${builder} cannot supply what these read: Which ("selection").`, fix: expect.stringContaining('Wire a source this sketch runs') })])
+      const documents = { ...displayDocuments, glass }
+      const synced = syncDisplayNodesInContent({ nodes, edges }, documents)
+      const warnings = findDisplayGeneratorIssues(synced.nodes, synced.edges, documents, groups).warnings.filter((warning) => warning.includes('"selection"'))
+      expect(warnings).toEqual([expect.stringContaining('Wire a source this sketch runs')])
     })
 
     it('says nothing of an item that is not on the page', () => {
