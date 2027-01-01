@@ -223,6 +223,8 @@ share link, migrating it where a shape has changed.
   its edges took hold; a press on the icon dragged a ghost of the picture.
 - **Tidy** keeps a Web Remote left of what it controls when readings come back to its
   page. It was moved to the far right.
+- Connecting a wire leaves a Web Remote where you put it. With a reading wired to its
+  page, each new wire moved it right of the reading's source.
 - An undo that cannot bring a wire back, because the phone page has no room among its
   16 live items, says so. The wire was left out without a word.
 - The warning that a phone page is not served shows beside an upload error that has

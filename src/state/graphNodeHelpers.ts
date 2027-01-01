@@ -30,6 +30,7 @@ import {
   type StudioNodeData,
 } from './graphStoreTypes'
 import { editedWithRoot, editNodeIn, rootGraphNodes } from './rootGraphScope'
+import { isPhoneLiveInput } from './displays/phoneLive'
 import { displayDocumentsForMountedPanel, LIBRARY_DEF, withDisplaysResynced } from './displayNodeSync'
 
 /** Nodes that represent one scene-wide hardware resource. Creation actions use
@@ -170,12 +171,18 @@ const DEFAULT_NODE_H = 100
 // overlapping connected nodes move. We only ever push right and process sources
 // in x order, so one pass cascades down a chain and always terminates. X is
 // snapped to the 20px canvas grid.
+//
+// A reading wired back to a Web Remote's page never pushes the remote: it comes
+// from something the remote usually sits left of.
 export function spreadNodesByEdges(nodes: StudioNode[], edges: StudioEdge[]): StudioNode[] {
   const x = new Map(nodes.map((n) => [n.id, n.position.x]))
   const y = new Map(nodes.map((n) => [n.id, n.position.y]))
   const w = new Map(nodes.map((n) => [n.id, n.measured?.width ?? DEFAULT_NODE_W]))
   const h = new Map(nodes.map((n) => [n.id, n.measured?.height ?? DEFAULT_NODE_H]))
-  const ordered = [...edges].sort((a, b) => (x.get(a.source!) ?? 0) - (x.get(b.source!) ?? 0))
+  const typeOf = new Map(nodes.map((n) => [n.id, n.data.nodeType]))
+  const ordered = edges
+    .filter((e) => !isPhoneLiveInput(typeOf.get(e.target), e.targetHandle))
+    .sort((a, b) => (x.get(a.source!) ?? 0) - (x.get(b.source!) ?? 0))
   let changed = false
   for (const e of ordered) {
     const sx = x.get(e.source!)
