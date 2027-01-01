@@ -1,6 +1,7 @@
 import type { PhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import type { HardwareManifestItem } from '../../build/hardwareManifest'
 import type { ElectricalPlanSummary } from '../../build/power/electricalPlan'
+import { ledLines } from '../../build/ledLines'
 import { splitButtonRows } from './buttonRows'
 import { controllerBox } from './controllerGeometry'
 import {
@@ -9,6 +10,7 @@ import {
   controllerConverterBottom,
   itemLayouts,
   levelShifterChipBottom,
+  levelShifterChipCount,
   levelShifterChipY,
   levelShifterForItems,
   partLabelOverhang,
@@ -79,7 +81,7 @@ export function signalPrintPages(
       bottom: layout.y + layout.height,
     })),
     ...(shifter
-      ? Array.from({ length: Math.ceil(outputs.length / shifter.channels) }, (_, chip) => {
+      ? Array.from({ length: levelShifterChipCount(ledLines(outputs.map((layout) => layout.item)).length, shifter) }, (_, chip) => {
         const top = levelShifterChipY(shifter, chip * shifter.channels)
         return { top: top - SHIFTER_LABEL_ROOM, bottom: levelShifterChipBottom(shifter, chip) }
       })

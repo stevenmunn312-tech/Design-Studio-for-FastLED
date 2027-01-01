@@ -3,6 +3,7 @@ import { POWER_PATH_KINDS, type HardwareManifestItem, type HardwareProviderLine 
 import { fuseBlockAllocations, type FuseBlockCircuitCount } from '../../build/power/powerDistribution'
 import { partById, partPinLabelForProperty, sharedPadsAcrossBoards } from '../../build/parts/partCatalogue'
 import { levelShifterFor, type LevelShifter } from '../../state/peripherals/levelShifter'
+import { ledLines } from '../../build/ledLines'
 import { levelShifterChipTies, type LevelShifterPin } from '../../build/parts/manifest/levelShifterBlock'
 import { keypadSpec } from '../../state/peripherals/keypad'
 import { CONVERTER_SHEET_WIDTH } from './controllerGeometry'
@@ -1413,20 +1414,20 @@ export function outputDataDirect(item: HardwareManifestItem): boolean {
   return item.kind === 'matrix-output' && item.facts.dataLine !== undefined && item.facts.levelShifterPartId === undefined
 }
 
-/** How many chips `outputs` LED outputs need: one channel per output. */
-export function levelShifterChipCount(outputs: number, geometry: LevelShifterGeometry | null): number {
-  return geometry && outputs > 0 ? Math.ceil(outputs / geometry.channels) : 0
+/** How many chips `lines` LED data and clock lines (`ledLines`) need: one channel per line. */
+export function levelShifterChipCount(lines: number, geometry: LevelShifterGeometry | null): number {
+  return geometry && lines > 0 ? Math.ceil(lines / geometry.channels) : 0
 }
 
 /** Bottom edge of the last chip's frame and the gap under it, or 0 when no chip is drawn. */
-function levelShifterBottom(outputs: number, geometry: LevelShifterGeometry | null): number {
-  return geometry && outputs > 0
-    ? LEVEL_SHIFTER_Y + (levelShifterChipCount(outputs, geometry) * (geometry.frameHeight + LEVEL_SHIFTER_GAP))
+function levelShifterBottom(lines: number, geometry: LevelShifterGeometry | null): number {
+  return geometry && lines > 0
+    ? LEVEL_SHIFTER_Y + (levelShifterChipCount(lines, geometry) * (geometry.frameHeight + LEVEL_SHIFTER_GAP))
     : 0
 }
 
-export function levelShifterChipY(geometry: LevelShifterGeometry, outputIndex: number) {
-  return LEVEL_SHIFTER_Y + (Math.floor(outputIndex / geometry.channels) * (geometry.frameHeight + LEVEL_SHIFTER_GAP))
+export function levelShifterChipY(geometry: LevelShifterGeometry, lineIndex: number) {
+  return LEVEL_SHIFTER_Y + (Math.floor(lineIndex / geometry.channels) * (geometry.frameHeight + LEVEL_SHIFTER_GAP))
 }
 
 function levelShifterPinPoint(geometry: LevelShifterGeometry, pin: LevelShifterPin, chipY: number): LevelShifterTerminalPoint {
@@ -1439,10 +1440,10 @@ function levelShifterPinPoint(geometry: LevelShifterGeometry, pin: LevelShifterP
 
 export function levelShifterTerminalPoint(
   geometry: LevelShifterGeometry,
-  outputIndex: number,
+  lineIndex: number,
   terminal: 'a' | 'y' | 'oe',
 ): LevelShifterTerminalPoint {
-  return levelShifterPinPoint(geometry, geometry.channelPins[outputIndex % geometry.channels][terminal], levelShifterChipY(geometry, outputIndex))
+  return levelShifterPinPoint(geometry, geometry.channelPins[lineIndex % geometry.channels][terminal], levelShifterChipY(geometry, lineIndex))
 }
 
 export function levelShifterSupplyPoint(
@@ -1691,15 +1692,16 @@ export function itemLayouts(items: HardwareManifestItem[]): ItemLayout[] {
     }
   }
   let outputY = 92
-  const layouts: ItemLayout[] = outputs.map((item) => {
+  const layouts: ItemLayout[] = outputs.map((item, index) => {
     const baseHeight = outputIsSingleRow(item) ? OUTPUT_STRIP_CARD_HEIGHT : OUTPUT_CARD_HEIGHT
     const height = baseHeight + (outputHasDataExtender(item) ? OUTPUT_DATA_EXTENDER_HEIGHT : 0)
+    // A title stands above its own card, so a wrapped one pushes that card down, clear of the card before it.
+    if (index > 0) outputY += (fitPartTitle(item.title, 184).length - 1) * PART_TITLE_LINE_PITCH
     const layout = { item, x: 820, y: outputY, width: 184, height }
-    const titleLines = fitPartTitle(item.title, layout.width).length
-    outputY += height + OUTPUT_CARD_LABEL_HEIGHT + ((titleLines - 1) * PART_TITLE_LINE_PITCH) + 14
+    outputY += height + OUTPUT_CARD_LABEL_HEIGHT + 14
     return layout
   })
-  const shifterBottom = levelShifterBottom(outputs.length, levelShifterForItems(items))
+  const shifterBottom = levelShifterBottom(ledLines(outputs).length, levelShifterForItems(items))
   // Each row is only as deep as its own lane stack needs, so a lone button
   // does not reserve the space an encoder-heavy row would.
   const rowSignalCounts: number[] = []
@@ -1766,8 +1768,8 @@ const ALL_HEIGHT_LAYERS: DiagramHeightLayers = { levelShifter: true, powerDistri
  */
 export function diagramContentBottom(items: HardwareManifestItem[], layers: DiagramHeightLayers = ALL_HEIGHT_LAYERS) {
   const layouts = itemLayouts(items)
-  const outputCount = layouts.filter((layout) => layout.item.kind === 'matrix-output').length
-  const shifterBottom = layers.levelShifter ? levelShifterBottom(outputCount, levelShifterForItems(items)) : 0
+  const lineCount = ledLines(items.filter((item) => item.kind === 'matrix-output')).length
+  const shifterBottom = layers.levelShifter ? levelShifterBottom(lineCount, levelShifterForItems(items)) : 0
   return Math.max(0, shifterBottom, ...layouts.map((layout) => layout.y + layout.height))
 }
 

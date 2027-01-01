@@ -11,6 +11,11 @@ share link, migrating it where a shape has changed.
 
 ### Added
 
+- The Build Diagram plans **clocked LED strips** (APA102, SK9822 and HD107): the clock
+  wire runs beside the data wire through its own level-shifter channel and 330 ohm
+  resistor, on the sheet, the printed pages, the connection list and the parts list.
+  They were listed as unsupported before.
+- **SK6822** and **APA106** chipsets on the LED output and the Stereo VU Meter.
 - Five Start Gallery starters for controlling LEDs without a wired knob:
   **Touch Screen Control** (a three-screen touch panel with dials for a pattern's
   shape, a palette picker, and the LEDs' power and brightness),
@@ -220,6 +225,8 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- The Build Diagram draws a Stereo VU Meter's level shifter, 330 ohm resistors and
+  clock wires, and its wrapped title no longer runs under the card above.
 - A long song title in Cyrillic, Chinese or another non-Latin script no longer ends
   in a broken character on an SD, Bluetooth or radio player's screen, or on the
   radio's station page. It is cut on a whole character.

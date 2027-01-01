@@ -474,9 +474,9 @@ own `outputSetV`; each output chooses its source (`railConverterFor`,
 `ledRailSource.ts`): the converter that makes its rail, else its own supply.
 Two models of one rail are still refused, and all share one source voltage.
 Added chipsets: WS2813, WS2814 (RGBW), WS2818, UCS1903B, UCS2903 (clockless,
-each a literal FastLED controller; rails in `CHIPSET_RAIL_VOLTS`). SK9822 and HD107 (clocked,
-with their HD controllers) are LED output chipsets with data-rate tables, not
-yet planned part chipsets. Not added: GS8208, TM1814, UCS2904, FW1906
+each a literal FastLED controller; rails in `CHIPSET_RAIL_VOLTS`). SK6822 and APA106 followed in
+1.3.0. The APA102 family (clocked: APA102, SK9822, HD107 and their HD
+controllers) is planned from 1.3.0, and a part of it is manifest format 3. Not added: GS8208, TM1814, UCS2904, FW1906
 (no FastLED support); WS2816 and SM16824E stay out of
 `PLANNED_ONE_WIRE_CHIPSETS` (unreviewed wiring).
 

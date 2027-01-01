@@ -164,7 +164,7 @@ function levelShifterWrapX(geometry: LevelShifterGeometry, outputIndex: number) 
 }
 
 /**
- * Between the chip and the LED panels, one corridor per output.
+ * Between the chip and the LED panels, one corridor per LED line.
  *
  * The panels start at x=820 with each output's 330 ohm resistor 62 units left
  * of that and its "330Ω" label left of the resistor, so every corridor has to
@@ -451,4 +451,9 @@ export function outputDataTerminalY(layout: ItemLayout) {
     return layout.y + baseHeight + 59
   }
   return layout.y + (singleRow ? 34 : 66)
+}
+
+/** Where a clocked output's clock line lands on its card: the free row below the power pad. */
+export function outputClockTerminalY(layout: ItemLayout) {
+  return layout.y + (outputIsSingleRow(layout.item) ? 66 : 130)
 }

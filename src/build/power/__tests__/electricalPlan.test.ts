@@ -336,7 +336,7 @@ describe('electricalPlan', () => {
   })
 
   it('blocks readiness rather than drawing unsupported output wiring', () => {
-    const manifest = buildHardwareManifest([outputNode(8, 8, { chipset: 'APA102', clockPin: 13 })], [], 'esp32:esp32:esp32s3')
+    const manifest = buildHardwareManifest([outputNode(8, 8, { chipset: 'WS2801', clockPin: 13 })], [], 'esp32:esp32:esp32s3')
     const board = boardProfileById('espressif-esp32-s3-devkitc-1')
     const plan = calculateElectricalPlan(manifest, ensureBuildProfile({ version: 1 }), board)
 

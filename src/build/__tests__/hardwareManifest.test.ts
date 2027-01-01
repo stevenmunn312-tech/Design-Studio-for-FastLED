@@ -457,14 +457,14 @@ describe('hardwareManifest', () => {
     expect([...manifest.primaryItems, ...manifest.unsupportedItems]).toEqual([])
   })
 
-  it('does not pass SPI or HUB75 outputs into the one-wire build planner', () => {
+  it('does not plan an unreviewed clocked chipset or a HUB75 panel', () => {
     const manifest = buildHardwareManifest([
-      node('spi', 'MatrixOutput', { width: 8, height: 8, chipset: 'APA102', dataPin: 12, clockPin: 13 }),
+      node('spi', 'MatrixOutput', { width: 8, height: 8, chipset: 'WS2801', dataPin: 12, clockPin: 13 }),
       node('hub', 'MatrixOutput', { width: 64, height: 32, chipset: 'HUB75' }),
     ], [], 'esp32:esp32:esp32s3')
 
     expect(manifest.primaryItems).toEqual([])
-    expect(manifest.unsupportedItems.map((item) => item.facts.chipset)).toEqual(['APA102', 'HUB75'])
+    expect(manifest.unsupportedItems.map((item) => item.facts.chipset)).toEqual(['WS2801', 'HUB75'])
   })
 
   // An RGB strip on a four-channel board hangs off its output terminals,

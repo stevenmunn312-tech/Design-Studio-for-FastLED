@@ -162,6 +162,9 @@ export const CHIPSET_WIRE: Record<string, ChipsetWire> = {
   WS2818: { kind: 'clockless', bitNs: 300 + 300 + 600, bitsPerLed: 24, resetUs: 300 },
   UCS1903B: { kind: 'clockless', bitNs: 400 + 450 + 450, bitsPerLed: 24, resetUs: 0 },
   UCS2903: { kind: 'clockless', bitNs: 250 + 750 + 250, bitsPerLed: 24, resetUs: 0 },
+  // TIMING_SK6822, which `FastLED.h` gives the APA106 too.
+  SK6822: { kind: 'clockless', bitNs: 375 + 1000 + 375, bitsPerLed: 24, resetUs: 0 },
+  APA106: { kind: 'clockless', bitNs: 375 + 1000 + 375, bitsPerLed: 24, resetUs: 0 },
   APA102: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: apa102FrameBits },
   APA102HD: { kind: 'clocked', defaultHz: 6_000_000, bitsPerLed: 32, frameBits: apa102FrameBits },
   // `apa102.h`: SK9822 controllers default to 12 MHz. `addLeds<HD107>` maps to

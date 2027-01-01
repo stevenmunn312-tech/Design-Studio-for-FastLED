@@ -291,6 +291,13 @@ the [bench backlog](../plans/bench-backlog.md).
   HD107 from 6 MHz up to 40 MHz). None has run on real LEDs. Graduating needs a
   row per chipset checking colour order, brightness and the HD gamma path at
   the default rate and at the top rate over the strip's run.
+- **Clocked strips in the Build Diagram** (new in 1.3.0): the APA102 family is
+  planned at 5 V with the clock line on its own level-shifter channel and 330 ohm
+  resistor. WS2801 and HD108 are driven by the sketch but not planned.
+  Graduating needs a strip wired from the sheet and run at its default rate.
+- **SK6822 and APA106** (new in 1.3.0): one-wire chipsets on FastLED's shared
+  SK6822 timing, planned at 5 V and 60 mA a pixel. Graduating needs a row per
+  chipset checking colour order and full-white current.
 - **The NLED Pixel Data Extender data link** changes only the Build Diagram,
   parts list and exports (TX/RX pair, twisted A/B/ground run). No long-run bench
   pass exists, so the 1000 ft (304.8 m) figure is a datasheet number.

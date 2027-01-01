@@ -15,6 +15,7 @@ import { levelShifterSpec } from '../state/peripherals/levelShifter'
 import { conductorCountWord, conductorPhrase } from '../state/peripherals/pixelDataExtender'
 import { uartPlayerSpec, uartPlayerSupplyLabel } from '../state/peripherals/dfPlayer'
 import { backupDataInput, injectionCapacitorFor, railNetLabel } from './power/ledRail'
+import { ledLines } from './ledLines'
 import { MAINS_WIRING_STATEMENT, formatAmps as formatMainsAmps, mainsCircuitStatement } from './power/mainsBanks'
 
 export interface BuildConnectionRow {
@@ -419,25 +420,28 @@ export function buildConnectionRows(
   }
   rows.push(...mainsConnectionRows(items, plan))
 
-  outputs.forEach((item, outputIndex) => {
-    const pin = item.pins[0]
+  const lines = ledLines(outputs)
+  lines.forEach(({ item, kind, pin, pad }, lineIndex) => {
     if (!pin) return
+    const isClock = kind === 'clock'
     const outputPlan = includedPlanOutputs.find((output) => output.itemId === item.id)
-    const chip = shifterSpec ? Math.floor(outputIndex / shifterSpec.channels) + 1 : 0
-    const channelPads = shifterSpec?.channelPads[outputIndex % shifterSpec.channels]
+    const chip = shifterSpec ? Math.floor(lineIndex / shifterSpec.channels) + 1 : 0
+    const channelPads = shifterSpec?.channelPads[lineIndex % shifterSpec.channels]
     const shifter = shifterSpec ? `${shifterSpec.device} level shifter ${chip}` : controller
-    const resistor = `${item.title} 330 ohm data resistor`
+    const resistor = `${item.title} 330 ohm ${kind} resistor`
     const extenderPartId = typeof item.facts.dataLinkPartId === 'string' ? item.facts.dataLinkPartId : ''
     const extenderLabel = extenderPartId ? (partById(extenderPartId)?.label ?? 'Pixel Data Extender TX/RX pair') : ''
     const railVolts = Number(item.facts.nominalVoltage ?? 5)
     if (shifterSpec && channelPads) {
-      rows.push({ from: controller, fromTerminal: boardTerminal(pin), to: shifter, toTerminal: channelPads.in, purpose: '3.3 V LED data' })
-      rows.push({ from: shifter, fromTerminal: channelPads.out, to: resistor, toTerminal: 'Input', purpose: '5 V conditioned LED data' })
+      rows.push({ from: controller, fromTerminal: boardTerminal(pin), to: shifter, toTerminal: channelPads.in, purpose: `3.3 V LED ${kind}` })
+      rows.push({ from: shifter, fromTerminal: channelPads.out, to: resistor, toTerminal: 'Input', purpose: `5 V conditioned LED ${kind}` })
     } else {
       // A 5 V-logic board drives the data at the pixels' level, with no shifter between.
-      rows.push({ from: controller, fromTerminal: boardTerminal(pin), to: resistor, toTerminal: 'Input', purpose: item.facts.dataLine !== undefined ? '5 V LED data' : '3.3 V LED data' })
+      rows.push({ from: controller, fromTerminal: boardTerminal(pin), to: resistor, toTerminal: 'Input', purpose: `${item.facts.dataLine !== undefined ? '5 V' : '3.3 V'} LED ${kind}` })
     }
-    if (extenderPartId) {
+    if (isClock) {
+      rows.push({ from: resistor, fromTerminal: 'Output', to: item.title, toTerminal: pad, purpose: 'Series-protected LED clock' })
+    } else if (extenderPartId) {
       rows.push({ from: resistor, fromTerminal: 'Output', to: `${item.title} ${extenderLabel} TX`, toTerminal: 'DATA', purpose: 'Series-protected pixel data into transmitter' })
       rows.push({ from: `${item.title} ${extenderLabel} TX`, fromTerminal: 'A', to: `${item.title} ${extenderLabel} RX`, toTerminal: 'A', purpose: 'Twisted differential conductor A' })
       rows.push({ from: `${item.title} ${extenderLabel} TX`, fromTerminal: 'B', to: `${item.title} ${extenderLabel} RX`, toTerminal: 'B', purpose: 'Twisted differential conductor B' })
@@ -457,29 +461,29 @@ export function buildConnectionRows(
         from: resistor,
         fromTerminal: 'Output',
         to: item.title,
-        toTerminal: 'DIN',
+        toTerminal: pad,
         purpose: outputPlan?.operatingCurrentCapMa != null
           ? `Series-protected LED data; configured FastLED current limit ${formatCurrentMa(outputPlan.operatingCurrentCapMa)}`
           : 'Series-protected LED data',
       })
     }
     // A chip with one /OE for every channel (the 74HCT245) gets one enable row.
-    const channelIndex = shifterSpec ? outputIndex % shifterSpec.channels : 0
+    const channelIndex = shifterSpec ? lineIndex % shifterSpec.channels : 0
     const sharedEnable = shifterSpec && channelPads && shifterSpec.channelPads.slice(0, channelIndex).some((pads) => pads.oe === channelPads.oe)
     if (shifterSpec && channelPads && !sharedEnable) rows.push({ from: shifter, fromTerminal: channelPads.oe, to: 'Common ground bus', toTerminal: 'GND', purpose: 'Enable level-shifter channel' })
-    const backup = backupDataInput(item.facts.chipset)
+    const backup = isClock ? undefined : backupDataInput(item.facts.chipset)
     if (backup) rows.push({ from: item.title, fromTerminal: backup, to: item.title, toTerminal: 'GND', purpose: "Backup data input tied to ground at the strip's first pixel" })
   })
   if (outputs.length > 0) {
     rows.push({ from: controller, fromTerminal: 'GND', to: 'Common ground bus', toTerminal: 'GND', purpose: 'Common ground reference' })
-    for (let chip = 1; shifterSpec && chip <= Math.ceil(outputs.length / shifterSpec.channels); chip += 1) {
+    for (let chip = 1; shifterSpec && chip <= Math.ceil(lines.length / shifterSpec.channels); chip += 1) {
       rows.push({ from: logicPower.from, fromTerminal: logicPower.terminal, to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.vccPad, purpose: `Level-shifter power${logicPower.purpose}` })
       rows.push({ from: 'Common ground bus', fromTerminal: 'GND', to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: shifterSpec.gndPad, purpose: 'Level-shifter ground' })
       // Every logic chip's datasheet asks for a bypass capacitor at its supply pins.
       const bypass = `${shifterSpec.device} level shifter ${chip} ${LEVEL_SHIFTER_BYPASS_NAME}`
       rows.push({ from: `${shifterSpec.device} level shifter ${chip}`, fromTerminal: shifterSpec.vccPad, to: bypass, toTerminal: '1', purpose: 'Bypass capacitor across the chip supply; leads as short as possible' })
       rows.push({ from: `${shifterSpec.device} level shifter ${chip}`, fromTerminal: shifterSpec.gndPad, to: bypass, toTerminal: '2', purpose: 'Bypass capacitor return' })
-      const usedChannels = Math.min(shifterSpec.channels, outputs.length - ((chip - 1) * shifterSpec.channels))
+      const usedChannels = Math.min(shifterSpec.channels, lines.length - ((chip - 1) * shifterSpec.channels))
       const ties = levelShifterChipTies(shifterSpec, usedChannels)
       for (const pad of ties.high) {
         rows.push({ from: logicPower.from, fromTerminal: logicPower.terminal, to: `${shifterSpec.device} level shifter ${chip}`, toTerminal: pad, purpose: 'Tie high (sets the data direction or holds an unused input)' })
@@ -621,23 +625,25 @@ export function buildBomRows(
     })
   }
   const outputs = plan.outputs.filter((output) => items.some((item) => item.id === output.itemId))
+  const lines = ledLines(items.filter((item) => item.kind === 'matrix-output'))
+  const clocked = lines.some((line) => line.kind === 'clock')
   if (outputs.length > 0) {
     const bomShifter = levelShifterSpec(String(items.find((item) => item.kind === 'matrix-output')?.facts.levelShifterPartId ?? ''))
     if (bomShifter) {
       rows.push({
-        quantity: String(Math.ceil(outputs.length / bomShifter.channels)),
+        quantity: String(Math.ceil(lines.length / bomShifter.channels)),
         item: `${bomShifter.device} level shifter`,
-        specification: `${bomShifter.supplyMinV}-${bomShifter.supplyMaxV} V supply, input high from ${bomShifter.inputHighMinV} V; one channel per LED data route`,
+        specification: `${bomShifter.supplyMinV}-${bomShifter.supplyMaxV} V supply, input high from ${bomShifter.inputHighMinV} V; one channel per LED data${clocked ? ' or clock line' : ' route'}`,
         status: 'calculated',
       })
       rows.push({
-        quantity: String(Math.ceil(outputs.length / bomShifter.channels)),
+        quantity: String(Math.ceil(lines.length / bomShifter.channels)),
         item: `Level-shifter ${LEVEL_SHIFTER_BYPASS_NAME}`,
         specification: `${LEVEL_SHIFTER_BYPASS_SPEC}; one across each ${bomShifter.device}'s ${bomShifter.vccPad} and ${bomShifter.gndPad} pins, as close to the chip as it fits`,
         status: 'calculated',
       })
     }
-    rows.push({ quantity: String(outputs.length), item: 'Data-line resistor', specification: '330 ohm at each LED data entry', status: 'calculated' })
+    rows.push({ quantity: String(lines.length), item: clocked ? 'Data and clock line resistor' : 'Data-line resistor', specification: `330 ohm at each LED data ${clocked ? 'and clock ' : ''}entry`, status: 'calculated' })
     // One line per link part: each names its own pair, supply range and conductors.
     const linkPartIds = [...new Set(items.map((item) => item.facts.dataLinkPartId).filter((id): id is string => typeof id === 'string'))]
     for (const linkPartId of linkPartIds) {

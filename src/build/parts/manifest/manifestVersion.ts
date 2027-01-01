@@ -1,6 +1,7 @@
 // The manifest format a part must be stamped with.
 //
-// Format 1 is what releases 1.0.0 to 1.0.5 read. Those releases accept some
+// Format 1 is what releases 1.0.0 to 1.0.5 read, format 2 what 1.1.0 and 1.2.0
+// read, and format 3 came with 1.3.0. Earlier releases accept some
 // facts and then ignore them: a part that depends on one would load there and
 // be built wrongly, with no warning. Such a part is stamped with a later
 // format, which every release refuses as "needs a newer app".
@@ -11,6 +12,7 @@
 // the same rules, and `validatePartManifest` refuses a manifest stamped lower
 // than these say, so a mis-stamped part cannot be published.
 
+import { APA102_FAMILY } from '../../../state/output/chipsetOptions'
 import type { PartBlockKey } from './blockSpecs'
 
 /**
@@ -46,6 +48,10 @@ const FORMAT_1_MAX_LED_VOLTS = 12
 
 export function requiredManifestVersion(manifest: Record<string, unknown>): RequiredManifestVersion {
   const led = manifest.ledOutput
+  // First, as the highest format: releases that read format 2 take the part and refuse its Build Diagram.
+  if (isObject(led) && typeof led.chipset === 'string' && APA102_FAMILY.has(led.chipset)) {
+    return { version: 3, reason: `ledOutput.chipset ${led.chipset}: earlier versions do not plan a clock line` }
+  }
   if (isObject(led) && typeof led.supplyVolts === 'number' && led.supplyVolts > FORMAT_1_MAX_LED_VOLTS) {
     return { version: 2, reason: `ledOutput.supplyVolts ${led.supplyVolts}: earlier versions plan 5 V and 12 V rails only` }
   }

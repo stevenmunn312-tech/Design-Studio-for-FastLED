@@ -12,7 +12,7 @@ One hundred and forty-eight parts are published (last published 2026-12-29); the
 `PARTS_BASE_URL = ''`) and no runtime way to set either, so they can never
 download a part. 1.0.5 is the first that can. 1.0.5 reads manifest format 1; it
 installs the format-1 parts and reports the rest as "needs a newer Design
-Studio". 1.1.0 reads format 2.
+Studio". 1.1.0 and 1.2.0 read format 2, and 1.3.0 reads format 3.
 
 ## Manifest formats
 
@@ -27,7 +27,9 @@ an earlier release drops: a rail above 12 V, a new block (`pwmLedLoad`,
 sensor block missing a range format 1 required, a round panel, a differential
 analog sensor, an Echo line at 3.6 V or less, or a default I2C address that is
 not the one a format-1 node starts on. A part that needs none of these stays at
-format 1 and reaches every release that can download. A new part type or chip
+format 1 and reaches every release that can download. Format 3 has one rule: an
+LED product of the APA102 family, whose clock line earlier releases do not plan
+in the Build Diagram. A new part type or chip
 needs no rule: an older release's type registry already refuses it.
 
 ## Host

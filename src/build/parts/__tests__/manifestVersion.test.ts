@@ -36,6 +36,9 @@ describe('the manifest format a part needs', () => {
     [{ motionSensor: { activeLevel: 'high', supplyVolts: 5 } }, 1],
     [{ ledOutput: { form: 'strip', supplyVolts: 12 } }, 1],
     [{ ledOutput: { form: 'strip', supplyVolts: 24 } }, 2],
+    [{ ledOutput: { form: 'strip', chipset: 'SK6822', supplyVolts: 5 } }, 1],
+    [{ ledOutput: { form: 'strip', chipset: 'APA102', supplyVolts: 5 } }, 3],
+    [{ ledOutput: { form: 'strip', chipset: 'HD107HD', supplyVolts: 5 } }, 3],
   ])('%j needs format %i', (manifest, version) => {
     expect(requiredManifestVersion(manifest).version).toBe(version)
   })

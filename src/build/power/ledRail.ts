@@ -1,6 +1,8 @@
+import { APA102_FAMILY } from '../../state/output/chipsetOptions'
+
 /**
  * What an LED output's rail voltage changes in the build, beyond the current
- * it draws (`ledFullWhiteDraw`): which one-wire chipsets the Build Diagram
+ * it draws (`ledFullWhiteDraw`): which chipsets the Build Diagram
  * plans, the extra wire a WS2815 needs, and the capacitor rated for the rail.
  *
  * Import-free apart from the chipset voltage rule, so the manifest, the
@@ -25,7 +27,18 @@ export const PLANNED_ONE_WIRE_CHIPSETS: ReadonlySet<string> = new Set([
   'WS2818',
   'UCS1903B',
   'UCS2903',
+  'SK6822',
+  'APA106',
 ])
+
+/**
+ * Whether the Build Diagram plans an LED output of this chipset: the one-wire
+ * ones above, and the 5 V APA102 family, whose clock line is wired as its data
+ * line is (`ledLines`). WS2801 and HD108 wiring is not reviewed.
+ */
+export function ledChipsetPlanned(chipset: string): boolean {
+  return PLANNED_ONE_WIRE_CHIPSETS.has(chipset) || APA102_FAMILY.has(chipset)
+}
 
 /**
  * The rails a chipset's strips are sold for, the usual one first. A WS2811 IC

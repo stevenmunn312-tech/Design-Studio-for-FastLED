@@ -13,7 +13,7 @@ import {
 } from '../state/nodeLibrary'
 import { boardByFqbn } from '../state/upload/uploadStore'
 import { controllerSettings, ledSupplyVolts } from './controllerSettings'
-import { PLANNED_ONE_WIRE_CHIPSETS, backupDataInput } from './power/ledRail'
+import { PLANNED_ONE_WIRE_CHIPSETS, backupDataInput, ledChipsetPlanned } from './power/ledRail'
 import { sharedSupplyInfo } from './power/sharedSupply'
 import { targetFamilyFromFqbn, type BuildTargetFamily } from './buildProfile'
 import {
@@ -293,8 +293,8 @@ const BUILD_DIAGRAM_SUPPORTED_NODE_TYPES = new Set([
 
 /**
  * The Stereo VU Meter's reviewed wiring is a pair of 5 V rails; its 12 V
- * equivalents are not planned. LED outputs take every chipset in
- * `PLANNED_ONE_WIRE_CHIPSETS`, 12 V included.
+ * equivalents are not planned. LED outputs take every chipset
+ * `ledChipsetPlanned` names, 12 V included.
  */
 const STEREO_VU_ONE_WIRE_CHIPSETS = new Set(
   // No backup data line either: the meter's two runs draw no BI tie.
@@ -798,7 +798,7 @@ function buildMatrixOutputItem(node: StudioNode, ordinal: number, count: number,
   const pixelCount = outputLedTotal(props)
   const chipset = String(props.chipset ?? 'WS2812B')
   const extender = dataLinkSpec(props)
-  const chipsetReasons = PLANNED_ONE_WIRE_CHIPSETS.has(chipset)
+  const chipsetReasons = ledChipsetPlanned(chipset)
     ? []
     : [`${chipset} needs a dedicated Build Diagram signal and power profile before physical wiring can be generated.`]
   const product = ledProductOf(props)
@@ -828,7 +828,7 @@ function buildMatrixOutputItem(node: StudioNode, ordinal: number, count: number,
       + (extender ? ' · differential link' : ''),
     sourceNodeId: node.id,
     sourceNodeType: node.data.nodeType,
-    supported: PLANNED_ONE_WIRE_CHIPSETS.has(chipset) && unknownAccessories.length === 0,
+    supported: ledChipsetPlanned(chipset) && unknownAccessories.length === 0,
     pins: pinUses,
     facts: {
       width,
@@ -1257,14 +1257,33 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
   // board whose own 5 V buffers carry every LED output (a QuinLED Dig-Uno, a Sparkle
   // Motion): fitting a 74AHCT125 behind them adds a chip that does nothing. With one output
   // off those pads the board keeps the chip for all of them, which is redundant on the
-  // buffered ones but never wrong, and keeps one channel per output on the diagram.
+  // buffered ones but never wrong, and keeps one channel per line on the diagram.
   const shiftedOutputs = physicalBoard?.levelShiftedOutputs ?? []
   const ledPins = (node: StudioNode) => (pinUsesByNodeId.get(node.id) ?? []).map((use) => use.pin)
-  const boardBuffersEveryOutput = boardNeedsLevelShifter(logicVolts) && matrixOutputs.length > 0
-    && matrixOutputs.every((node) => !outputNeedsLevelShifter(logicVolts, ledPins(node), shiftedOutputs))
+  const ledNodes = nodes.filter((node) => node.data.nodeType === 'MatrixOutput' || node.data.nodeType === 'StereoVuMeter')
+  const boardBuffersEveryOutput = boardNeedsLevelShifter(logicVolts) && ledNodes.length > 0
+    && ledNodes.every((node) => !outputNeedsLevelShifter(logicVolts, ledPins(node), shiftedOutputs))
   const levelShifterPartId = boardNeedsLevelShifter(logicVolts) && !boardBuffersEveryOutput
     ? levelShifterPartIdFor(nodes.find((node) => node.data.nodeType === 'Board')?.data.properties as Record<string, unknown> | undefined)
     : null
+  /** Every LED output's item, the Stereo VU Meter's rails included, says how its lines reach 5 V logic. */
+  const withDataLine = (item: HardwareManifestItem): HardwareManifestItem => {
+    if (levelShifterPartId === null) {
+      return { ...item, facts: { ...item.facts, dataLine: boardBuffersEveryOutput
+        ? '5 V logic from the board’s own level-shifted output, no level shifter'
+        : '5 V logic from the controller pin, no level shifter' } }
+    }
+    const withShifter = { ...item, facts: { ...item.facts, levelShifterPartId } }
+    if (levelShifterSpec(levelShifterPartId)) return withShifter
+    // The Board names a level shifter this version lacks: the chip is not
+    // drawn as nothing, the output is held with the reason.
+    return {
+      ...withShifter,
+      supported: false,
+      reasons: [...(item.reasons ?? []), unknownAccessoryReason('levelShifterPartId', levelShifterPartId)],
+      facts: { ...withShifter.facts, unknownParts: [...(Array.isArray(item.facts.unknownParts) ? item.facts.unknownParts : []), unknownAccessoryReason('levelShifterPartId', levelShifterPartId)] },
+    }
+  }
   const items = hardwareNodes.map((node) => {
     const pins = pinUsesByNodeId.get(node.id) ?? []
     if (!BUILD_DIAGRAM_SUPPORTED_NODE_TYPES.has(node.data.nodeType) && node.data.nodeType !== 'MatrixOutput') {
@@ -1280,25 +1299,9 @@ export function buildHardwareManifest(nodes: StudioNode[], edges: StudioEdge[], 
           capMaPerLed == null
             ? null
             : Math.round(capMaPerLed * outputLedTotal(node.data.properties as Record<string, unknown>)),
-        ).map((item): HardwareManifestItem => {
-          if (levelShifterPartId === null) {
-            return { ...item, facts: { ...item.facts, dataLine: boardBuffersEveryOutput
-              ? '5 V logic from the board’s own level-shifted output, no level shifter'
-              : '5 V logic from the controller pin, no level shifter' } }
-          }
-          const withShifter = { ...item, facts: { ...item.facts, levelShifterPartId } }
-          if (levelShifterSpec(levelShifterPartId)) return withShifter
-          // The Board names a level shifter this version lacks: the chip is not
-          // drawn as nothing, the output is held with the reason.
-          return {
-            ...withShifter,
-            supported: false,
-            reasons: [...(item.reasons ?? []), unknownAccessoryReason('levelShifterPartId', levelShifterPartId)],
-            facts: { ...withShifter.facts, unknownParts: [...(Array.isArray(item.facts.unknownParts) ? item.facts.unknownParts : []), unknownAccessoryReason('levelShifterPartId', levelShifterPartId)] },
-          }
-        })
+        ).map(withDataLine)
       case 'StereoVuMeter':
-        return buildStereoVuMeterItems(node, pins, capMaPerLed)
+        return buildStereoVuMeterItems(node, pins, capMaPerLed).map(withDataLine)
       case 'MicInput':
         return buildPeripheralItem(
           node,

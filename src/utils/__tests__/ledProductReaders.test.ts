@@ -8,6 +8,7 @@ import { ledLoads } from '../../build/power/powerCap'
 import { buildHardwareManifest } from '../../build/hardwareManifest'
 import { generateCpp } from '../../codegen/cppGenerator'
 import { PART_CATALOGUE, registerParts, resetRegisteredPartsForTests, ringDiameterMm } from '../../build/parts/partCatalogue'
+import { requiredManifestVersion } from '../../build/parts/manifest/manifestVersion'
 import type { PartManifest } from '../../build/parts/manifest/partManifest'
 import { unresolvedPartSummaries } from '../../build/parts/partResolution'
 import type { StudioNode } from '../../state/graphStore'
@@ -35,6 +36,7 @@ function customCopy(partId: string, fresh: string, change: (ledOutput: Record<st
   const copy = JSON.parse(JSON.stringify(PART_CATALOGUE_DATA[partId])) as PartManifest & { ledOutput: Record<string, unknown> }
   copy.partId = fresh
   change(copy.ledOutput)
+  copy.manifestVersion = requiredManifestVersion(copy as unknown as Record<string, unknown>).version
   return copy
 }
 

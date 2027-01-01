@@ -117,7 +117,8 @@ LIBRARY_OVERLAYS_DIR = REPO / "src" / "build" / "parts" / "library"
 VOCABULARY_TS = REPO / "src" / "build" / "parts" / "manifest" / "vocabulary.ts"
 PART_TYPES_TS = REPO / "src" / "build" / "parts" / "partTypes.ts"
 
-# Format 1 is what releases 1.0.0 to 1.0.5 read. A part that depends on a fact those
+# Format 1 is what releases 1.0.0 to 1.0.5 read, format 2 what 1.1.0 and 1.2.0 read, and
+# format 3 came with 1.3.0. A part that depends on a fact those
 # releases ignore is stamped with a later format, which they refuse as "needs a newer
 # app". The rules mirror src/build/parts/manifest/manifestVersion.ts, whose validator
 # refuses a manifest stamped lower than they say.
@@ -132,11 +133,15 @@ FORMAT_1_NODE_ADDRESS = {
 }
 ECHO_DIVIDER_ABOVE_V = 3.6
 FORMAT_1_MAX_LED_VOLTS = 12
+# `APA102_FAMILY` in src/state/output/chipsetOptions.ts: releases before format 3 plan no clock line.
+FORMAT_3_CHIPSETS = {"APA102", "APA102HD", "SK9822", "SK9822HD", "HD107", "HD107HD"}
 
 
 def required_manifest_version(manifest: dict) -> int:
     """The lowest manifest format whose readers honour every fact `manifest` depends on."""
     led = manifest.get("ledOutput")
+    if isinstance(led, dict) and led.get("chipset") in FORMAT_3_CHIPSETS:
+        return 3
     if isinstance(led, dict) and isinstance(led.get("supplyVolts"), (int, float)) and led["supplyVolts"] > FORMAT_1_MAX_LED_VOLTS:
         return 2
     environment = manifest.get("environmentSensor")

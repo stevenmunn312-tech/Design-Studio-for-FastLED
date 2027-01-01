@@ -57,6 +57,7 @@ import {
   powerZoneBands,
   batteryBand,
   providerLinks,
+  type ItemLayout,
   type ProviderLink,
 } from './physicalDiagramLayout'
 import {
@@ -77,6 +78,7 @@ import {
   controllerTopBandY,
   assignControlCorridors,
   routeFromController,
+  outputClockTerminalY,
   outputDataTerminalY,
   routeToLevelShifterInput,
   routeFromLevelShifterOutput,
@@ -88,6 +90,7 @@ import {
 } from './wireRouting'
 import { withWireJumps } from './wireJumps'
 import { splitButtonRows } from './buttonRows'
+import { ledLines, type LedLine } from '../../build/ledLines'
 
 interface PhysicalAssemblyDiagramProps {
   boardProfile: PhysicalBoardProfile
@@ -105,6 +108,11 @@ interface PhysicalAssemblyDiagramProps {
    * out, so a printed zone keeps the coordinates the on-screen sheet gave it.
    */
   crop?: { y: number; height: number }
+}
+
+/** Where an LED line meets its output's card. */
+function lineTerminalY({ kind, layout }: { kind: LedLine['kind']; layout: ItemLayout }) {
+  return kind === 'clock' ? outputClockTerminalY(layout) : outputDataTerminalY(layout)
 }
 
 const ALL_LAYERS: BuildSectionLayers = { signalWires: true, levelShifter: true, powerDistribution: true }
@@ -157,6 +165,10 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
   const shifter = levelShifterForItems(items)
   const peripheralLayouts = layouts.filter((layout) => layout.item.kind !== 'matrix-output' && !POWER_PATH_KINDS.has(layout.item.kind))
   const outputConnections = connections.filter((connection) => outputLayouts.some((layout) => layout.item.id === connection.itemId))
+  // Each output's data line, then its clock line when it is clocked: one shifter channel and one resistor each.
+  const lines = ledLines(outputLayouts.map((layout) => layout.item)).map((line) => ({ ...line, layout: outputLayouts[line.outputIndex] }))
+  const lineConnection = (line: LedLine | undefined) =>
+    line?.pin && outputConnections.find((entry) => entry.id === `${line.item.id}:${line.pin!.propertyKey}`)
   const controllerConnections = [...outputConnections, ...connections.filter((connection) => !outputConnections.includes(connection))]
   const controller3v3 = controllerPowerPoint('3v3', boardProfile)
   const controllerGround = controllerPowerPoint('ground', boardProfile)
@@ -295,8 +307,9 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
       </g>
 
       <g className={styles.physicalWires}>
-        {layers.signalWires && outputLayouts.map((layout, index) => {
-          const connection = outputConnections.find((entry) => entry.itemId === layout.item.id)
+        {layers.signalWires && lines.map((line, index) => {
+          const { layout, kind, pad } = line
+          const connection = lineConnection(line)
           if (!connection) return null
           const controllerIndex = controllerConnections.indexOf(connection)
           const controllerPoint = controllerConnectionPoint(connection, controllerIndex, controllerConnections.length, boardProfile)
@@ -307,29 +320,29 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
           const signalTip = `${connection.pinLabel} · ${connection.useLabel}`
           const shifterName = `Level shifter ${shifter ? Math.floor(index / shifter.channels) + 1 : 1}`
           const channelPads = shifter?.spec.channelPads[index % shifter.channels]
-          // A 5 V-logic board drives the data itself: pin, 330 Ω resistor, DIN.
+          const lineKey = `${layout.item.id}-${kind}`
+          const terminalY = lineTerminalY(line)
+          // A 5 V-logic board drives the line itself: pin, 330 Ω resistor, DIN.
           if (layers.levelShifter && outputDataDirect(layout.item)) {
             const resistorX = dataResistorX(layout.x)
-            const terminalY = outputDataTerminalY(layout)
-            return <g key={layout.item.id}>
-              <HoverWire tip={`${signalTip} · 5 V data to 330Ω resistor`} data-wire={`${layout.item.id}-data-in`} data-signal-role={presentation.role} d={routeFromController(controllerPoint, resistorX, terminalY, rightLaneSlot(connection, controllerIndex), leftLaneSlot(connection, controllerIndex), leftLaneSlots.size, detourBaseY, topBandY)} className={wireClass} style={wireStyle} />
-              <HoverWire tip={`330Ω resistor · ${layout.item.title} DIN`} data-wire={`${layout.item.id}-led-data`} data-signal-role={presentation.role} d={`M${resistorX + DATA_RESISTOR_WIDTH} ${terminalY}H${layout.x}`} className={wireClass} style={wireStyle} />
+            return <g key={lineKey}>
+              <HoverWire tip={`${signalTip} · 5 V ${kind} to 330Ω resistor`} data-wire={`${lineKey}-in`} data-signal-role={presentation.role} d={routeFromController(controllerPoint, resistorX, terminalY, rightLaneSlot(connection, controllerIndex), leftLaneSlot(connection, controllerIndex), leftLaneSlots.size, detourBaseY, topBandY)} className={wireClass} style={wireStyle} />
+              <HoverWire tip={`330Ω resistor · ${layout.item.title} ${pad}`} data-wire={`${layout.item.id}-led-${kind}`} data-signal-role={presentation.role} d={`M${resistorX + DATA_RESISTOR_WIDTH} ${terminalY}H${layout.x}`} className={wireClass} style={wireStyle} />
             </g>
           }
           // Without the shifter layer there is nothing to route through, so the
           // data run goes straight from the controller pin to the panel.
           if (!layers.levelShifter || !shifter || !channelPads) {
-            return <HoverWire key={layout.item.id} tip={signalTip} data-wire={`${layout.item.id}-data-in`} data-signal-role={presentation.role} d={routeFromController(controllerPoint, layout.x, outputDataTerminalY(layout), rightLaneSlot(connection, controllerIndex), leftLaneSlot(connection, controllerIndex), leftLaneSlots.size, detourBaseY, topBandY)} className={wireClass} style={wireStyle} />
+            return <HoverWire key={lineKey} tip={signalTip} data-wire={`${lineKey}-in`} data-signal-role={presentation.role} d={routeFromController(controllerPoint, layout.x, terminalY, rightLaneSlot(connection, controllerIndex), leftLaneSlot(connection, controllerIndex), leftLaneSlots.size, detourBaseY, topBandY)} className={wireClass} style={wireStyle} />
           }
           const inputPoint = levelShifterTerminalPoint(shifter, index, 'a')
           const outputPoint = levelShifterTerminalPoint(shifter, index, 'y')
           const resistorX = dataResistorX(layout.x)
-          const terminalY = outputDataTerminalY(layout)
-          return <g key={layout.item.id}>
-            <HoverWire tip={`${signalTip} · to ${shifterName} ${channelPads.in}`} data-wire={`${layout.item.id}-data-in`} data-signal-role={presentation.role} d={routeFromController(controllerPoint, 390, inputPoint.y, rightLaneSlot(connection, controllerIndex), leftLaneSlot(connection, controllerIndex), leftLaneSlots.size, detourBaseY, topBandY)} className={wireClass} style={wireStyle} />
-            <HoverWire tip={`${signalTip} · ${shifterName} ${channelPads.in}`} data-wire={`${layout.item.id}-level-shifter-input`} data-signal-role={presentation.role} d={routeToLevelShifterInput(shifter, index, inputPoint)} className={wireClass} style={wireStyle} />
-            <HoverWire tip={`${shifterName} ${channelPads.out} · 5 V data to 330Ω resistor`} data-wire={`${layout.item.id}-conditioned-data`} data-signal-role={presentation.role} d={routeFromLevelShifterOutput(shifter, index, outputPoint, resistorX, terminalY, outputLayouts.length)} className={wireClass} style={wireStyle} />
-            <HoverWire tip={`330Ω resistor · ${layout.item.title} DIN`} data-wire={`${layout.item.id}-led-data`} data-signal-role={presentation.role} d={`M${resistorX + DATA_RESISTOR_WIDTH} ${terminalY}H${layout.x}`} className={wireClass} style={wireStyle} />
+          return <g key={lineKey}>
+            <HoverWire tip={`${signalTip} · to ${shifterName} ${channelPads.in}`} data-wire={`${lineKey}-in`} data-signal-role={presentation.role} d={routeFromController(controllerPoint, 390, inputPoint.y, rightLaneSlot(connection, controllerIndex), leftLaneSlot(connection, controllerIndex), leftLaneSlots.size, detourBaseY, topBandY)} className={wireClass} style={wireStyle} />
+            <HoverWire tip={`${signalTip} · ${shifterName} ${channelPads.in}`} data-wire={`${layout.item.id}-${kind === 'clock' ? 'clock-' : ''}level-shifter-input`} data-signal-role={presentation.role} d={routeToLevelShifterInput(shifter, index, inputPoint)} className={wireClass} style={wireStyle} />
+            <HoverWire tip={`${shifterName} ${channelPads.out} · 5 V ${kind} to 330Ω resistor`} data-wire={`${layout.item.id}-conditioned-${kind}`} data-signal-role={presentation.role} d={routeFromLevelShifterOutput(shifter, index, outputPoint, resistorX, terminalY, lines.length)} className={wireClass} style={wireStyle} />
+            <HoverWire tip={`330Ω resistor · ${layout.item.title} ${pad}`} data-wire={`${layout.item.id}-led-${kind}`} data-signal-role={presentation.role} d={`M${resistorX + DATA_RESISTOR_WIDTH} ${terminalY}H${layout.x}`} className={wireClass} style={wireStyle} />
           </g>
         })}
         {peripheralLayouts.map((layout) => {
@@ -526,8 +539,8 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
             style={active ? { stroke: color } : undefined}
           />
         })}
-        {layers.levelShifter && shifter && Array.from({ length: levelShifterChipCount(outputLayouts.length, shifter) }, (_, chipIndex) => {
-          const usedChannels = Math.min(shifter.channels, outputLayouts.length - (chipIndex * shifter.channels))
+        {layers.levelShifter && shifter && Array.from({ length: levelShifterChipCount(lines.length, shifter) }, (_, chipIndex) => {
+          const usedChannels = Math.min(shifter.channels, lines.length - (chipIndex * shifter.channels))
           const vccPoint = levelShifterSupplyPoint(shifter, chipIndex, 'vcc')
           const groundPoint = levelShifterSupplyPoint(shifter, chipIndex, 'gnd')
           return <g key={`level-shifter-wires-${chipIndex}`}>
@@ -578,8 +591,8 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
       </g>
 
       {layers.levelShifter && (shifter || outputLayouts.some((layout) => outputDataDirect(layout.item))) && outputLayouts.length > 0 && <g filter={shadowFilter}>
-        {outputLayouts.map((layout) => (
-          <g key={`${layout.item.id}-resistor`} data-data-resistor-for={layout.item.id} transform={`translate(${dataResistorX(layout.x)} ${outputDataTerminalY(layout) - (DATA_RESISTOR_HEIGHT / 2)})`}>
+        {lines.map((line) => (
+          <g key={`${line.item.id}-${line.kind}-resistor`} {...{ [`data-${line.kind}-resistor-for`]: line.item.id }} transform={`translate(${dataResistorX(line.layout.x)} ${lineTerminalY(line) - (DATA_RESISTOR_HEIGHT / 2)})`}>
             {/* On the incoming data wire, clear of the strip's GND stub label that
                 sits above the resistor at the LED terminals. */}
             <text x={-6} y={(DATA_RESISTOR_HEIGHT / 2) - 5} textAnchor="end" className={styles.physicalComponentLabel} style={{ fontSize: 12 }}>330Ω</text>
@@ -595,9 +608,9 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
             />
           </g>
         ))}
-        {shifter && Array.from({ length: levelShifterChipCount(outputLayouts.length, shifter) }, (_, chipIndex) => {
+        {shifter && Array.from({ length: levelShifterChipCount(lines.length, shifter) }, (_, chipIndex) => {
           const chipY = levelShifterChipY(shifter, chipIndex * shifter.channels)
-          const usedChannels = Math.min(shifter.channels, outputLayouts.length - (chipIndex * shifter.channels))
+          const usedChannels = Math.min(shifter.channels, lines.length - (chipIndex * shifter.channels))
           const vccPoint = levelShifterSupplyPoint(shifter, chipIndex, 'vcc')
           const groundPoint = levelShifterSupplyPoint(shifter, chipIndex, 'gnd')
           const shifterRender = partRenderSrc(shifter.partId)
@@ -632,15 +645,15 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
               </g>
             })}
             {Array.from({ length: shifter.channels }, (_, channelIndex) => {
-              const outputIndex = (chipIndex * shifter.channels) + channelIndex
-              const inputPoint = levelShifterTerminalPoint(shifter, outputIndex, 'a')
-              const outputPoint = levelShifterTerminalPoint(shifter, outputIndex, 'y')
-              const oePoint = levelShifterTerminalPoint(shifter, outputIndex, 'oe')
+              const lineIndex = (chipIndex * shifter.channels) + channelIndex
+              const inputPoint = levelShifterTerminalPoint(shifter, lineIndex, 'a')
+              const outputPoint = levelShifterTerminalPoint(shifter, lineIndex, 'y')
+              const oePoint = levelShifterTerminalPoint(shifter, lineIndex, 'oe')
               const channelPads = shifter.spec.channelPads[channelIndex]
-              const outputLayout = outputLayouts[outputIndex]
-              const connection = outputLayout && outputConnections.find((entry) => entry.itemId === outputLayout.item.id)
+              const line = lines[lineIndex]
+              const connection = lineConnection(line)
               const presentation = connection && signalPresentation(connection)
-              const active = selectedItemId === 'controller' || isSelected(outputLayout?.item.id)
+              const active = selectedItemId === 'controller' || isSelected(line?.item.id)
               const signalLeadClass = active ? styles.signalWire : styles.dimWire
               const signalLeadStyle = active && presentation ? { stroke: presentation.color } : undefined
               const terminal = (point: LevelShifterTerminalPoint, label: string) => {
@@ -725,7 +738,7 @@ export default function PhysicalAssemblyDiagram({ boardProfile, items: manifestI
             header strip carries only the terminals that sheet actually uses. */}
         <ControllerGraphic boardProfile={boardProfile} connections={layers.signalWires ? controllerConnections : []} selected={selectedItemId === 'controller'} />
       </g>
-      {outputLayouts.map((layout) => <g key={layout.item.id} role="button" tabIndex={0} aria-label={`Select ${layout.item.title}`} onClick={() => onSelectItem(layout.item.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onSelectItem(layout.item.id) }} className={styles.physicalClickable}><OutputGraphic layout={layout} connection={outputConnections.find((entry) => entry.itemId === layout.item.id)} selected={isSelected(layout.item.id)} plan={plan.outputs.find((entry) => entry.itemId === layout.item.id)} powerPlanBelow={showPowerDistribution} /></g>)}
+      {outputLayouts.map((layout) => <g key={layout.item.id} role="button" tabIndex={0} aria-label={`Select ${layout.item.title}`} onClick={() => onSelectItem(layout.item.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onSelectItem(layout.item.id) }} className={styles.physicalClickable}><OutputGraphic layout={layout} connection={lineConnection(lines.find((line) => line.layout === layout && line.kind === 'data'))} clockConnection={lineConnection(lines.find((line) => line.layout === layout && line.kind === 'clock'))} selected={isSelected(layout.item.id)} plan={plan.outputs.find((entry) => entry.itemId === layout.item.id)} powerPlanBelow={showPowerDistribution} /></g>)}
       {peripheralLayouts.map((layout) => <g key={layout.item.id} role="button" tabIndex={0} aria-label={`Select ${layout.item.title}`} onClick={() => onSelectItem(layout.item.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onSelectItem(layout.item.id) }} className={styles.physicalClickable}><InputGraphic layout={layout} connections={connections.filter((connection) => connection.itemId === layout.item.id)} selected={isSelected(layout.item.id)} /></g>)}
 
       {layers.signalWires && peripheralLayouts.map((target) => {

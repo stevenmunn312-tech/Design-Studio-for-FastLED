@@ -41,6 +41,8 @@ export const SIGNAL_ROLE_COLORS = {
   ws: '#df811c',
   dout: '#a33db8',
   sck: '#176fd1',
+  // A clocked LED strip's clock. Outside EXCLUSIVE_SIGNAL_COLORS, so it never matches the data wire beside it.
+  'led-clock': '#64748b',
   mosi: '#c23b9d',
   miso: '#0f8b8d',
   cs: '#df811c',
@@ -87,7 +89,8 @@ export function signalPresentation(connection: PhysicalDiagramConnection): Signa
 
   if (key.includes('mosi') || key === 'dinpin') return { role: 'mosi', color: SIGNAL_ROLE_COLORS.mosi }
   if (key.includes('miso')) return { role: 'miso', color: SIGNAL_ROLE_COLORS.miso }
-  if (key.includes('sck') || key === 'clkpin' || key === 'clockpin') return { role: 'sck', color: SIGNAL_ROLE_COLORS.sck }
+  if (key.includes('sck') || key === 'clkpin') return { role: 'sck', color: SIGNAL_ROLE_COLORS.sck }
+  if (key.endsWith('clockpin')) return { role: 'led-clock', color: SIGNAL_ROLE_COLORS['led-clock'] }
   if (key.includes('cs')) return { role: 'cs', color: SIGNAL_ROLE_COLORS.cs }
   if (key === 'dcpin') return { role: 'dc', color: SIGNAL_ROLE_COLORS.dc }
   if (key.includes('reset')) return { role: 'reset', color: SIGNAL_ROLE_COLORS.reset }

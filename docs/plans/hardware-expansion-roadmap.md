@@ -67,12 +67,12 @@ means a part manifest and importer render, publishable without an app release.
 
 | Hardware | Work | Why |
 | --- | --- | --- |
-| APA102 / SK9822 5 V strips, 60 and 144 LEDs/m | Data only, once a stamped product shows a clock pin through the Build Diagram | The second FastLED family. `APA102`, `SK9822` and `HD107` (each with its HD controller) are in `CHIPSET_OPTIONS` and `ledHardwareCpp.ts` emits the clock pin, but no product uses it. |
+| APA102 / SK9822 5 V strips, 60 and 144 LEDs/m | Data only | The second FastLED family. The sketch drives `APA102`, `SK9822` and `HD107` (each with its HD controller) and the Build Diagram plans them, but no product uses them. Such a part is manifest format 3. |
 | QuinLED Dig-Next-2 | Render, profile, and its microphone as fitted board hardware | ESP32 (8 MB flash, 2 MB PSRAM), two level-shifted outputs, 5-48 V, fused and relayed channels, built-in mic. |
 | Adafruit Sparkle Motion and Mini renders; Sparkle Motion Stick profile and render | Renders for two existing profiles; one new profile | The two profiles draw the generic schematic. The full board's I2S mic and IR receiver are fitted hardware. |
 | Waveshare ESP32-S3-Matrix | Profile, render, an 8x8 LED output and QMI8658 IMU as fitted board hardware | Needs `integratedBoardHardware.ts`, which only covers the CYD panel, to materialise an LED output. |
 | Adafruit Feather RP2040 SCORPIO; Pimoroni Plasma 2040 or 2350 W | Profile and render each; depends on the Pico-family build path | Eight and two level-shifted PIO outputs. |
-| SK6822 / APA106 (through-hole), other closed-list chipsets | Code: `CHIPSET_OPTIONS` entries, then product parts | Each has a FastLED controller class. |
+| SK6822 / APA106 (through-hole) | Data only | Both chipsets are in `CHIPSET_OPTIONS`; no product uses them. |
 | QuinLED Dig-Octa Brainboard-32-8L | Profile, render, Ethernet as a board fact | Eight outputs, Ethernet and micro-SD. Larger job: after Dig-Next-2. |
 | Digital and analog sensor parts, native-touch electrode, DMX fixture parts, expander and ADC modules | Data only | The types exist; the library has no part for several of them. Each needs a source-checked part and, where it has a body, assets. |
 | Parts for generic button, pot and encoder modules | Manifests replacing hard-coded pictures | See [parts library open work](../design/parts-library.md#open-work). |
@@ -87,9 +87,8 @@ hardware; being on it is not a promise to build it.
 | Hardware | What the app lacks |
 | --- | --- |
 | **LEDs** | |
-| APA102, SK9822, HD107 strips | The sketch drives them, but the Build Diagram does not plan clocked strips (`PLANNED_ONE_WIRE_CHIPSETS` in `src/build/power/ledRail.ts`). |
+| WS2801 and HD108 strips | The sketch drives them, but their wiring is not reviewed, so the Build Diagram does not plan them (`ledChipsetPlanned` in `src/build/power/ledRail.ts`). |
 | WS2816 and SM16824E strips | Driven by the sketch; their wiring is not reviewed, so the Build Diagram does not plan them. |
-| SK6822, APA106 | A chipset entry. FastLED has a controller class for each. |
 | WS2805 RGBCCT strips | Five channels a pixel; no FastLED class. |
 | GS8208, TM1814, UCS2904, FW1906 | No FastLED support. |
 | UCS7604 | In FastLED master; not checked against the pinned release. |

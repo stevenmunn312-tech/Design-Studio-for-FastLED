@@ -117,8 +117,8 @@ Use one controller data pin per rail, a common ground, and a suitable external
 beside its data pin, so two clocked rails take four GPIOs; the clock pins are
 only read, reserved and shown on the bench when the chipset needs them. Ground
 must be shared by the controller, audio ADC, LED supply, and both strings. Do
-not power either string from the controller's USB or 3.3 V pin. Put a data
-resistor near each controller output and use a logic-level shifter when the
+not power either string from the controller's USB or 3.3 V pin. Put a 330 ohm
+resistor in each data and clock line and use a logic-level shifter when the
 LED voltage and cable length require it. Follow Build Diagram power-injection
 guidance for the combined LED count and physical run.
 

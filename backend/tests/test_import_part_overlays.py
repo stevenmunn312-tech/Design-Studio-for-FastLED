@@ -345,6 +345,7 @@ def test_an_ledoutput_block_names_only_known_keys(importer, vocabulary):
     ({"motionSensor": {"activeLevel": "high", "supplyVolts": 5}}, 1),
     ({"ledOutput": {"form": "strip", "supplyVolts": 12}}, 1),
     ({"ledOutput": {"form": "strip", "supplyVolts": 24}}, 2),
+    ({"ledOutput": {"form": "strip", "chipset": "APA102", "supplyVolts": 5}}, 3),
 ])
 def test_a_part_is_stamped_with_the_format_its_facts_need(importer, manifest, version):
     """Mirrors `requiredManifestVersion` in src/build/parts/manifest/manifestVersion.ts."""

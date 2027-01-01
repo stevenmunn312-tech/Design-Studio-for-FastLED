@@ -50,6 +50,7 @@ import {
   outputIsSingleRow,
   positionedStringPoints,
 } from './physicalDiagramLayout'
+import { outputClockTerminalY } from './wireRouting'
 import { LedPixels } from './ControllerGraphic'
 import { matrixLedIndex, type ChainEntry, type MatrixFirstRun, type MatrixStartCorner } from '../../state/output/xyLayout'
 import {
@@ -433,7 +434,7 @@ function MatrixDataEntry({ item, x, y, color }: { item: HardwareManifestItem; x:
   )
 }
 
-export function OutputGraphic({ layout, connection, selected, plan, powerPlanBelow }: { layout: ItemLayout; connection?: PhysicalDiagramConnection; selected: boolean; plan?: OutputElectricalPlan; powerPlanBelow: boolean }) {
+export function OutputGraphic({ layout, connection, clockConnection, selected, plan, powerPlanBelow }: { layout: ItemLayout; connection?: PhysicalDiagramConnection; clockConnection?: PhysicalDiagramConnection; selected: boolean; plan?: OutputElectricalPlan; powerPlanBelow: boolean }) {
   const { x, y, width, height, item } = layout
   const presentation = connection ? signalPresentation(connection) : { role: 'data', color: '#24963e' }
   const singleRow = outputIsSingleRow(item)
@@ -495,11 +496,14 @@ export function OutputGraphic({ layout, connection, selected, plan, powerPlanBel
           <title>{`${backupData} · backup data input, tied to GND at the strip's first pixel`}</title>
         </g>
       )}
-      {[['DIN', dataOffset]].map(([label, offset]) => (
-        <g key={label} data-terminal={`${item.id}-${String(label).toLowerCase()}`} data-signal-role={presentation.role}>
-          <circle cx={x} cy={y + Number(offset)} r="6" fill="#d9a14a" />
-          <circle cx={x} cy={y + Number(offset)} r={DEFAULT_PAD_HOLE_RADIUS} fill={presentation.color} />
-          <text x={x + 14} y={y + Number(offset) + 4} className={styles.physicalPinLabel}>{label}</text>
+      {[
+        { label: clockConnection ? 'DI' : 'DIN', terminalY: y + dataOffset, signal: presentation },
+        ...(clockConnection ? [{ label: 'CI', terminalY: outputClockTerminalY(layout), signal: signalPresentation(clockConnection) }] : []),
+      ].map(({ label, terminalY, signal }) => (
+        <g key={label} data-terminal={`${item.id}-${label.toLowerCase()}`} data-signal-role={signal.role}>
+          <circle cx={x} cy={terminalY} r="6" fill="#d9a14a" />
+          <circle cx={x} cy={terminalY} r={DEFAULT_PAD_HOLE_RADIUS} fill={signal.color} />
+          <text x={x + 14} y={terminalY + 4} className={styles.physicalPinLabel}>{label}</text>
         </g>
       ))}
       {plan?.operatingCurrentCapMa != null && (

@@ -16,7 +16,7 @@ from `main`; it does not migrate 0.7 saves. The 1.0 releases:
 | `v1.0.4` | 2026-11-28 | First published: Microsoft Store and GitHub release. |
 | `v1.0.5` | 2026-12-01 | First release that downloads parts from the online library. |
 | `v1.1.0` | 2026-12-05 | Opens the library to part types 1.0.5 refuses (buttons, pots, pin providers, 24 V LEDs, DMX output). On the Store and GitHub. |
-| `v1.2.0` | 2026-12-27 | 54 patterns, ESP-NOW Input, bitmap fonts, and fixes for lost work. Not promoted widely: macOS signing waits for 1.3.0. On the Store and GitHub. |
+| `v1.2.0` | 2026-12-27 | 54 patterns, ESP-NOW Input, bitmap fonts, and fixes for lost work. Not promoted widely: macOS signing was not ready. On the Store and GitHub. |
 
 A version tag never moves (decided 2026-12-08). A tag on a broken commit is
 left as it is, and the fix ships as the next patch version. Earlier, a tag

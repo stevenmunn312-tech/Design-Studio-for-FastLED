@@ -64,6 +64,17 @@ Then the [release checklist](docs/release/versioning-and-releases.md#release-che
 
 ## 1.3.0 release
 
+`main` is frozen for 1.3.0 from 2027-01-02: only fixes for faults the release
+checks find go in. It ships without signed macOS packages, as 1.2.0 did. In order:
+
+- [x] Plan clocked LED strips in the Build Diagram, and add SK6822 and APA106.
+- [ ] Full compile matrix on GitHub, both engines, from the frozen commit.
+- [ ] Changelog, version, README, support matrix, third-party notices and Help.
+- [ ] Desktop Packages built and smoke tested before the tag.
+- [ ] Tag `v1.3.0`, publish the release, and submit the same run's MSIX to the Store.
+
+## Release after 1.3.0
+
 - [ ] Apple Developer Program enrolment approved (paid 2026-12-17), secrets
   added, and a macOS-only Desktop Packages run signed, notarized and checked
   ([macOS signing](docs/release/macos-signing.md)); then

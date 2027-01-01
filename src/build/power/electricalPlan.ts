@@ -37,6 +37,7 @@ import {
   type PlanSource,
 } from './planSource'
 import { partById, type PartPowerConverterSpec } from '../parts/partCatalogue'
+import { ledClockPin } from '../ledLines'
 import { ledFullWhiteDraw } from './ledDraw'
 import { backupDataInput, injectionCapacitorFor, railNetLabel } from './ledRail'
 import { resolveLedProduct } from '../../state/output/ledProduct'
@@ -1068,7 +1069,7 @@ export function calculateElectricalPlan(
       // why in its own reasons (a missing pin, an unknown part, a voltage the
       // part cannot take).
       detail: item.kind === 'matrix-output' && !Array.isArray(item.facts.unknownParts)
-        ? `${item.subtitle}. Select a supported one-wire chipset (such as WS2812B, SK6812, WS2811, WS2815 or WS2814) or add a reviewed physical profile before exporting a build reference.`
+        ? `${item.subtitle}. Select a supported chipset (such as WS2812B, SK6812, WS2811, WS2815, WS2814 or APA102) or add a reviewed physical profile before exporting a build reference.`
         : item.reasons?.join(' ') || `${item.subtitle}.`,
     })
   }
@@ -1368,6 +1369,8 @@ export function calculateElectricalPlan(
   const highRailText = highRails.map((volts) => `${volts} V`).join(' or ')
   // A 5 V-logic board has no level shifter: its outputs say so in `dataLine` (hardwareManifest.ts).
   const levelShifted = !outputItems.some((item) => item.facts.dataLine !== undefined)
+  const clockedOutputs = outputItems.filter((item) => ledClockPin(item) !== undefined)
+  const ledLineText = clockedOutputs.length > 0 ? 'LED data line and each LED clock line' : 'LED data route'
   const batteryProtection = batteryResult.battery?.protection
   const batteryOutput = batteryResult.battery?.output
   const batteryProtectedNegative = batteryProtection?.spec.protection
@@ -1406,10 +1409,10 @@ export function calculateElectricalPlan(
       `Set each ${zoneConverters.length > 1 ? converter.module.label : 'converter'} to ${converter.module.spec.outputSetV} V with a meter before connecting LEDs, and keep its perforated case uncovered with airflow.`),
     ...(levelShifted ? [
       'Join controller, microphone, level shifter, supply, and LED grounds at the common distribution ground.',
-      'Use one level-shifter channel and one 330 ohm series resistor for each LED data route.',
+      `Use one level-shifter channel and one 330 ohm series resistor for each ${ledLineText}.`,
     ] : [
       'Join controller, microphone, supply, and LED grounds at the common distribution ground.',
-      "Use one 330 ohm series resistor for each LED data route. The controller's 5 V pins drive the LED data directly, with no level shifter.",
+      `Use one 330 ohm series resistor for each ${ledLineText}. The controller's 5 V pins drive the LED ${clockedOutputs.length > 0 ? 'lines' : 'data'} directly, with no level shifter.`,
     ]),
     ...railVoltages.map((volts) => {
       const capacitor = injectionCapacitorFor(volts)
@@ -1438,6 +1441,11 @@ export function calculateElectricalPlan(
     recommendations.push(
       `${output.title}: provide ${output.recommendedFeedCount} fused power feeds, no more than about ${output.pixelsPerFeed} pixels per feed${ledsPerPixel > 1 ? ` (each pixel is a ${ledsPerPixel}-LED segment drawing ${output.currentPerLedMa} mA at full white)` : ''}.`,
     )
+    if (item && ledClockPin(item)) {
+      recommendations.push(
+        `${output.title}: data goes to DI and clock to CI at the strip's input end; the order of the pads varies between makers, so follow the strip's own print. Run the two wires side by side, short and equal in length. If the far LEDs flicker, lower Data Rate.`,
+      )
+    }
     const backup = backupDataInput(item?.facts.chipset)
     if (backup) {
       recommendations.push(

@@ -19,6 +19,7 @@ import { bomCsv, bomUnitCount, buildBomRows, buildConnectionRows, connectionsCsv
 import { boardPinForUse, boardPinLabelForUse, buildHardwareManifest, type HardwareManifestItem, type HardwarePinUse } from '../../build/hardwareManifest'
 import { fuseBlockAllocations } from '../../build/power/powerDistribution'
 import { injectionCapacitorFor } from '../../build/power/ledRail'
+import { ledLines } from '../../build/ledLines'
 import { partById } from '../../build/parts/partCatalogue'
 import { levelShifterSpec } from '../../state/peripherals/levelShifter'
 import { conductorPhrase } from '../../state/peripherals/pixelDataExtender'
@@ -413,6 +414,7 @@ export default function BuildDiagramWorkspace() {
     }, buildProfile, exactBoard)
   }, [buildProfile, exactBoard, manifest, visiblePrimaryItems])
   const levelShifter = levelShifterSpec(String(outputItems[0]?.facts.levelShifterPartId ?? ''))
+  const outputLines = useMemo(() => ledLines(outputItems), [outputItems])
   const linkCounts = useMemo(() => outputItems.reduce((counts, item) => {
     const partId = item.facts.dataLinkPartId
     return typeof partId === 'string' ? counts.set(partId, (counts.get(partId) ?? 0) + 1) : counts
@@ -430,11 +432,11 @@ export default function BuildDiagramWorkspace() {
     }
     if (outputItems.length > 0) {
       if (levelShifter) {
-        const chips = String(Math.max(1, Math.ceil(outputItems.length / levelShifter.channels)))
+        const chips = String(Math.max(1, Math.ceil(outputLines.length / levelShifter.channels)))
         lines.push({ id: 'level-shifter', quantity: chips, label: `${levelShifter.device} level shifter` })
         lines.push({ id: 'level-shifter-bypass', quantity: chips, label: `${LEVEL_SHIFTER_BYPASS_NAME.replace('uF', 'µF')} across each shifter's supply pins` })
       }
-      lines.push({ id: 'resistors', quantity: String(outputItems.length), label: '330 ohm data resistor' })
+      lines.push({ id: 'resistors', quantity: String(outputLines.length), label: outputLines.length > outputItems.length ? '330 ohm data and clock resistor' : '330 ohm data resistor' })
       const feedCount = electricalPlan.outputs.reduce((sum, output) => sum + output.recommendedFeedCount, 0)
       const fuseRatings = [...new Set(electricalPlan.outputs.flatMap((output) => output.injections.map((injection) => injection.fuse.ratingMa)).filter((value): value is number => !!value))]
       lines.push({ id: 'fuses', quantity: String(feedCount), label: `${fuseRatings.map((rating) => formatCurrentMa(rating)).join(' / ') || 'Rated'} branch fuse` })
@@ -489,7 +491,7 @@ export default function BuildDiagramWorkspace() {
     const conductors = [...new Set(electricalPlan.outputs.map((output) => output.conductor ? `AWG ${output.conductor.awg} / ${output.conductor.crossSectionMm2} mm2 copper` : '').filter(Boolean))]
     if (conductors.length > 0) lines.push({ id: 'wire', quantity: 'As required', label: conductors.join(' / ') })
     return lines
-  }, [electricalPlan.battery, electricalPlan.outputs, electricalPlan.totals, exactBoard, levelShifter, linkCounts, outputItems.length, primaryItems])
+  }, [electricalPlan.battery, electricalPlan.outputs, electricalPlan.totals, exactBoard, levelShifter, linkCounts, outputItems.length, outputLines.length, primaryItems])
   const exportItems = exportMode === 'complete-build' ? primaryItems : visiblePrimaryItems
   const exportItemIds = useMemo(() => new Set(exportItems.map((item) => item.id)), [exportItems])
   const exportConnectionRows = useMemo(

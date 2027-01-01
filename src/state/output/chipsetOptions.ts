@@ -13,6 +13,8 @@ export const CHIPSET_OPTIONS = [
   // FastLED's own controllers, each a literal template name. WS2814 is RGBW: its
   // controller sends four channels itself, with no `.setRgbw()` to add.
   'WS2813', 'WS2814', 'WS2818', 'UCS1903B', 'UCS2903',
+  // Through-hole and 5050 one-wire LEDs; FastLED drives both with one timing.
+  'SK6822', 'APA106',
   'NEOPIXEL', 'APA102', 'APA102HD', 'WS2801', 'HD108',
   // The APA102 family's other parts: SK9822 and HD107, each with an HD
   // (5-bit gamma) controller as APA102HD is to APA102.
