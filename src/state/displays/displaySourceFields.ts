@@ -17,7 +17,7 @@
 // See `DISPLAY_SOURCE_FROM_GRAPH`.
 
 import type { DisplaySignal, DisplaySignalKind } from './displaySignal'
-import type { PatternSelectValue } from '../patterns/patternSelection'
+import { patternNameText, type PatternSelectValue } from '../patterns/patternSelection'
 import { SONG_INFO_PORTS } from '../player/songInfo'
 
 /** The value a widget's `source` holds when it wants a cable instead. */
@@ -195,7 +195,10 @@ export function readDisplaySourceField(
   }
   switch (id) {
     case DISPLAY_SELECTION_SOURCE_FIELD: return selection ?? null
-    case 'patternName': return selection?.names[selection.activeIndex] ?? null
+    case 'patternName': {
+      const name = selection?.names[selection.activeIndex]
+      return name === undefined ? null : patternNameText(name)
+    }
     // Shown to a person, so it counts from one: a panel reading "3 of 12" is
     // the third pattern, not the fourth.
     case 'patternIndex': return selection ? selection.activeIndex + 1 : null

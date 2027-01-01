@@ -213,6 +213,8 @@ share link, migrating it where a shape has changed.
 - A Music Player's or Performance Generator's LED output reports its wired
   **Brightness** and **Enabled** on a phone page, a custom screen and the LED Status
   screen. The board showed the output's own settings while the wires dimmed the LEDs.
+- A very long pattern name ends the same way in the preview and on the board, on a
+  fixed screen, a custom screen and a phone page. The preview cut it in other places.
 - A second show on a board, shown on another board's screen, is refused by name.
   The screen showed the pattern of the show that board does run.
 - A custom screen wired to a show, player or LED output that the sketch does not

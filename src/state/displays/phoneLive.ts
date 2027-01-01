@@ -232,7 +232,7 @@ export function encodePhoneLiveValue({ dataType }: PhoneLiveItem, value: unknown
     case 'color': return isDisplayRgb(value) ? parseInt(rgbToHex(value).slice(1), 16) : null
     case 'patternselect': {
       const pattern = shownPattern(value)
-      return pattern && [liveText(pattern.name), pattern.place, pattern.count]
+      return pattern && [pattern.name, pattern.place, pattern.count]
     }
     case 'float':
     case 'bool': return typeof value === 'boolean' ? Number(value) : typeof value === 'number' ? liveNumber(value) : null

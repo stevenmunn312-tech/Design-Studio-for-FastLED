@@ -114,7 +114,7 @@ export const PHONE_LIVE_VECTORS: readonly PhoneLiveVector[] = [
   row('Pattern Browser', 'last, by its id', { showOrdinal: true }, { ...names, activeIndex: 2 }, ['c', 3, 3], 'c\n3 of 3'),
   row('Pattern Browser', 'position hidden', { showOrdinal: false }, { ...names, activeIndex: 1 }, ['Ocean', 2, 3], 'Ocean'),
   row('Pattern Browser', 'a long name', { showOrdinal: false },
-    { ids: ['a'], names: [`${LONG}😀`], activeIndex: 0, count: 1 }, [LONG, 1, 1], LONG),
+    { ids: ['a'], names: [`${LONG}😀`], activeIndex: 0, count: 1 }, [`${LONG.slice(0, 60)}...`, 1, 1], `${LONG.slice(0, 60)}...`),
   row('Pattern Browser', 'no patterns', { showOrdinal: true }, { ids: [], names: [], activeIndex: -1, count: 0 }, null, 'No patterns\n0 of 0'),
   row('Pattern Browser', 'missing', { showOrdinal: true }, null, null, 'No patterns\n0 of 0'),
 

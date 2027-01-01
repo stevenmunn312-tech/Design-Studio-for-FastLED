@@ -20,7 +20,8 @@
 import {
   THUMBNAIL_W, THUMBNAIL_H, THUMBNAIL_BYTES, type PatternThumbnail,
 } from '../../state/patterns/patternThumbnail'
-import { cppStringLiteral, displayString, DISPLAY_TEXT_BUFFER_BYTES } from '../../state/displays/displayText'
+import { cppStringLiteral, DISPLAY_TEXT_BUFFER_BYTES } from '../../state/displays/displayText'
+import { patternNameText } from '../../state/patterns/patternSelection'
 
 /**
  * Identifier-safe stem so several collections cannot collide in one sketch.
@@ -68,7 +69,7 @@ static void _patName_${s}_read(char *dst, size_t dstSize, uint16_t index) {
   (void)index;
   if (dstSize) dst[0] = 0;
 }` : `${names.map((name, i) =>
-  `static const char _patName_${s}_${i}[] PROGMEM = ${cppStringLiteral(displayString(name))};`).join('\n')}
+  `static const char _patName_${s}_${i}[] PROGMEM = ${cppStringLiteral(patternNameText(name))};`).join('\n')}
 static const char *const _patNames_${s}[PATTERN_NAME_COUNT_${s}] PROGMEM = {
 ${names.map((_, i) => `  _patName_${s}_${i},`).join('\n')}
 };

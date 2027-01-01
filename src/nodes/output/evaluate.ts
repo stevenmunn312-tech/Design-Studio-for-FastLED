@@ -64,6 +64,7 @@ import {
   renderTransportDisplay,
 } from '../../state/displays/transportDisplay'
 import { asTftRotation, tftLine } from '../../state/displays/tftSurface'
+import { patternNameText } from '../../state/patterns/patternSelection'
 import { displayHasTouch, partById } from '../../build/parts/partCatalogue'
 import {
   POWER_SWITCH_RGB_SIGNAL_PORTS, powerSwitchChannels, powerSwitchDims, powerSwitchGate, powerSwitchLoad, powerSwitchRgb,
@@ -436,7 +437,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       }
     } else if (layout === 'Show Status') {
       const selection = signal.kind === 'slideshow' ? signal.selection : null
-      const patternName = tftLine(selection?.names[selection.activeIndex] ?? '')
+      const patternName = patternNameText(selection?.names[selection.activeIndex] ?? '')
       payload = {
         layout: 'Show Status',
         data: {
@@ -473,7 +474,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       const song = signal.kind === 'player' ? signal.song : null
       const selection = signal.kind === 'player' ? signal.selection : null
       const title = tftLine(song?.title ?? '')
-      const patternName = tftLine(selection?.names[selection.activeIndex] ?? '')
+      const patternName = patternNameText(selection?.names[selection.activeIndex] ?? '')
       payload = {
         layout: 'Fixed Transport',
         data: {
@@ -492,7 +493,7 @@ export const OUTPUT_EVALUATORS: NodeEvaluators = {
       const selection = signal.kind === 'player' ? signal.selection : null
       const title = tftLine(song?.title ?? '')
       const artist = tftLine(song?.artist ?? '')
-      const patternName = tftLine(selection?.names[selection.activeIndex] ?? '')
+      const patternName = patternNameText(selection?.names[selection.activeIndex] ?? '')
       payload = {
         layout: 'Now Playing',
         data: {

@@ -16,6 +16,8 @@
 // from a store, so the same rules can be tested without a graph and reused by a
 // generator.
 
+import { displayString } from '../displays/displayText'
+
 /**
  * Quadrature counts per detent on a typical KY-040.
  *
@@ -124,11 +126,18 @@ export function isPatternSelect(value: unknown): value is PatternSelectValue {
     && typeof (value as PatternSelectValue).activeIndex === 'number'
 }
 
+/**
+ * A pattern's name as a page, a panel and a preview all show it. The sketch
+ * keeps it in a table bounded to a display's text buffer, so a longer name
+ * ends in dots there, and everywhere else by this same cut.
+ */
+export const patternNameText = (name: string): string => displayString(name)
+
 /** The running pattern as a Pattern Browser shows it, its place counted from one, or null with none running. */
 export function shownPattern(value: unknown): { name: string; place: number; count: number } | null {
   if (!isPatternSelect(value) || !(value.activeIndex >= 0)) return null
   const { names, ids, activeIndex, count } = value
-  return { name: names[activeIndex] || ids[activeIndex] || 'Unnamed pattern', place: activeIndex + 1, count }
+  return { name: patternNameText(names[activeIndex] || ids[activeIndex] || 'Unnamed pattern'), place: activeIndex + 1, count }
 }
 
 export function blankPatternCursor(): PatternCursor {

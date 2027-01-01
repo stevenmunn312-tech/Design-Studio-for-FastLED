@@ -66,7 +66,7 @@ function panelWords({ item, properties, value }: PhoneLiveVector): string {
     case 'Marquee': return typeof value === 'string' ? truncateUtf8(value, DISPLAY_TEXT_MAX_BYTES, '') : String(properties.text)
     case 'Pattern Browser': {
       const shown = shownPattern(value)
-      const name = shown ? truncateUtf8(shown.name, DISPLAY_TEXT_MAX_BYTES, '') : DISPLAY_PATTERN_BROWSER_EMPTY
+      const name = shown ? shown.name : DISPLAY_PATTERN_BROWSER_EMPTY
       return properties.showOrdinal ? `${name}\n${displayPatternOrdinal(shown?.place ?? 0, shown?.count ?? 0)}` : name
     }
     default: return ''
