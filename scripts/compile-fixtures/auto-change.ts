@@ -1,4 +1,4 @@
-/** Generate the sketches that hold a pattern until a control changes it (Pattern Order: Manual). */
+/** Generate the sketches with Auto Change off, and with a button switching it while the show runs. */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { generateShowSketch } from '../../src/codegen/showGenerator'
@@ -30,37 +30,46 @@ const groups = {
   fire: { nodes: [node('fill', 'Fire'), node('end', 'GroupOutput')], edges: [edge('fill', 'frame', 'end', 'frame')] },
 } as unknown as GroupRegistry
 
-function graph(engine: 'PatternSlideshow' | 'PatternMaster', transitionSec: number) {
+function graph(engine: 'PatternSlideshow' | 'PatternMaster', properties: Record<string, unknown>, wired: boolean) {
   return {
     nodes: [
       node('collection', 'PatternCollection', { patternIds }),
       node('button', 'ButtonBank', { buttons: singleButtonRow(4) }),
+      ...(wired ? [node('auto', 'ButtonBank', { buttons: singleButtonRow(13) }), node('toggle', 'Trigger', { triggerOp: 'toggle' })] : []),
       node('pool', 'TransitionPool', { transitions: ['wipe', 'iris', 'crossfade'] }),
-      node('show', engine, { order: 'Manual', transitionSec }),
+      node('show', engine, { autoChange: false, ...properties }),
       node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 5 }),
       ...(engine === 'PatternMaster' ? [node('sd', 'SDCard'), node('amp', 'Amplifier')] : []),
     ],
     edges: [
       edge('collection', 'patternset', 'show', 'patternset'), edge('pool', 'transitions', 'show', 'transitions'),
       edge('button', FIRST_BUTTON_HANDLE, 'show', 'patternNext'), edge('show', 'frame', 'out', 'frame'),
+      ...(wired ? [edge('auto', FIRST_BUTTON_HANDLE, 'toggle', 'trigger'), edge('toggle', 'out', 'show', 'autoChange')] : []),
     ],
   }
 }
 
-const slideshow = (transitionSec: number) => {
-  const { nodes, edges } = graph('PatternSlideshow', transitionSec)
+const slideshow = (properties: Record<string, unknown>, wired: boolean) => {
+  const { nodes, edges } = graph('PatternSlideshow', properties, wired)
   return generateShowSketch(nodes, edges, groups)
 }
-const player = (transitionSec: number) => {
-  const { nodes, edges } = graph('PatternMaster', transitionSec)
+const player = (properties: Record<string, unknown>, wired: boolean) => {
+  const { nodes, edges } = graph('PatternMaster', properties, wired)
   return buildShowPlayer(nodes, edges, groups, { patternSet: patternIds, bakedAudio: false, genericPlayer: true, preferredTrack: '' })
 }
-const fixtures = { slideshow: slideshow(1.5), 'slideshow-cut': slideshow(0), player: player(1.5), 'player-cut': player(0) }
+const fixtures = {
+  'slideshow-off': slideshow({}, false),
+  'slideshow-wired': slideshow({}, true),
+  'slideshow-wired-cut': slideshow({ transitionSec: 0, order: 'Sequential' }, true),
+  'player-off': player({}, false),
+  'player-wired': player({}, true),
+  'player-wired-paced': player({ dwellsAndBursts: true, energyPacing: true }, true),
+}
 
-const outputDir = resolve(process.argv[2] ?? 'artifacts/manual-order-compile')
+const outputDir = resolve(process.argv[2] ?? 'artifacts/auto-change-compile')
 for (const [name, source] of Object.entries(fixtures)) {
   const folder = resolve(outputDir, name)
   mkdirSync(folder, { recursive: true })
   writeFileSync(resolve(folder, `${name}.ino`), source, 'utf8')
 }
-console.log(`wrote ${Object.keys(fixtures).length} manual order fixtures to ${outputDir}`)
+console.log(`wrote ${Object.keys(fixtures).length} Auto Change fixtures to ${outputDir}`)

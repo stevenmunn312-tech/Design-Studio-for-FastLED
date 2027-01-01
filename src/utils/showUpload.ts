@@ -198,6 +198,10 @@ export function buildShowPlayer(
     build.templateDisplaySourceIds ?? undefined,
   )
   const order = asSlideshowOrder(pgProps.order)
+  // A wired Auto Change can turn on at any moment, so its timing is compiled in.
+  const patternTiming = musicPlayerTiming({
+    ...pgProps, ...(edges.some((edge) => edge.target === selectedEngine?.id && edge.targetHandle === 'autoChange') ? { autoChange: true } : {}),
+  })
   // The control graph takes the player as a Home Assistant light that drives
   // it needs it: its patterns as the light's effects, and how far the light
   // goes with a player that plays this way.
@@ -227,7 +231,7 @@ export function buildShowPlayer(
   const decoderTap = patternRenderersUseAudio(renderers)
     || playerParticlesActive(particleFx, controlGraph.particleInputs)
     || stereoVuMeters.length > 0
-    || (opts.genericPlayer === true && order !== 'Manual' && (pgProps.beatTransitions === true || pgProps.energyPacing === true || hasEnergyTags
+    || (opts.genericPlayer === true && patternTiming.autoChange && (pgProps.beatTransitions === true || pgProps.energyPacing === true || hasEnergyTags
       || !!controlGraph.timingInputs.beatTransitions || !!controlGraph.timingInputs.energyPacing))
     || controlGraph.usesDecoderBeat
   return generatePlayerSketch(playerConfigFromGraph(nodes, edges, opts.fqbn, selectedEngine?.id), renderers, {
@@ -240,7 +244,7 @@ export function buildShowPlayer(
     // A timed Performance show plays its own schedule; only the Music Player
     // draws its picks from the random generators a Seed fixes.
     seed: opts.genericPlayer ? normalizedSeed(pgProps.seed) : 0,
-    patternProfiles: patternSet.length > 1 && order !== 'Manual' ? {
+    patternProfiles: patternSet.length > 1 && patternTiming.autoChange ? {
       weights: patternSet.map((id) => profiles.weights[profiles.ids.indexOf(id)] ?? 1),
       energy: patternSet.map((id) => profiles.energyTags[profiles.ids.indexOf(id)] ?? []),
       sections: patternSet.map((id) => profiles.sectionTags[profiles.ids.indexOf(id)] ?? []),
@@ -248,7 +252,7 @@ export function buildShowPlayer(
     sequence: order === 'Sequence' ? asPatternSteps(pgProps.sequence, patternSet) : undefined,
     ramps,
     showParams,
-    patternTiming: musicPlayerTiming(pgProps),
+    patternTiming,
     transitionIds,
     // The palettes a SET_PALETTE can name: the shows', or a generated show's.
     paletteNames: opts.genericPlayer ? [] : opts.shows?.length

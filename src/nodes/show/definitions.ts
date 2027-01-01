@@ -114,6 +114,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
       { id: 'particleFx',  label: 'Particle FX', dataType: 'playerparticles' },
       { id: 'beat',        label: 'Beat',        dataType: 'bool' },
       { id: 'volume',      label: 'Volume',      dataType: 'float' },
+      { id: 'autoChange',  label: 'Auto Change', dataType: 'bool' },
       { id: 'minTime',     label: 'Min Time',    dataType: 'float' },
       { id: 'maxTime',     label: 'Max Time',    dataType: 'float' },
       { id: 'transitionSec', label: 'Transition', dataType: 'float' },
@@ -122,7 +123,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
       { id: 'dwellsAndBursts', label: 'Dwells & Bursts', dataType: 'bool' },
       ...playerControlActionPortsFor('player'),
     ],
-    propertyInputs: { volume: 'volume', minTime: 'minTime', maxTime: 'maxTime', transitionSec: 'transitionSec',
+    propertyInputs: { volume: 'volume', autoChange: 'autoChange', minTime: 'minTime', maxTime: 'maxTime', transitionSec: 'transitionSec',
       beatTransitions: 'beatTransitions', energyPacing: 'energyPacing', dwellsAndBursts: 'dwellsAndBursts' },
     actionInputs: playerControlActionPortsFor('player').map((port) => port.id),
     outputs: [
@@ -137,7 +138,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
       { id: 'display', label: 'Display', dataType: 'display' },
     ],
     defaultProperties: {
-      volume: 1, order: 'Random', beatTransitions: false, minTime: 4, maxTime: 12, transitionSec: 1,
+      volume: 1, order: 'Random', autoChange: true, beatTransitions: false, minTime: 4, maxTime: 12, transitionSec: 1,
       energyPacing: false, dwellsAndBursts: false,
       // Bluetooth makes the board an A2DP speaker a phone pairs with, under
       // bluetoothName; only the classic ESP32 has Bluetooth Classic.
@@ -274,6 +275,8 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
       { id: 'minTime',     label: 'Min Time',    dataType: 'float' },
       { id: 'maxTime',     label: 'Max Time',    dataType: 'float' },
       { id: 'transitionSec', label: 'Transition', dataType: 'float' },
+      // Off, the show waits for a control to change the pattern.
+      { id: 'autoChange',  label: 'Auto Change', dataType: 'bool' },
       // A live gate: a Toggle here makes the patterns stop and start listening.
       { id: 'audioReactive', label: 'Audio Reactive', dataType: 'bool' },
       { id: 'beatTransitions', label: 'Beat Transitions', dataType: 'bool' },
@@ -281,7 +284,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
       { id: 'dwellsAndBursts', label: 'Dwells & Bursts', dataType: 'bool' },
       ...playerControlActionPortsFor('engine'),
     ],
-    propertyInputs: { minTime: 'minTime', maxTime: 'maxTime', transitionSec: 'transitionSec', audioReactive: 'audioReactive',
+    propertyInputs: { autoChange: 'autoChange', minTime: 'minTime', maxTime: 'maxTime', transitionSec: 'transitionSec', audioReactive: 'audioReactive',
       beatTransitions: 'beatTransitions', energyPacing: 'energyPacing', dwellsAndBursts: 'dwellsAndBursts' },
     actionInputs: playerControlActionPortsFor('engine').map((port) => port.id),
     outputs: [
@@ -291,6 +294,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
     ],
     defaultProperties: {
       order: 'Random',
+      autoChange: true,
       audioReactive: false,
       // Timing rows draw in the Music Player's order, so the two nodes read
       // alike: Beat Transitions and the hold it gates, the transition, then

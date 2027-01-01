@@ -22,7 +22,7 @@ import { selectedAudioCapabilityKind } from '../state/audio/audioCapabilities'
 import { outputPortDataType } from '../build/boardLinks'
 import { nodeLabel } from './graphDiagnostics'
 import { PATTERN_SET_SWITCH_TYPE, collectionPatternIds, patternSetSources } from '../state/patterns/patternSets'
-import { asSlideshowOrder } from '../state/patterns/patternSlideshow'
+import { asSlideshowOrder, changedOnlyByControls } from '../state/patterns/patternSlideshow'
 
 interface PlayerControlMappingIssue {
   id: string
@@ -66,7 +66,7 @@ function patternSetSwitchIssues(nodes: StudioNode[], edges: StudioEdge[]): ShowE
           && asSlideshowOrder((target.data.properties as Record<string, unknown>).order) === 'Sequence') {
           report('sequence', 'error', 'A Sequence cannot run across two pattern sets',
             `${nodeLabel(target)} is set to Sequence, whose steps walk one list of patterns, but a Pattern Set Switch feeds it two.`,
-            'Set Pattern Order to Random, Sequential or Manual, or wire one Pattern Collection straight to the slideshow.', [target.id])
+            'Set Pattern Order to Random or Sequential, or wire one Pattern Collection straight to the slideshow.', [target.id])
         }
       } else {
         report('engine', 'error', 'Pattern Set Switch works with a Pattern Slideshow only',
@@ -107,18 +107,19 @@ function takesPatternSteps(id: string, nodes: StudioNode[], edges: StudioEdge[],
   })
 }
 
-/** Manual order with nothing to change the pattern stays on the first one for good. */
-function manualOrderIssues(nodes: StudioNode[], edges: StudioEdge[]): ShowEngineIssue[] {
+/** Auto Change off with nothing to change the pattern stays on the opening one for good. */
+function autoChangeIssues(nodes: StudioNode[], edges: StudioEdge[]): ShowEngineIssue[] {
   return nodes.filter((node) => (node.data.nodeType === 'PatternSlideshow' || node.data.nodeType === 'PatternMaster')
-    && asSlideshowOrder((node.data.properties as Record<string, unknown>).order) === 'Manual'
+    && changedOnlyByControls(node.data.properties as Record<string, unknown>,
+      edges.some((edge) => edge.target === node.id && edge.targetHandle === 'autoChange'))
     && !takesPatternSteps(node.id, nodes, edges)
     && patternSetSources(nodes, edges, node.id).sets === null)
     .map((node) => ({
-      id: `${node.id}-manual-order`,
+      id: `${node.id}-auto-change`,
       severity: 'warning',
       title: `Nothing changes the pattern on ${nodeLabel(node)}`,
-      message: 'Pattern Order is Manual, so the show stays on its first pattern until a control changes it, and no control is connected.',
-      fix: 'Wire a button, remote, encoder or screen control to Previous Pattern or Next Pattern, or choose another Pattern Order.',
+      message: 'Auto Change is off, so the show stays on the pattern it opens with until a control changes it, and no control is connected.',
+      fix: 'Wire a button, remote, encoder or screen control to Previous Pattern or Next Pattern, or turn Auto Change on.',
       nodeIds: [node.id],
       nodeLabel: nodeLabel(node),
     }))
@@ -221,7 +222,7 @@ export function showEngineIssues(nodes: StudioNode[], edges: StudioEdge[]): Show
     }
   }
 
-  issues.push(...patternSetSwitchIssues(nodes, edges), ...manualOrderIssues(nodes, edges))
+  issues.push(...patternSetSwitchIssues(nodes, edges), ...autoChangeIssues(nodes, edges))
   return issues
 }
 

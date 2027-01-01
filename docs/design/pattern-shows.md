@@ -40,13 +40,16 @@ names the Slideshow (`showEngineIssues`).
    only with an audio source wired; otherwise changes are timer-based.
 
 Pattern Order is **Random** (default; never repeats the current pattern on an
-advance), **Sequential** (starts at the first entry and wraps), **Sequence**
-(below) or **Manual**. `asSlideshowOrder` resolves it for the preview and the SD player alike.
+advance), **Sequential** (starts at the first entry and wraps) or **Sequence**
+(below). `asSlideshowOrder` resolves it for the preview and the SD player alike.
 
-**Manual** opens on the first pattern, whatever its weight, and changes only when a
-control, a Pattern Set Switch or a Home Assistant light moves the cursor. Both players
-ignore `AUTO_CHANGE_TIMING` there, wired or not, and the node greys those rows; the
-transition still plays. Checks warns when nothing can move the cursor.
+**Auto Change** (on by default, and an input) decides whether the show changes by
+itself. Off, the order still picks the opening pattern, and only a control, a Pattern
+Set Switch or a Home Assistant light moves the cursor. Off with no wire, both players
+ignore `AUTO_CHANGE_TIMING`, the node greys those rows, and the sketch has no timing
+code. Wired, the hold is pinned at its start while the switch is off, so turning it on
+begins a whole hold. The transition plays either way. A Sequence ignores the switch.
+Checks warns when nothing can move the cursor.
 
 **Beat Transitions.** After each transition finishes, the player picks a cooldown
 between Min Time and Max Time, ignores beats during it, then changes on the next

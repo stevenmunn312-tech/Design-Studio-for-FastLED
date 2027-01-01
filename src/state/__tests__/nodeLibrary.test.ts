@@ -49,7 +49,7 @@ describe('nodeLibrary', () => {
     const playerActions = playerControlActionPortsFor('player').map((port) => port.id)
     expect(player.inputs.map((input) => input.id)).toEqual([
       'audio', 'controls', 'patternset', 'transitions', 'particleFx',
-      'beat', 'volume', 'minTime', 'maxTime', 'transitionSec', 'beatTransitions', 'energyPacing', 'dwellsAndBursts',
+      'beat', 'volume', 'autoChange', 'minTime', 'maxTime', 'transitionSec', 'beatTransitions', 'energyPacing', 'dwellsAndBursts',
       ...playerActions,
     ])
     expect(player.actionInputs).toEqual(playerActions)

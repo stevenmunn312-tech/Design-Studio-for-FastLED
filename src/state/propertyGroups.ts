@@ -215,7 +215,7 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
     { key: 'patterns', label: 'Patterns', keys: ['patternIds', 'patternSections', 'patternWeights', 'patternEnergy', 'patternEntry'] },
   ],
   PatternMaster: [
-    { key: 'playback', label: 'Playback', keys: ['musicSource', 'bluetoothName', 'volume', 'order', 'sequence'] },
+    { key: 'playback', label: 'Playback', keys: ['musicSource', 'bluetoothName', 'volume', 'order', 'sequence', 'autoChange'] },
     // Drawn by RadioStationsBody, always present and disabled unless Music
     // Source is Internet Radio, so the stations sit where the source is chosen.
     { key: 'radio', label: 'Internet Radio', keys: ['stations', 'stationPage'] },
@@ -227,7 +227,7 @@ export const PROPERTY_GROUPS: Record<string, PropertyGroup[]> = {
   // the transition always apply. The rows keep the Music Player's order, so
   // the two nodes read alike.
   PatternSlideshow: [
-    { key: 'playback', label: 'Playback', keys: ['order', 'sequence', 'audioReactive'] },
+    { key: 'playback', label: 'Playback', keys: ['order', 'sequence', 'autoChange', 'audioReactive'] },
     { key: 'timing', label: 'Timing', keys: ['beatTransitions', 'minTime', 'maxTime', 'transitionSec', 'energyPacing', 'dwellsAndBursts'] },
     { key: 'randomness', label: 'Randomness', keys: ['seed'] },
   ],

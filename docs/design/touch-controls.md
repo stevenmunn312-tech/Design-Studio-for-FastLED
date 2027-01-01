@@ -73,7 +73,7 @@ until the evaluator and every generator read the property through that port.
 - Integer inputs are bounded then rounded once at the consumer, in preview and
   firmware alike.
 - Live versus bake-time: `src/state/player/runtimeControlScope.ts` lists live
-  fields (Music Player and Slideshow `minTime`/`maxTime`/`transitionSec`/
+  fields (Music Player and Slideshow `autoChange`/`minTime`/`maxTime`/`transitionSec`/
   `beatTransitions`/`energyPacing`/`dwellsAndBursts`; Music Player `volume`; Slideshow
   `audioReactive`; Player Particles fields; LED output `enabled`/`outputBrightness`;
   every display's `enabled`, and a segment module's `showColon`). Authoring knobs

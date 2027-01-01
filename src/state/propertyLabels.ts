@@ -35,6 +35,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
     volume: 'Volume',
     order: 'Pattern Order',
     sequence: 'Sequence',
+    autoChange: 'Auto Change',
     beatTransitions: 'Beat Transitions',
     energyPacing: 'Energy Pacing',
     dwellsAndBursts: 'Dwells & Bursts',
@@ -46,6 +47,7 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   PatternSlideshow: {
     order: 'Pattern Order',
     sequence: 'Sequence',
+    autoChange: 'Auto Change',
     beatTransitions: 'Beat Transitions',
     energyPacing: 'Energy Pacing',
     dwellsAndBursts: 'Dwells & Bursts',

@@ -653,7 +653,7 @@ const LivePropertyControls = memo(function LivePropertyControls({
           ports={exposableInputs.filter((port) => inputMenu.propertyKey
             ? port.propertyKey === inputMenu.propertyKey
             // One these settings always draw has nothing to hide, only its wire to trace.
-            : sourceMap.has(port.id) || !inputsShownBySettings(nodeType, props).has(port.id))}
+            : sourceMap.has(port.id) || !inputsShownBySettings(nodeType, props, sourceMap).has(port.id))}
           visibleIds={exposedInputIds} connected={sourceMap} describeSource={describeSource}
           onChange={(portId, exposed) => setNodeInputExposed(nodeId, portId, exposed)}
           onTrace={traceSource} onDisconnect={(portId) => disconnectInput(nodeId, portId)}

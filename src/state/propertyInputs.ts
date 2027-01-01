@@ -1,6 +1,6 @@
 import { isPropertyEnabled, NODE_LIBRARY } from './nodeLibrary'
 import { partDerivedInputs } from '../build/parts/partPorts'
-import { asSlideshowOrder } from './patterns/patternSlideshow'
+import { changedOnlyByControls } from './patterns/patternSlideshow'
 import type { NodePort } from '../types'
 
 export interface PropertyInput extends NodePort {
@@ -178,15 +178,18 @@ export function normalizeExposedInputs(nodeType: string, value: unknown): string
   return exposableInputsFor(nodeType).filter((port) => candidates.has(port.id)).map((port) => port.id)
 }
 
-const MANUAL_ORDER_INPUTS: ReadonlySet<string> = new Set(['patternPrevious', 'patternNext'])
+const STEP_INPUTS: ReadonlySet<string> = new Set(['patternPrevious', 'patternNext'])
 
 /**
- * The inputs these settings always draw: in Manual order a player changes
- * pattern only from a control, so its two step inputs stay in view.
+ * The inputs these settings always draw: a player whose Auto Change is off,
+ * or wired so that it can be, changes pattern from a control, so its two step
+ * inputs stay in view.
  */
-export function inputsShownBySettings(nodeType: string, properties: Record<string, unknown>): ReadonlySet<string> {
-  return (nodeType === 'PatternMaster' || nodeType === 'PatternSlideshow') && asSlideshowOrder(properties.order) === 'Manual'
-    ? MANUAL_ORDER_INPUTS : NO_INPUTS
+export function inputsShownBySettings(
+  nodeType: string, properties: Record<string, unknown>, connected: { has(id: string): boolean },
+): ReadonlySet<string> {
+  return (nodeType === 'PatternMaster' || nodeType === 'PatternSlideshow')
+    && (connected.has('autoChange') || changedOnlyByControls(properties, false)) ? STEP_INPUTS : NO_INPUTS
 }
 const NO_INPUTS: ReadonlySet<string> = new Set()
 
@@ -195,7 +198,7 @@ export function exposedNodeInputs(
   nodeType: string, value: unknown, connected: ReadonlySet<string>, properties: Record<string, unknown> = {},
 ): readonly ExposableInput[] {
   const exposed = new Set(normalizeExposedInputs(nodeType, value))
-  const shown = inputsShownBySettings(nodeType, properties)
+  const shown = inputsShownBySettings(nodeType, properties, connected)
   return exposableInputsFor(nodeType).filter((port) => exposed.has(port.id) || connected.has(port.id) || shown.has(port.id))
 }
 

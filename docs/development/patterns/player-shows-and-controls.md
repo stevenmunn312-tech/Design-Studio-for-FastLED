@@ -146,12 +146,13 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
   Preview passes it into `evalPatternShow`; `buildShowPlayer` passes the selected
   engine's choice to the SD player's `patternOrder`. Physical steps own the cursor
   and its dwell; timed Performance Generator shows keep their schedule.
-- **Manual order** ignores every key in `AUTO_CHANGE_TIMING`
-  (`patternSlideshow.ts`). `slideshowSettings` and `musicPlayerTiming` resolve them
-  off, `isPropertyEnabled` greys them, and `timingPortsRead` keeps their wires out
-  of the sketch. `inputsShownBySettings` (`propertyInputs.ts`) draws the two step
-  inputs without changing the saved `exposedInputs`. A new timing property that
-  causes a change belongs in `AUTO_CHANGE_TIMING`.
+- **Auto Change** off, with no wire to turn it on (`changedOnlyByControls`,
+  `patternSlideshow.ts`), ignores every key in `AUTO_CHANGE_TIMING`. The two timing
+  resolvers turn them off, `isPropertyEnabled` greys them, and `timingPortsRead` keeps
+  their wires out of the sketch. `inputsShownBySettings` (`propertyInputs.ts`) draws
+  the two step inputs without changing the saved `exposedInputs`. Wired, all timing is
+  compiled and the hold's start is pinned while the switch is off. A new timing
+  property that causes a change belongs in `AUTO_CHANGE_TIMING`.
   Transition code is compiled only when something can move the cursor.
 - **Player Controls rows.** `PatternMaster` is the Music Player; Player Controls
   keeps the code id `ControlMap` so saves load. Every function in

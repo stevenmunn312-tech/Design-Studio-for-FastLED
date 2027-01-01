@@ -87,7 +87,7 @@ describe('beat-counted Sequence holds in the SD player', () => {
   it('counts no beat heard during the incoming transition', () => {
     const sketch = generatePlayerSketch({}, RENDERERS, {
       genericPlayer: true, patternOrder: 'Sequence',
-      patternTiming: { minTime: 4, maxTime: 12, transitionSec: 1, beatTransitions: true, energyPacing: false, dwellsAndBursts: false },
+      patternTiming: { autoChange: true, minTime: 4, maxTime: 12, transitionSec: 1, beatTransitions: true, energyPacing: false, dwellsAndBursts: false },
       sequence: [
         { index: 0, hold: 4, transition: 'crossfade', transitionSec: 1 },
         { index: 1, hold: 4, transition: 'wipe', transitionSec: 1 },

@@ -175,6 +175,8 @@ interface ShowInfo {
   minTime: number
   maxTime: number
   transitionSec: number
+  /** Whether the show ever changes pattern by itself: Auto Change on, or wired. */
+  autoChange: boolean
   /** Wait for a fresh beat once the hold ends; a Sequence hold counts beats. */
   beatTransitions: boolean
   energyPacing: boolean
@@ -219,6 +221,7 @@ function showInfo(nodes: StudioNode[], edges: StudioEdge[], engineId?: string): 
     beatSource: edges.some((edge) => edge.target === master.id
       && (edge.targetHandle === 'beat' || edge.targetHandle === 'audio')),
     // Wired, everything a switch turns on is compiled in and the wire gates it live.
+    autoChange: wired('autoChange'),
     audioReactive: wired('audioReactive'),
     beatTransitions: wired('beatTransitions'),
     energyPacing: wired('energyPacing'),
@@ -238,6 +241,7 @@ function showInfo(nodes: StudioNode[], edges: StudioEdge[], engineId?: string): 
     minTime: settings.minTime,
     maxTime: settings.maxTime,
     transitionSec: settings.transitionSec,
+    autoChange: settings.autoChange,
     beatTransitions: settings.beatTransitions,
     energyPacing: settings.energyPacing,
     dwellsAndBursts: settings.dwellsAndBursts,
@@ -1298,9 +1302,8 @@ export function generateShowSketch(
   const rotates = info.order === 'Sequence' ? sequenceActive : slotCount > 1
   // Two sets of one pattern each change only when the switch does.
   const canChange = rotates && (!sets || Math.max(...sets.count) > 1)
-  // Manual order changes only when a control, a set switch or a leader asks.
-  const manual = info.order === 'Manual'
-  const advances = canChange && !manual
+  // With Auto Change off only a control, a set switch or a leader changes it.
+  const advances = canChange && info.autoChange
   // Root displays and their control chains live outside collected patterns.
   // Resolve them against the controller template rather than the pattern walk.
   // Keyed by the engine, and a controller sketch runs exactly one show, so
@@ -1328,7 +1331,7 @@ export function generateShowSketch(
   const transitions = sequenceActive
     ? info.steps.some((step) => step.transitionSec > 0)
     : rotates && (info.transitionSec > 0 || !!controls.timingInputs.transitionSec)
-      && (!manual || !!controls.patternCommands || !!controls.showLight?.chosen || !!sets || clockSync === 'follower')
+      && (info.autoChange || !!controls.patternCommands || !!controls.showLight?.chosen || !!sets || clockSync === 'follower')
   // A pool of one is a constant style, with nothing to draw from.
   const pooled = transitions && info.transitionIds.length > 1
   // Beat and energy timing read the slideshow's own Audio wire, as the preview
@@ -1757,7 +1760,7 @@ export function generateShowSketch(
   const paceReset = pacing ? ' paceReset();' : ''
   // Sequential starts at the top of the collection, because a slideshow whose
   // order was chosen deliberately should begin where the list does.
-  const sequential = info.order === 'Sequential' || manual
+  const sequential = info.order === 'Sequential'
   // Behind a Pattern Set Switch every pick stays inside the set in play.
   const { first: setFirst, count: setCount } = SET_RANGE_CPP
   const inSet = (pick: string) => (sets ? `(uint8_t)(${setFirst} + ${pick})` : pick)
@@ -1768,8 +1771,7 @@ export function generateShowSketch(
     ? `(${curInSet} + 1) % ${pickCount}`
     : `(${curInSet} + 1 + random8(${pickCount} - 1)) % ${pickCount}`)
   const sharedSlots = compiledIds.length < slotCount
-  // Manual order draws nothing, so it opens on the first pattern whatever its weight.
-  const pick = manual ? { prelude: '', needsTable: false } : patternPickCpp(
+  const pick = patternPickCpp(
     info.weights, info.energy, 'random8',
     info.steps.some((step) => step.index === undefined) ? info.sections : [],
     sets ? SET_RANGE_CPP : undefined,
@@ -1795,6 +1797,10 @@ export function generateShowSketch(
   // Behind a switch, only the patterns that listen go dark in a quiet room.
   const listens = slotIds.map((id) => isAudioReactiveSubgraph(groups[id]?.nodes ?? []))
   const fadeBySlot = !!sets && slideshowAudioAvailable && listens.some(Boolean) && !listens.every(Boolean)
+  // A wired Auto Change, off: the hold never runs down, and starts afresh
+  // when the switch comes back on.
+  const holdGate = advances && !sequenceActive && controls.timingInputs.autoChange
+    ? `if (!(${controls.timingInputs.autoChange})) phaseStart = now;   // Auto Change off` : null
   // A set of one pattern has nothing to move on to.
   const setCanAdvance = sets && Math.min(...sets.count) === 1 ? `${setCount} > 1 && ` : ''
   if (fadeBySlot) {
@@ -2039,6 +2045,7 @@ export function generateShowSketch(
     L.push(...syncService({ cur: 'cur', nxt: '0', transType: '0', transitioning: 'false', phaseStart: 'phaseStart' }))
     L.push(...syncAdopt(boardSyncFollowerAdoptCpp({ transitions: false, transType: null, cursor: syncCursor })))
     L.push(...setChange())
+    if (holdGate) L.push(`  ${holdGate}`)
     if (advances) L.push(`  if (${locked(`${setCanAdvance}now - phaseStart >= ${holdDue}${beatDue}`)}) { cur = ${weightedNext}; phaseStart = now;${paceNext} }`)
     L.push(`  ${renderCall('cur', 0, true)};`)
     if (fadeBySlot) L.push(`  const float showListens = ${slotListens('cur')};`)
@@ -2053,6 +2060,7 @@ export function generateShowSketch(
     if (fadeBySlot) L.push(`  float showListens = ${slotListens('cur')};`)
     L.push('  if (!transitioning) {')
     L.push(`    ${renderCall('cur', 0, true)};`)
+    if (holdGate) L.push(`    ${holdGate}`)
     if (advances) {
       L.push(`    if (${locked(`${setCanAdvance}now - phaseStart >= ${holdDue}${beatDue}`)}) {`)
       L.push(`      nxt = ${weightedNext};`)

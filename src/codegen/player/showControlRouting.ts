@@ -31,7 +31,7 @@ export const SHOW_SELECTION_STEM = 'show'
 /** Slideshow timing sockets the controller reads live. */
 const SHOW_TIMING_PORTS = ['minTime', 'maxTime', 'transitionSec'] as const
 /** Its switches, read live too. */
-const SHOW_TIMING_SWITCHES = ['beat', 'audioReactive', 'beatTransitions', 'energyPacing', 'dwellsAndBursts'] as const
+const SHOW_TIMING_SWITCHES = ['beat', 'autoChange', 'audioReactive', 'beatTransitions', 'energyPacing', 'dwellsAndBursts'] as const
 export type ShowTimingPort = (typeof SHOW_TIMING_PORTS)[number] | (typeof SHOW_TIMING_SWITCHES)[number]
 
 /** The show's running pattern index, readable from anywhere in the sketch. */
@@ -110,8 +110,8 @@ export function showControlRouting(
       // overlay both burst on it.
       ...(targets.engineId
         ? [
-          ...timingPortsRead(engine, SHOW_TIMING_PORTS).map((port) => ({ nodeId: targets.engineId!, port, type: 'float' as const })),
-          ...timingPortsRead(engine, SHOW_TIMING_SWITCHES).map((port) => ({ nodeId: targets.engineId!, port, type: 'bool' as const })),
+          ...timingPortsRead(engine, edges, SHOW_TIMING_PORTS).map((port) => ({ nodeId: targets.engineId!, port, type: 'float' as const })),
+          ...timingPortsRead(engine, edges, SHOW_TIMING_SWITCHES).map((port) => ({ nodeId: targets.engineId!, port, type: 'bool' as const })),
         ]
         : []),
       ...(postChain?.inputs ?? []),

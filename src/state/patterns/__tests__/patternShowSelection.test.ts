@@ -197,7 +197,7 @@ describe('beat-triggered pattern transitions', () => {
 
   it('normalizes invalid timing and a maximum below the minimum', () => {
     expect(musicPlayerTiming({ minTime: 5, maxTime: 2, transitionSec: -1 })).toEqual({
-      minTime: 5, maxTime: 5, transitionSec: 0, beatTransitions: false,
+      autoChange: true, minTime: 5, maxTime: 5, transitionSec: 0, beatTransitions: false,
       energyPacing: false, dwellsAndBursts: false,
     })
     expect(musicPlayerTiming({ minTime: NaN, maxTime: Infinity }).minTime).toBe(4)

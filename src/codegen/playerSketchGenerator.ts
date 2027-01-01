@@ -642,8 +642,8 @@ export function generatePlayerSketch(
   const beatSwitch = timingSwitch('beatTransitions')
   const energySwitch = timingSwitch('energyPacing')
   const dwellSwitch = timingSwitch('dwellsAndBursts')
-  // Manual order never picks a pattern, so no weight or energy tag applies.
-  const patternProfiles = asSlideshowOrder(opts.patternOrder) === 'Manual' ? undefined : opts.patternProfiles
+  // With Auto Change off for good the player never picks a pattern, so no weight or energy tag applies.
+  const patternProfiles = patternTiming.autoChange ? opts.patternProfiles : undefined
   const hasEnergyTags = patternProfiles?.energy.some((tags) => tags.length > 0) ?? false
   const decoderTap = (collection && (opts.decoderTap === true || hasEnergyTags
     || (opts.genericPlayer === true && (beatSwitch !== false || energySwitch !== false)))) || hasStereoVu
@@ -692,14 +692,13 @@ export function generatePlayerSketch(
     : `    static const uint8_t parameterCounts[] = {1, 1, 1, 1, 2, 2, 1, 3};
     if (evBuf[4] >= sizeof(parameterCounts) || evBuf[5] != parameterCounts[evBuf[4]]) { f.close(); free(showEvents); showEvents = nullptr; eventCount = 0; return false; }`
   const sequenceOrder = asSlideshowOrder(opts.patternOrder) === 'Sequence'
-  const manualOrder = asSlideshowOrder(opts.patternOrder) === 'Manual'
   const sequenceSteps = sequenceOrder ? (opts.sequence ?? []) : []
   const sequenceActive = sequenceSteps.length > 0
   // A sequence holds or walks its own steps, so the dwell rotation stays out.
-  // Manual order moves only where something can move the cursor.
+  // With Auto Change off it moves only where something can move the cursor.
   const takesPatternSteps = !!opts.controlGraph?.hasPatternControls || !!opts.controlGraph?.showLight?.chosen
     || (!opts.controlGraph && ['patternSelect', 'patternPrevious', 'patternNext'].some((action) => action in (opts.controls?.bindings ?? {})))
-  const rotates = genericCollection && patternCount > 1 && !sequenceOrder && (!manualOrder || takesPatternSteps)
+  const rotates = genericCollection && patternCount > 1 && !sequenceOrder && (patternTiming.autoChange || takesPatternSteps)
   // A sequence crossfades with the incoming step's own style. The opening
   // frame does not play one, but the loop returns to step 0, so that step's
   // style has to be compiled too.
@@ -733,7 +732,7 @@ export function generatePlayerSketch(
   // Emitted once, above the pattern renderers, so a Frame Warp or Symmetry
   // pattern that brings the same sampler does not define it a second time.
   const transitionSupport = transitionSupportCpp(transitionIds)
-  const sequentialPatterns = asSlideshowOrder(opts.patternOrder) === 'Sequential' || manualOrder
+  const sequentialPatterns = asSlideshowOrder(opts.patternOrder) === 'Sequential'
   // Paced holds replace the fixed rotateMs with a lead plus a hold read every
   // loop (patternPacing.ts); without pacing the rotation is emitted as before.
   // A sequence counts its own holds, so Energy Pacing and Dwells & Bursts stay out.
@@ -1454,8 +1453,9 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     : ''
   const seqTimeDue = 'posMs - seqAt >= pgm_read_dword(&seqHoldMs[seqStep])'
   const seqBeatDue = (table: string) => `beatEdge && (uint32_t)seqBeats + 1 >= pgm_read_dword(&${table}[seqStep])`
+  const autoChangeExpr = graphRouting?.timingInputs.autoChange
   const beatDue = beatSwitch === false ? '' : typeof beatSwitch === 'string' ? ` && (beatEdge || !${beatSwitch})` : ' && beatEdge'
-  const manualSteps = `  // Manual order: only a control moves the cursor, and the pattern follows it.
+  const controlledSteps = `  // Auto Change off: only a control moves the cursor, and the pattern follows it.
   {
     const uint8_t nextPattern = (uint8_t)_sel_${PLAYER_SELECTION_STEM}.active;
 ${transitions ? `    // A track change rewinds posMs, and may not run the last transition again.
@@ -3302,7 +3302,7 @@ ${graphRouting?.timingInputs.beat ? `  // A wired Beat takes the decoder's place
     burstColor = ${burst!.color};
   }
 ${burst!.liveIntensity.map((line) => `${line}\n`).join('')}` : ''}
-${sequenceWalker}${rotates && manualOrder ? manualSteps : rotates ? `  // Unknown tracks have no pre-baked event timeline. Rotate the
+${sequenceWalker}${rotates && !patternTiming.autoChange ? controlledSteps : rotates ? `  // Unknown tracks have no pre-baked event timeline. Rotate the
   // collected patterns in ${sequentialPatterns ? 'collection order' : 'random order without immediate repeats'}.
   // Their own audio nodes react to the live decoder signal.
   //
@@ -3336,7 +3336,13 @@ ${pacing ? '      rotateLeadMs = 0;\n      paceReset();' : '      rotateMs = pic
 ${beatSwitch !== false ? '      beatEdge = false;\n' : ''}${transitions ? '      transDurMs = 0.0f;   // nor may the last track\'s transition run again\n' : ''}
     }
     previousPosMs = posMs;
-${bandDecl}${hasPatternSelection ? `    // Through the selection, so a stepped pattern and a dwell-driven one
+${autoChangeExpr ? `    // Auto Change off: the hold never runs down, and starts afresh when the
+    // switch comes back on. A step's transition still runs its course.
+    if (!(${autoChangeExpr})${transitions ? ' && !(transDurMs > 0.0f && (float)(posMs - transStart) < transDurMs)' : ''}) {
+      rotatedAtMs = posMs;
+      ${pacing ? 'rotateLeadMs = 0;' : 'rotateMs = pickHoldMs();'}
+    }
+` : ''}${bandDecl}${hasPatternSelection ? `    // Through the selection, so a stepped pattern and a dwell-driven one
     // move the same cursor - and a step actually changes what renders.
     static uint16_t rotatedFrom = 0xFFFF;
     uint16_t selActive = _sel_${PLAYER_SELECTION_STEM}.active;

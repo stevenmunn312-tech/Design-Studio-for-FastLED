@@ -134,7 +134,7 @@ export function homeAssistantValidationIssues(
         ...card, id: `${light.id}-home-assistant-sequence`, nodeIds: [light.id, show.id],
         title: `${name} cannot choose a pattern in a Sequence`,
         message: `${nodeLabel(show)} is set to Sequence, which walks its own list of steps, so an effect chosen in Home Assistant is not played. The light still shows which pattern is on.`,
-        fix: `Set Pattern Order on ${nodeLabel(show)} to Random, Sequential or Manual to choose its patterns from Home Assistant.`,
+        fix: `Set Pattern Order on ${nodeLabel(show)} to Random or Sequential to choose its patterns from Home Assistant.`,
       })
     }
     if (show) continue

@@ -768,6 +768,8 @@ export interface PatternShowSelection {
   transitioning: boolean
 }
 interface ShowOpts {
+  /** Off, only the cursor moves the show. Absent means on. */
+  autoChange?: boolean
   minTime: number; maxTime: number; transSec: number; pool: string[]; beatEnabled: boolean
   beatTransitions?: boolean
   /** Hold pacing (patternPacing.ts). Absent means plain random holds. */
@@ -1090,7 +1092,6 @@ function evalPatternShow(
   if (n === 0) return blankFrame(W, H)
   const sequential = o.order === 'Sequential'
   const sequencing = o.order === 'Sequence'
-  const manual = o.order === 'Manual'
   const rnd = () => seededRandom(`${key}:show`, o.seed)
   const pacing = {
     minTime: o.minTime, maxTime: o.maxTime, transitionSec: o.transSec, energyPacing: sequencing ? false : o.energyPacing === true,
@@ -1107,8 +1108,8 @@ function evalPatternShow(
     section: null,
   })
 
-  /** The pattern a set opens on: the first in order, or a draw. Manual order takes the first, whatever its weight. */
-  const openingIndex = (moment: PickMoment): number => range.first + (manual ? 0 : classicFormula(entries, moment)
+  /** The pattern a set opens on: the first in order, or a draw. */
+  const openingIndex = (moment: PickMoment): number => range.first + (classicFormula(entries, moment)
     ? (sequential ? 0 : Math.floor(rnd() * range.count))
     : nextPatternIndex(entries, 0, moment, sequential ? 'opening' : 'first', rnd).index)
 
@@ -1283,7 +1284,11 @@ function evalPatternShow(
       st.start = t
       beginEntry(target)
     }
-  } else if (!manual && st.phase === 'hold' && range.count > 1) {
+  } else if (o.autoChange === false && st.phase === 'hold') {
+    // Auto Change off: the hold never runs down, and starts afresh when the
+    // switch comes back on.
+    st.start = t
+  } else if (st.phase === 'hold' && range.count > 1) {
     const timeUp = t >= st.start + patternHoldSeconds(st.hold, pacing, pacingIntensity(st.paceEnergy))
     if (timeUp && (!o.beatTransitions || beatEdge)) {
       // Sequential walks the collection in the order it was arranged; random
@@ -1620,6 +1625,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       minTime: num(id, 'minTime', props, 'minTime', 4),
       maxTime: num(id, 'maxTime', props, 'maxTime', 12),
       transitionSec: num(id, 'transitionSec', props, 'transitionSec', 1),
+      autoChange: Boolean(input(id, 'autoChange', props.autoChange !== false)),
       beatTransitions: Boolean(input(id, 'beatTransitions', props.beatTransitions === true)),
       energyPacing: Boolean(input(id, 'energyPacing', props.energyPacing === true)),
       dwellsAndBursts: Boolean(input(id, 'dwellsAndBursts', props.dwellsAndBursts === true)),
@@ -1785,6 +1791,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       // Audio wire's own detector. With neither it is off, as the node's
       // disabled row says, and the slideshow runs on its timer.
       beatSource: beatWired || incoming.has(`${id}:audio`),
+      autoChange: wiredSwitch('autoChange'),
       audioReactive: wiredSwitch('audioReactive'),
       beatTransitions: wiredSwitch('beatTransitions'),
       energyPacing: wiredSwitch('energyPacing'),
@@ -1850,6 +1857,7 @@ export const SHOW_EVALUATORS: NodeEvaluators = {
       minTime: settings.minTime,
       maxTime: settings.maxTime,
       transSec: settings.transitionSec,
+      autoChange: settings.autoChange,
       pool,
       beatEnabled: beatWired || timingAudio !== null,
       beatTransitions: settings.beatTransitions,
