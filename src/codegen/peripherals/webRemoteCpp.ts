@@ -349,6 +349,12 @@ export function webRemoteLivePublicationCpp(
   ]
 }
 
+/** Each output port's graph type, which needs no page built. */
+export function webRemoteOutputTypes(properties: Record<string, unknown>): WebRemoteFirmware['outputs'] {
+  return Object.fromEntries(normalizeWebRemoteControls(properties.controls)
+    .map((control) => [webRemotePortId(control.id), webRemoteControlDataType(control.type)]))
+}
+
 /**
  * The firmware for one Web Remote node. `id` is the node's C++-safe id,
  * `hostname` the shared connection's hostname (announced over mDNS), `design`
@@ -568,11 +574,9 @@ export function webRemoteFirmware(
     `#endif`,
   ]
 
-  const outputs: WebRemoteFirmware['outputs'] = {}
   const outputLines = controls.map((control, index) => {
     const port = webRemotePortId(control.id)
     const dataType = webRemoteControlDataType(control.type)
-    outputs[port] = dataType
     if (dataType === 'bool') return `  bool ${v(port)} = ${val}[${index}] >= 0.5f;`
     if (dataType === 'string') return `  const char *${v(port)} = ${textBuffer(index)};`
     if (dataType === 'color') {
@@ -604,7 +608,7 @@ export function webRemoteFirmware(
     ...outputLines,
   ]
 
-  return { include: WEB_REMOTE_INCLUDES_CPP, globals, setup, loop, outputs }
+  return { include: WEB_REMOTE_INCLUDES_CPP, globals, setup, loop, outputs: webRemoteOutputTypes(properties) }
 }
 
 

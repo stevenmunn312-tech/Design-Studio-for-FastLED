@@ -467,7 +467,10 @@ describe('a designed page', () => {
     graph.resolve('r', 'remote:go', 'bool')
     graph.resolve('r', 'remote:name', 'string')
     expect(graph.errors.size).toBe(0)
-    expect(asked).toBe(1)
+    // Not before the graph is emitted: which live items have a reading is not known yet.
+    expect(asked).toBe(0)
     expect(embeddedPage(controlGraphCpp(graph).helpers.join('\n'), 'r')).toBe(page)
+    expect(controlGraphCpp(graph).includes.filter((include) => include.includes('<WebServer.h>'))).toHaveLength(1)
+    expect(asked).toBe(1)
   })
 })

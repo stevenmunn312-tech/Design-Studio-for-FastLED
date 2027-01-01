@@ -23,7 +23,7 @@ import type { PhonePageArt } from '../state/peripherals/phonePage/phonePageHtml'
 import { webRemotePageHtml } from '../state/peripherals/webRemotePage'
 import { displayLayoutIssues, displayLiveTextWidgets } from '../state/displays/displayEditor'
 import {
-  heldPhoneLive, PHONE_LIVE_LIMITS, PHONE_LIVE_SOURCE_INPUT, phoneLiveItems, phoneLiveSources, shownPhoneLiveReadings,
+  heldPhoneLive, PHONE_LIVE_LIMITS, PHONE_LIVE_SOURCE_INPUT, phoneLiveItems, phoneLiveSources, phoneWidgetName, shownPhoneLiveReadings,
   type PhoneLiveItem,
 } from '../state/displays/phoneLive'
 import { displayWidgetPortId } from '../state/displays/displayRegistry'
@@ -306,10 +306,7 @@ function phoneLiveErrors(
   const { phoneLive } = node.data.properties as { phoneLive?: unknown }
   const carried: (Partial<PhoneLiveItem> | null | undefined)[] = Array.isArray(phoneLive) ? phoneLive : []
   const longer = <T,>(a: readonly T[], b: readonly T[]) => (b.length > a.length ? b : a)
-  const nameOf = (widgetId: unknown) => {
-    const widget = document.widgets.find((entry) => entry.id === widgetId)
-    return widget ? widget.label || widget.type : typeof widgetId === 'string' ? widgetId : 'an unknown item'
-  }
+  const nameOf = (widgetId: unknown) => phoneWidgetName(document, widgetId)
   const names = (over: readonly (Partial<PhoneLiveItem> | null | undefined)[]) => over.map((item) => nameOf(item?.widgetId)).join(', ')
   const issues: GraphDiagnostic[] = []
   const all = longer<Partial<PhoneLiveItem> | null | undefined>(items, carried)

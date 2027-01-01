@@ -11,17 +11,24 @@ import { createControlGraph, controlReferenceCpp, type ControlReference } from '
 import { NODE_LIBRARY } from '../../state/nodeLibrary'
 import { PLAYER_CONTROL_BUTTONS, designControlBundleEmit, type PlayerControlButtonEmit, type PlayerControlsEmit } from '../player/playerControlsCpp'
 import { BOARD_LINK_IN_NODE_TYPE } from '../../build/boardLinks'
-import { boardLinkPlan } from '../peripherals/espNowLinkCpp'
+import { boardLinkPlan, linkedWireUpExpr } from '../peripherals/espNowLinkCpp'
 import { boardLinkControlsEmit } from '../peripherals/boardLinkControlsCpp'
 import type { PhonePageDesign } from '../../state/peripherals/phonePage/phonePageHtml'
 import { homeAssistantFollowCpp, type HomeAssistantFollowCpp } from '../peripherals/homeAssistantCpp'
 import { HOME_ASSISTANT_NODE_TYPE, homeAssistantFollowing, type HomeAssistantShow } from '../../state/peripherals/homeAssistant'
 import { designControlBundle, toggleWidgetSource } from '../../state/displays/designControlBundle'
 import { customDisplayLvglTapExpression } from './customDisplayLvglCpp'
-import { displayScreens, type DisplayDocumentRegistry } from '../../state/displays/displayDocument'
-import { DISPLAY_SCREEN_INPUT_ID } from '../../state/displays/displayRegistry'
+import { displayScreens, placedWidgets, type DisplayDocumentRegistry } from '../../state/displays/displayDocument'
+import { DISPLAY_SCREEN_INPUT_ID, parseDisplayWidgetPortId } from '../../state/displays/displayRegistry'
+import {
+  PHONE_LIVE_SOURCE_INPUT, phoneLiveInputs, phoneLiveSources, phoneWidgetName, shownPhoneLiveReadings, type PhoneLiveItem,
+} from '../../state/displays/phoneLive'
 import { customDisplayControlPlan, bindCustomDisplayControls, bindCustomDisplaySources } from './customDisplayControlGraph'
-import { normalSketchSourceExpressions, type DisplaySourceExpressions, type LedStatusExpressions } from './displaySourceExpressions'
+import { normalSketchSourceExpressions, resolveBoundWidgets, type DisplaySourceExpressions, type LedStatusExpressions } from './displaySourceExpressions'
+import type { PhoneLiveReading } from './displayInputExpressions'
+import { packedColorCpp } from '../colorControlCpp'
+import type { ControlDataType } from '../scalarControlCpp'
+import { phoneLiveRemotes } from '../emitOrder'
 import { rtcDateTimeSymbol } from '../peripherals/rtcInputCpp'
 import { drivenOutputLedStatus, ledOutputManualExprs, ledOutputRuntimeExpressions } from '../output/ledOutputRuntimeCpp'
 import { templateBoardLink } from '../peripherals/boardLinkTemplate'
@@ -96,6 +103,14 @@ export interface TemplateControlContext {
   phoneDesign?: (remoteId: string) => PhonePageDesign | undefined
 }
 
+/** The live items of the page a template serves, as `webRemoteLivePublicationCpp` takes them. */
+export interface TemplatePhoneLive {
+  nodeId: string
+  /** The whole list, in the order the page and the reply index by; null is an item that cannot be shown. */
+  items: readonly (PhoneLiveItem | null)[]
+  readings: PhoneLiveReading[]
+}
+
 export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[], documents: DisplayDocumentRegistry | undefined, context: TemplateControlContext, groups: GroupRegistry = {}) {
   const expanded = expandGroups(nodes, edges, groups)
   nodes = expanded.nodes
@@ -106,9 +121,12 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   const custom = customDisplayControlPlan(nodes, documents, context.widgetLabel, edges)
   const graph = createControlGraph(nodes, edges, [...custom.sources, ...(context.sampledSources ?? [])], context.show ?? null, context.phoneDesign)
   bindCustomDisplayControls(custom, graph, edges, context.widgetLabel)
+  // What reads the source wired into its Display input: a panel, or a remote whose page has live items.
+  const readsSource = (id: string) => DISPLAY_NODE_TYPES.has(byId.get(id)?.data.nodeType ?? '')
+    || !!context.phoneDesign?.(id)?.live.length
   const powerSources = new Map<string, DisplaySourceExpressions>()
   for (const edge of edges) {
-    if (edge.targetHandle !== 'display' || !DISPLAY_NODE_TYPES.has(byId.get(edge.target)?.data.nodeType ?? '')) continue
+    if (edge.targetHandle !== 'display' || !readsSource(edge.target)) continue
     const source = byId.get(edge.source)
     if (source?.data.nodeType !== 'PowerMonitorInput' || edge.sourceHandle !== 'display') continue
     const readings: Record<string, string> = {}
@@ -351,7 +369,7 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   }
   const ledTables = new Map<string, DisplaySourceExpressions>()
   for (const edge of edges) {
-    if (edge.targetHandle !== 'display' || !DISPLAY_NODE_TYPES.has(byId.get(edge.target)?.data.nodeType ?? '')) continue
+    if (edge.targetHandle !== 'display' || !readsSource(edge.target)) continue
     const source = byId.get(edge.source)
     if (source?.data.nodeType !== 'MatrixOutput' || edge.sourceHandle !== 'display') continue
     const status = ledStatusFor(source.id)
@@ -369,26 +387,27 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
   const clockTables = new Map<string, DisplaySourceExpressions>()
   for (const edge of edges) {
     if (edge.targetHandle !== 'display' || edge.sourceHandle !== 'display') continue
-    if (!DISPLAY_NODE_TYPES.has(byId.get(edge.target)?.data.nodeType ?? '')) continue
+    if (!readsSource(edge.target)) continue
     const source = byId.get(edge.source)
     if (source?.data.nodeType !== 'RTCInput') continue
     const symbol = clockFor(source.id)
     if (symbol) clockTables.set(edge.target, normalSketchSourceExpressions(symbol))
   }
-  bindCustomDisplaySources(custom, (panelId) => {
-    const power = powerSources.get(panelId)
+  const sourceExpressionsFor = (nodeId: string): DisplaySourceExpressions => {
+    const power = powerSources.get(nodeId)
     if (power) return power
-    const led = ledTables.get(panelId)
+    const led = ledTables.get(nodeId)
     if (led) return led
-    const clock = clockTables.get(panelId)
+    const clock = clockTables.get(nodeId)
     if (clock) return clock
-    const edge = incoming.get(`${panelId}:display`)
+    const edge = incoming.get(`${nodeId}:display`)
     const source = edge?.sourceHandle === 'display' ? byId.get(edge.source) : undefined
     // One display wire replaces the whole table. An RTC this template cannot
     // read leaves the widgets blank rather than showing the template's own source.
     if (source?.data.nodeType === 'RTCInput') return {}
     return context.sourceExpressions ?? {}
-  })
+  }
+  bindCustomDisplaySources(custom, sourceExpressionsFor)
   // Enabled is a control wire like any other now: the panel keeps one latch,
   // written where its expression is evaluable and read by the drawing, touch
   // and output-rest that a disabled panel has to skip. Refusing the wire here
@@ -419,10 +438,52 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
       else unsupported(display.panelNodeId, DISPLAY_SCREEN_INPUT_ID)
     }
   }
+  // What the phone page shows, resolved last: a reading only looks at what the
+  // rest of the graph made, the remote's own controls included. One Web Remote
+  // is served; validation refuses a second.
+  const resolvePhoneLive = (): TemplatePhoneLive | null => {
+    const remote = phoneLiveRemotes(nodes, edges).find((node) => context.phoneDesign?.(node.id)?.live.length)
+    if (!remote) return null
+    const { document, live } = context.phoneDesign!(remote.id)!
+    const placed = new Set(placedWidgets(document).map((widget) => widget.id))
+    const items = live.flatMap((item) => (item && placed.has(item.widgetId) ? [item] : []))
+    const listed = new Set(items.map((item) => item.widgetId))
+    const readings: PhoneLiveReading[] = []
+    for (const port of phoneLiveInputs(document)) {
+      const parsed = parseDisplayWidgetPortId(port.id)
+      const wire = incoming.get(`${remote.id}:${port.id}`)
+      if (!parsed || !wire || !listed.has(parsed.widgetId)) continue
+      const name = `“${phoneWidgetName(document, parsed.widgetId)}”`
+      if (port.dataType === 'audio') {
+        errors.add(`${label(remote.id)}: the phone page cannot show ${name}, because ${context.label} does not send live sound to a phone. `
+          + 'Disconnect it, remove it from the page design, or build a normal sketch.')
+        continue
+      }
+      const reference = graph.input(remote.id, port.id, port.dataType as ControlDataType)
+      if (!reference) {
+        errors.add(`${label(remote.id)}: the phone page cannot show ${name}, because ${context.label} cannot work out the value wired into it. `
+          + 'Feed it from a control, a sensor or Math nodes, disconnect it, or build a normal sketch.')
+        continue
+      }
+      const symbol = controlReferenceCpp(reference)
+      const up = linkedWireUpExpr(linkPlan, byId.get(wire.source))
+      readings.push({
+        ...parsed, expression: port.dataType === 'color' ? packedColorCpp(symbol) : symbol, ...(up ? { live: up } : {}),
+      })
+    }
+    // Without a Display wire a bound item has no reading, as in the phone preview.
+    if (incoming.has(`${remote.id}:${PHONE_LIVE_SOURCE_INPUT}`)) {
+      readings.push(...resolveBoundWidgets(phoneLiveSources(document), sourceExpressionsFor(remote.id)).bindings)
+    }
+    const shown = shownPhoneLiveReadings(items, readings)
+    graph.requireRemote(remote.id, new Set(shown.map(({ widgetId }) => widgetId)))
+    return { nodeId: remote.id, items: live, readings: shown }
+  }
   // What this board sends over a board link, resolved through the same graph
   // so a value the template cannot evaluate is refused here as well.
   const link = templateBoardLink(nodes, graph, context.sourceExpressions ?? {}, clockFor, context.label)
   for (const error of link?.errors ?? []) errors.add(error)
+  const phoneLive = resolvePhoneLive()
   // Keep the consumer in the headline and retain the typed cause (cycle,
   // invalid handle, limits) for an actionable error from either entry point.
   const issues = [...errors]
@@ -436,6 +497,8 @@ export function templateControlRouting(nodes: StudioNode[], edges: StudioEdge[],
     /** The light that reports this template's show's pattern, or null when none does. */
     showLight,
     ledStatusFor, clockFor, errors: issues, link,
+    /** What the Web Remote's page shows, or null when nothing feeds a page. */
+    phoneLive,
   }
 }
 

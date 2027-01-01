@@ -23,8 +23,9 @@ import { GRAPH_CONTROL_NODES, graphControlCpp } from './graphControlNodesCpp'
 import { RTC_CONTROL_OUTPUTS, rtcControlEmission, rtcDateTimeSymbol, rtcTimeSource } from './peripherals/rtcInputCpp'
 import { RTC_CPP_FORWARD } from './peripherals/rtcCpp'
 import { boardTakesWirePins, WIRE_BEGIN_DEFAULT_CPP } from './peripherals/wireBeginCpp'
-import { webRemoteControlEmission } from './peripherals/webRemoteCpp'
+import { webRemoteControlEmission, webRemoteOutputTypes } from './peripherals/webRemoteCpp'
 import type { PhonePageDesign } from '../state/peripherals/phonePage/phonePageHtml'
+import { isPhoneLiveInput } from '../state/displays/phoneLive'
 import { espNowInputEmission } from './peripherals/espNowInputCpp'
 import { ESP_NOW_INPUT_NODE_TYPE } from '../state/peripherals/espNowInput'
 import { homeAssistantControlEmission } from './peripherals/homeAssistantCpp'
@@ -58,6 +59,7 @@ export type ColorControlInput =
 export type ControlInstruction =
   | { kind: 'time'; nodeId: string }
   | { kind: 'gpio'; nodeId: string; emission: ControlInputEmission }
+  | { kind: 'remote'; nodeId: string }
   | { kind: 'scalar'; nodeId: string; nodeType: string; properties: Record<string, unknown>; inputs: Record<string, ControlOperand> }
   | { kind: 'color'; nodeId: string; nodeType: string; properties: Record<string, unknown>; inputs: Record<string, ColorControlInput> }
   | { kind: 'timed'; nodeId: string; nodeType: string; properties: Record<string, unknown>; inputs: Record<string, string>; attackWired: boolean }
@@ -93,16 +95,19 @@ export function createControlGraph(
   ])
   const fail = (message: string): null => { errors.add(message); return null }
   const samples = new Map(sampledSources.map((source) => [JSON.stringify([source.nodeId, source.port]), source]))
-  // A remote's emission holds its whole page, so it is made once, not per wire.
+  // The live widgets each remote's page has a reading for, and its emission.
+  // That holds the whole page and is settled only once the readings are, so it
+  // is made when the graph is emitted, once.
+  const remoteFed = new Map<string, ReadonlySet<string>>()
   const remotes = new Map<string, ControlInputEmission>()
-  const remoteEmission = (node: StudioNode): ControlInputEmission => {
-    let emission = remotes.get(node.id)
+  const remoteEmission = (nodeId: string): ControlInputEmission => {
+    let emission = remotes.get(nodeId)
     if (!emission) {
-      const { properties } = node.data
-      emission = webRemoteControlEmission(safeId(node.id), properties, nodes, {
-        design: phoneDesign?.(node.id),
+      emission = webRemoteControlEmission(safeId(nodeId), byId.get(nodeId)!.data.properties, nodes, {
+        design: phoneDesign?.(nodeId),
+        fed: remoteFed.get(nodeId) ?? new Set(),
       })
-      remotes.set(node.id, emission)
+      remotes.set(nodeId, emission)
     }
     return emission
   }
@@ -118,12 +123,34 @@ export function createControlGraph(
     symbols.set(symbol, owner)
   }
 
+  // A producer emits all its outputs, including ones no consumer asks for.
+  // Reserve every emitted symbol, not just the currently requested port.
+  const reserve = (nodeId: string, ports: readonly string[]): boolean => {
+    for (const port of ports) {
+      const symbol = controlReferenceCpp({ nodeId, port, type: 'float' })
+      const owner = JSON.stringify([nodeId, port])
+      if (symbols.has(symbol) && symbols.get(symbol) !== owner) {
+        fail(`${label(nodeId)}: control identifiers collide after sanitization. Rename or recreate this node.`)
+        return false
+      }
+      symbols.set(symbol, owner)
+    }
+    return true
+  }
+  const full = (): boolean => {
+    if (visiting.size + done.size < MAX_CONTROL_GRAPH_NODES) return false
+    fail(`Control graph exceeds ${MAX_CONTROL_GRAPH_NODES} nodes. Split or simplify its wiring.`)
+    return true
+  }
+
   /** The source of a wire, as its input reads it. A switch counts as a number, and a number as a
-   *  switch, only on an input that takes such a wire at all (`wireDropRefusal`). */
+   *  switch, only on an input that takes such a wire at all (`wireDropRefusal`), and on a phone
+   *  page's live items, which read either in the preview and a normal sketch. */
   const feed = (edge: StudioEdge, type: ControlDataType): ControlReference | null => {
     const other = type === 'float' ? 'bool' : type === 'bool' ? 'float' : null
     const port = { id: edge.targetHandle ?? '', label: '', dataType: type }
-    const converts = other !== null && wireDropRefusal(other, String(byId.get(edge.target)?.data.nodeType), port) === null
+    const target = String(byId.get(edge.target)?.data.nodeType)
+    const converts = other !== null && (isPhoneLiveInput(target, port.id) || wireDropRefusal(other, target, port) === null)
     return resolve(edge.source, edge.sourceHandle ?? '', type, converts)
   }
 
@@ -141,8 +168,8 @@ export function createControlGraph(
     const rtc = node.data.nodeType === 'RTCInput'
     const clock = node.data.nodeType === 'TimeNode'
     // A Web Remote reads the whole graph for the shared network, so it is
-    // built here rather than by `controlInputCpp`, which sees one node.
-    const remote = node.data.nodeType === 'WebRemoteInput' ? remoteEmission(node) : null
+    // built by `remoteEmission` rather than `controlInputCpp`, which sees one node.
+    const remote = node.data.nodeType === 'WebRemoteInput'
     // Its radio depends on the board's network, so it too reads the whole graph.
     const espNow = node.data.nodeType === ESP_NOW_INPUT_NODE_TYPE
       ? espNowInputEmission(safeId(node.id), node.data.properties, nodes, portsReadFrom(node.id)) : null
@@ -156,36 +183,32 @@ export function createControlGraph(
     if (node.data.nodeType === BOARD_LINK_IN_NODE_TYPE && linkPlan === undefined) linkPlan = boardLinkPlan(nodes)
     const linked = node.data.nodeType === BOARD_LINK_IN_NODE_TYPE
       ? boardLinkControlEmission(linkPlan ?? null, node, safeId(node.id)) : null
-    const gpio = scalar || clock || color || timed || rtc ? null
-      : remote ?? espNow ?? homeAssistant ?? linked ?? controlInputCpp(node.data.nodeType, safeId(node.id), node.data.properties, portsReadFrom(node.id))
+    const gpio = scalar || clock || color || timed || rtc || remote ? null
+      : espNow ?? homeAssistant ?? linked ?? controlInputCpp(node.data.nodeType, safeId(node.id), node.data.properties, portsReadFrom(node.id))
     const sample = samples.get(JSON.stringify([nodeId, port]))
     const outputs: Readonly<Record<string, ControlDataType>> = clock ? TIME_CONTROL_OUTPUTS
       : scalar ? { [scalar.port]: scalar.type }
       : color ? color.outputs
       : timed ? timed.outputs
       : rtc ? RTC_CONTROL_OUTPUTS
+      : remote ? webRemoteOutputTypes(node.data.properties)
       : gpio?.outputs ?? {}
     const actualType = sample?.type ?? (Object.hasOwn(outputs, port) ? outputs[port] : undefined)
     const converts = mayConvert && ((actualType === 'bool' && type === 'float') || (actualType === 'float' && type === 'bool'))
     if (actualType !== type && !converts) return fail(`${label(nodeId)}.${port}: control graph requires ${type}; this source or port is unsupported.`)
     const reference: ControlReference = { nodeId, port, type, ...(converts ? { from: actualType as 'float' | 'bool' } : {}) }
     const owner = JSON.stringify([nodeId, port])
-    // A producer emits all its outputs, including ones no consumer asks for.
-    // Reserve every emitted symbol, not just the currently requested port.
-    for (const output of sample ? [port] : Object.keys(outputs)) {
-      const symbol = controlReferenceCpp({ nodeId, port: output, type })
-      const outputOwner = JSON.stringify([nodeId, output])
-      if (symbols.has(symbol) && symbols.get(symbol) !== outputOwner) return fail(`${label(nodeId)}: control identifiers collide after sanitization. Rename or recreate this node.`)
-      symbols.set(symbol, outputOwner)
-    }
+    if (!reserve(nodeId, sample ? [port] : Object.keys(outputs))) return null
     // Touch outputs depend on the pre-pass sample, never on a wired Set value.
     if (sample) { usedSamples.set(owner, sample); return reference }
     if (done.has(nodeId)) return reference
     if (visiting.has(nodeId)) return fail(`${label(nodeId)}: control graph contains an instantaneous cycle. Remove a feedback wire.`)
-    if (visiting.size + done.size >= MAX_CONTROL_GRAPH_NODES) return fail(`Control graph exceeds ${MAX_CONTROL_GRAPH_NODES} nodes. Split or simplify its wiring.`)
+    if (full()) return null
     visiting.add(nodeId)
     if (clock) {
       instructions.push({ kind: 'time', nodeId })
+    } else if (remote) {
+      instructions.push({ kind: 'remote', nodeId })
     } else if (gpio) {
       instructions.push({ kind: 'gpio', nodeId, emission: gpio })
     } else if (color) {
@@ -320,6 +343,14 @@ export function createControlGraph(
     const edge = incoming.get(`${nodeId}:${port}`)
     return edge ? feed(edge, type) : null
   }
+  /** Put a remote whose page shows values in the sketch, whether or not a wire
+   *  reaches one of its controls. `fed` are the live widgets with a reading. */
+  const requireRemote = (nodeId: string, fed: ReadonlySet<string>): void => {
+    remoteFed.set(nodeId, fed)
+    if (done.has(nodeId) || full() || !reserve(nodeId, Object.keys(webRemoteOutputTypes(byId.get(nodeId)!.data.properties)))) return
+    instructions.push({ kind: 'remote', nodeId })
+    done.add(nodeId)
+  }
   // Include unwired hardware when diagnostics are explicitly requested.
   for (const node of nodes) {
     if (!SERIAL_DEBUG_INPUT_TYPES.includes(node.data.nodeType) || node.data.properties.debug !== true) continue
@@ -327,7 +358,7 @@ export function createControlGraph(
     instructions.push({ kind: 'gpio', nodeId: node.id, emission })
     done.add(node.id)
   }
-  return { instructions, errors, resolve, input, usedSamples, wirePins: boardTakesWirePins(nodes), nodes, dims: { w, h } }
+  return { instructions, errors, resolve, input, requireRemote, remoteEmission, usedSamples, wirePins: boardTakesWirePins(nodes), nodes, dims: { w, h } }
 }
 
 /** Emit each producer exactly once in dependency order. Values live for the
@@ -364,9 +395,10 @@ export function controlGraphCpp(
       loop.push(...timeNodeCpp(safeId(instruction.nodeId), '_controlTime'))
       continue
     }
-    if (instruction.kind === 'gpio') {
-      if (instruction.emission.ir) {
-        irNodes.push(instruction.emission.ir)
+    if (instruction.kind === 'gpio' || instruction.kind === 'remote') {
+      const emission = instruction.kind === 'remote' ? graph.remoteEmission(instruction.nodeId) : instruction.emission
+      if (emission.ir) {
+        irNodes.push(emission.ir)
         continue
       }
       const node = byId.get(instruction.nodeId)
@@ -377,16 +409,16 @@ export function controlGraphCpp(
         // Its setup lines are one entry, so the channel stays open across them.
         i2cBuses.add(bus.address)
         setup.add(`  Wire.begin(${busPins(bus.multiplexer)});  // I2C multiplexer bus`)
-        const own = instruction.emission.setup.filter((line) => !isWireBegin(line))
+        const own = emission.setup.filter((line) => !isWireBegin(line))
         if (own.length > 0) setup.add([`  ${bus.select}`, ...own].join('\n'))
-        if (instruction.emission.loop.length > 0) loop.push(`  ${bus.select}`)
+        if (emission.loop.length > 0) loop.push(`  ${bus.select}`)
       } else {
-        instruction.emission.setup.forEach((line) => setup.add(line))
+        emission.setup.forEach((line) => setup.add(line))
       }
-      instruction.emission.helpers?.forEach((helper) => helpers.add(helper))
-      instruction.emission.includes?.forEach((include) => includes.add(include))
-      instruction.emission.i2cMultiplexers?.forEach((address) => i2cBuses.add(address))
-      loop.push(...instruction.emission.loop)
+      emission.helpers?.forEach((helper) => helpers.add(helper))
+      emission.includes?.forEach((include) => includes.add(include))
+      emission.i2cMultiplexers?.forEach((address) => i2cBuses.add(address))
+      loop.push(...emission.loop)
       continue
     }
     if (instruction.kind === 'color') {

@@ -3,14 +3,14 @@
 // draws from these and a Web Remote's page is sent them, so the two read one
 // graph the same way.
 
-import { boardLinkPropertiesOf } from '../../build/boardLinks'
 import type { StudioNode } from '../../state/graphStore'
 import { parseDisplayWidgetPortId } from '../../state/displays/displayRegistry'
 import { DISPLAY_SOURCE_NODE_TYPES } from '../../state/displays/displaySignal'
 import type { NodePort } from '../../types'
 import { safeId } from '../cppLiterals'
+import { packedColorCpp } from '../colorControlCpp'
 import type { EmitContext } from '../emitContext'
-import { boardLinkUpExpr, linkedDisplayOf } from '../peripherals/espNowLinkCpp'
+import { linkedDisplayOf, linkedWireUpExpr } from '../peripherals/espNowLinkCpp'
 import { normalSketchSourceExpressions, resolveBoundWidgets } from './displaySourceExpressions'
 
 /** One reading a widget is fed, resolved to the sketch's own symbols. */
@@ -44,10 +44,7 @@ export function displayWireExpression(
   // with no audio engine there is nothing to read and the widget stays empty.
   if (port.dataType === 'audio') return hasExplicitAudioInput(node.id, port.id) ? '_audioSpectrum' : null
   const varExpr = `n_${safeId(up.srcId)}_${safeId(up.srcPort)}`
-  if (port.dataType === 'color') {
-    return `(((uint32_t)(${varExpr}).r << 16) | ((uint32_t)(${varExpr}).g << 8) | (uint32_t)(${varExpr}).b)`
-  }
-  return varExpr
+  return port.dataType === 'color' ? packedColorCpp(varExpr) : varExpr
 }
 
 /**
@@ -73,9 +70,7 @@ export function displayInputReadings(
     const expression = displayWireExpression(node, port, ctx)
     if (expression === null) continue
     // A wire from another board is current only while that board is heard.
-    const upNode = nodeMap.get(incoming.get(`${node.id}:${port.id}`)!.srcId)
-    const linkProps = upNode && boardLink ? boardLinkPropertiesOf(upNode) : null
-    const live = linkProps && boardLink ? boardLinkUpExpr(boardLink, linkProps.senderBoardId) : undefined
+    const live = linkedWireUpExpr(boardLink, nodeMap.get(incoming.get(`${node.id}:${port.id}`)!.srcId))
     readings.push({ widgetId: parsed.widgetId, role: parsed.role, expression, ...(live ? { live } : {}) })
   }
 

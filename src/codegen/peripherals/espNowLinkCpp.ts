@@ -247,6 +247,12 @@ export function boardLinkUpExpr(plan: BoardLinkPlan, senderBoardId: string): str
   return receiver ? `_lnkUp${receiver.sender}` : 'false'
 }
 
+/** C++ that is true while the board a wire comes from is heard, or undefined for a wire made on this board. */
+export function linkedWireUpExpr(plan: BoardLinkPlan | null, source: StudioNode | undefined): string | undefined {
+  const props = plan && source ? boardLinkPropertiesOf(source) : null
+  return plan && props ? boardLinkUpExpr(plan, props.senderBoardId) : undefined
+}
+
 /** C++ for one stored value, as its graph type. */
 function readExpr(sender: number, store: LinkStorage): string {
   switch (store.kind) {

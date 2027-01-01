@@ -312,6 +312,12 @@ Design context: [networking](../../design/networking.md#web-remote).
   normal sketch the remote's emitter pushes to `phoneLivePublication`, never to
   its own loop lines, which run before the graph. What it stores and what
   `webRemoteFirmware` sends must come from the same readings (`fed`).
+  A show or SD player resolves them in `templateControlRouting` (`phoneLive`),
+  after every other wire, and gives `fed` to the control graph through
+  `requireRemote`. The remote's firmware is therefore made when that graph is
+  emitted, never while it is resolved. A bound item there reads only what is
+  wired into the remote's Display input; a panel without a wire still falls back
+  to the show or player itself.
 - **Sound shown on a page counts as used.** `graphConsumesAudio` walks back from
   `phoneLiveRemotes` as well as the LED outputs, which is what lets the preview
   start the computer's microphone. Touch panels are not roots there yet: a

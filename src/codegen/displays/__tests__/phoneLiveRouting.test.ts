@@ -1,0 +1,289 @@
+import { describe, expect, it } from 'vitest'
+import { boardPartition } from '../../../build/boardPartition'
+import type { DisplayDocument, DisplayWidget } from '../../../state/displays/displayDocument'
+import { normalizeDisplayDocument } from '../../../state/displays/displayDocument'
+import { createPhoneDocument } from '../../../state/displays/phoneDocument'
+import { heldPhoneLive } from '../../../state/displays/phoneLive'
+import { syncDisplayNodesInContent } from '../../../state/displayNodeSync'
+import type { GroupRegistry } from '../../../state/evaluator/types'
+import type { StudioEdge, StudioNode } from '../../../state/graphStore'
+import { NODE_LIBRARY, libraryDefaults } from '../../../state/nodeLibrary'
+import { findOutputRuntimeIssues } from '../../../utils/validateGraph'
+import { controlGraphCpp, MAX_CONTROL_GRAPH_NODES } from '../../controlGraph'
+import { PLAYER_SOURCE_EXPRESSIONS, playerControlGraph } from '../../player/playerControlGraph'
+import { SHOW_SOURCE_EXPRESSIONS, showControlRouting } from '../../player/showControlRouting'
+import { generateShowSketch } from '../../showGenerator'
+
+/*
+ * The live items of a phone page in a show or SD player sketch: which wires
+ * and source fields become readings, what is refused and by which name, and
+ * that the page's server is in the sketch exactly once.
+ */
+
+function node(id: string, nodeType: string, properties: Record<string, unknown> = {}): StudioNode {
+  const definition = NODE_LIBRARY.find((entry) => entry.type === nodeType)
+  return { id, type: 'studioNode', position: { x: 0, y: 0 }, data: {
+    label: definition?.label ?? nodeType, nodeType, category: definition?.category ?? 'output',
+    properties: { ...libraryDefaults(nodeType), ...properties },
+    inputs: definition?.inputs ?? [], outputs: definition?.outputs ?? [],
+  } } as StudioNode
+}
+const edge = (source: string, sourceHandle: string, target: string, targetHandle: string): StudioEdge => (
+  { id: [source, sourceHandle, target, targetHandle].join('-'), source, sourceHandle, target, targetHandle } as StudioEdge)
+/** A wire into an item's own input. */
+const show = (source: string, port: string, widgetId: string) => edge(source, port, 'r', `widget:${widgetId}:value`)
+
+type Widget = Pick<DisplayWidget, 'id' | 'type'> & Partial<DisplayWidget>
+const design = (...widgets: Widget[]): DisplayDocument => normalizeDisplayDocument({
+  ...createPhoneDocument('page', []),
+  widgets: widgets.map((widget, index) => ({
+    label: widget.id, properties: {}, bounds: { x: 0, y: index * 48, width: 200, height: 48 }, ...widget,
+  })),
+})!
+
+const groups: GroupRegistry = {
+  pattern: { nodes: [node('fill', 'SolidColor'), node('end', 'GroupOutput')], edges: [edge('fill', 'frame', 'end', 'frame')] },
+  double: {
+    nodes: [node('in', 'GroupInput', { paramId: 'x' }), node('twice', 'Math', { mathOp: 'multiply', b: 2 }), node('end', 'GroupOutput')],
+    edges: [edge('in', 'out', 'twice', 'a'), edge('twice', 'result', 'end', 'y')],
+  },
+} as unknown as GroupRegistry
+
+const ENGINES = {
+  show: [[node('engine', 'PatternSlideshow')], SHOW_SOURCE_EXPRESSIONS],
+  player: [[node('engine', 'PatternMaster'), node('sd', 'SDCard'), node('amp', 'Amplifier')], PLAYER_SOURCE_EXPRESSIONS],
+} as const
+type Engine = keyof typeof ENGINES
+
+/** A graph around one engine and a remote with this page, projected as the store projects it. */
+function graph(engine: Engine, document: DisplayDocument, parts: StudioNode[] = [], wires: StudioEdge[] = []) {
+  const displayDocuments = { page: document }
+  const content = syncDisplayNodesInContent({
+    nodes: [
+      node('set', 'PatternCollection', { patternIds: ['pattern'] }), ...ENGINES[engine][0], node('out', 'MatrixOutput', { width: 8, height: 8, dataPin: 27 }),
+      node('r', 'WebRemoteInput', { displayId: 'page' }), ...parts,
+    ],
+    edges: [edge('set', 'patternset', 'engine', 'patternset'), edge('engine', 'frame', 'out', 'frame'), ...wires],
+  }, displayDocuments)
+  return { ...content, displayDocuments }
+}
+function route(engine: Engine, ...args: [document: DisplayDocument, parts?: StudioNode[], wires?: StudioEdge[]]) {
+  const { nodes, edges, displayDocuments } = graph(engine, ...args)
+  return (engine === 'show' ? showControlRouting : playerControlGraph)(nodes, edges, displayDocuments, 'engine', groups)
+}
+/** Sketch lines that start the page's server, over the whole control graph. */
+const servers = (routing: ReturnType<typeof route>) => (
+  controlGraphCpp(routing.graph).loop.join('\n').split('_wrServer_r.handleClient();').length - 1)
+
+const READOUT: Widget = { id: 'temp', type: 'Numeric Readout', label: 'Heat' }
+const LAMP: Widget = { id: 'lamp', type: 'Status Indicator' }
+const SWATCH: Widget = { id: 'tint', type: 'Colour Swatch' }
+const WORDS: Widget = { id: 'words', type: 'Text' }
+const SLIDER: Widget = { id: 'level', type: 'Slider' }
+const BROWSER: Widget = { id: 'now', type: 'Pattern Browser' }
+const BARS: Widget = { id: 'bars', type: 'Spectrum', label: 'Sound' }
+const pot = () => node('pot', 'PotInput')
+const math = (id = 'math') => node(id, 'Math', { mathOp: 'multiply', b: 2 })
+
+describe.each(['show', 'player'] as const)('live items in a %s', (engine) => {
+  it('resolves numbers, switches, colours and text', () => {
+    const routing = route(engine, design(READOUT, LAMP, SWATCH, WORDS),
+      [pot(), node('cmp', 'Compare'), node('hsv', 'HSVToRGB'), node('fmt', 'FormatNumber')], [
+        show('pot', 'value', 'temp'), edge('pot', 'value', 'cmp', 'a'), show('cmp', 'result', 'lamp'),
+        show('hsv', 'color', 'tint'), edge('pot', 'value', 'fmt', 'value'), show('fmt', 'text', 'words')])
+    expect(routing.errors).toEqual([])
+    expect(routing.phoneLive!.nodeId).toBe('r')
+    expect(routing.phoneLive!.readings).toEqual([
+      { widgetId: 'temp', role: 'value', expression: 'n_pot_value' },
+      { widgetId: 'lamp', role: 'value', expression: 'n_cmp_result' },
+      { widgetId: 'tint', role: 'value', expression: '(((uint32_t)(n_hsv_color).r << 16) | ((uint32_t)(n_hsv_color).g << 8) | (uint32_t)(n_hsv_color).b)' },
+      { widgetId: 'words', role: 'value', expression: 'n_fmt_text' },
+    ])
+  })
+
+  it('reads a number on a switch and a switch on a number as a normal sketch does', () => {
+    const routing = route(engine, design(READOUT, LAMP), [pot(), node('cmp', 'Compare')],
+      [show('pot', 'value', 'lamp'), show('cmp', 'result', 'temp')])
+    expect(routing.errors).toEqual([])
+    expect(routing.phoneLive!.readings.map(({ expression }) => expression)).toEqual(['(n_cmp_result ? 1.0f : 0.0f)', '(n_pot_value >= 0.5f)'])
+  })
+
+  it('answers a Pattern Browser with the name, place and count a panel shows', () => {
+    const fields: Widget[] = [BROWSER, { id: 'name', type: 'Text', properties: { source: 'patternName' } }]
+    const wire = [edge('engine', 'display', 'r', 'display')]
+    const panel = node('tft', 'TransportDisplay', { partId: 'st7789v-xpt2046-touch-240x320', tftLayout: 'Custom design', displayId: 'glass' })
+    const { nodes, edges, displayDocuments } = graph(engine, design(...fields), [panel], [...wire, edge('engine', 'display', 'tft', 'display')])
+    const glass = { ...design(...fields), displayId: 'glass', surface: undefined, designSize: { width: 240, height: 320 } } as DisplayDocument
+    const documents = { ...displayDocuments, glass }
+    const synced = syncDisplayNodesInContent({ nodes, edges }, documents)
+    const routing = (engine === 'show' ? showControlRouting : playerControlGraph)(synced.nodes, synced.edges, documents, 'engine', groups)
+    const { readings } = routing.phoneLive!
+    const source = ENGINES[engine][1]
+    expect(readings).toEqual([
+      { widgetId: 'now', role: 'value', expression: source.patternName },
+      { widgetId: 'now', role: 'patternIndex', expression: source.patternIndex },
+      { widgetId: 'now', role: 'patternCount', expression: source.patternCount },
+      { widgetId: 'name', role: 'value', expression: source.patternName },
+    ])
+    const { bindings } = routing.custom.displays[0]
+    for (const id of ['now', 'name']) {
+      expect(readings.filter(({ widgetId }) => widgetId === id).map(({ role, expression }) => ({ role, expression }))).toEqual(bindings[id])
+    }
+  })
+
+  it('has no reading for a bound item without a Display wire, or a field nothing here answers', () => {
+    const unwired = route(engine, design(BROWSER, READOUT), [pot()], [show('pot', 'value', 'temp')])
+    expect(unwired.errors).toEqual([])
+    expect(unwired.phoneLive!.readings.map(({ widgetId }) => widgetId)).toEqual(['temp'])
+    const unanswered = route(engine, design({ id: 'volts', type: 'Numeric Readout', properties: { source: 'volts' } }), [],
+      [edge('engine', 'display', 'r', 'display')])
+    expect(unanswered.errors).toEqual([])
+    expect(unanswered.phoneLive!.readings).toEqual([])
+    expect(servers(unanswered)).toBe(1)
+  })
+
+  it('reads a clock, a power monitor and the LED output from the remote’s own Display wire', () => {
+    const bound = (field: string, type: DisplayWidget['type'] = 'Numeric Readout') => design({ id: 'x', type, properties: { source: field } })
+    const first = (document: DisplayDocument, part: StudioNode[], source: string) => {
+      const routing = route(engine, document, part, [edge(source, 'display', 'r', 'display')])
+      expect(routing.errors).toEqual([])
+      return { expression: routing.phoneLive!.readings[0]?.expression, loop: controlGraphCpp(routing.graph).loop.join('\n') }
+    }
+    const clock = first(bound('time', 'Text'), [node('rtc', 'RTCInput')], 'rtc')
+    expect(clock.expression).toBe('_rtcClockText(n_rtc_dateTime)')
+    expect(clock.loop).toContain('n_rtc_dateTime')
+    const power = first(bound('volts'), [node('ina', 'PowerMonitorInput')], 'ina')
+    expect(power.expression).toBe('n_ina_volts')
+    expect(power.loop).toContain('float n_ina_volts')
+    expect(first(bound('ledCount'), [], 'out').expression).toBe('64.0f')
+  })
+
+  it('refuses a Spectrum and an unsupported wire by name, once each', () => {
+    const { nodes, edges, displayDocuments } = graph(engine, design(READOUT, BARS, { ...WORDS, label: '' }, LAMP),
+      [node('mic', 'Audio'), node('wave', 'SolidColor'), pot()], [
+        show('mic', 'audio', 'bars'), show('wave', 'frame', 'temp'), show('wave', 'frame', 'words'), show('pot', 'value', 'lamp')])
+    const routing = (engine === 'show' ? showControlRouting : playerControlGraph)(nodes, edges, displayDocuments, 'engine', groups)
+    expect(routing.phoneLive!.readings.map(({ widgetId }) => widgetId)).toEqual(['lamp'])
+    for (const name of ['“Heat”', '“Sound”', '“Text”']) {
+      expect(routing.errors.filter((error) => error.includes(name)), name).toHaveLength(1)
+    }
+    // The same errors stop the build: in validation, and in the sketch itself.
+    expect(findOutputRuntimeIssues(nodes, edges, displayDocuments, groups).errors).toEqual(expect.arrayContaining(routing.errors))
+    if (engine === 'show') expect(() => generateShowSketch(nodes, edges, groups, { displayDocuments })).toThrow('“Sound”')
+  })
+
+  it('leaves out an item that is not on the page or not in the list', () => {
+    const wires = [show('wave', 'frame', 'temp'), show('mic', 'audio', 'bars')]
+    const parts = [node('wave', 'SolidColor'), node('mic', 'Audio')]
+    const away = route(engine, design({ ...READOUT, bounds: undefined }, { ...BARS, bounds: undefined }), parts, wires)
+    expect(away.errors).toEqual([])
+    expect(away.phoneLive!.readings).toEqual([])
+    expect(servers(away)).toBe(1)
+
+    const { nodes, edges, displayDocuments } = graph(engine, design(READOUT, LAMP), [...parts, pot()], [wires[0], show('pot', 'value', 'lamp')])
+    const damaged = nodes.map((entry) => (entry.id !== 'r' ? entry : { ...entry, data: { ...entry.data, properties: {
+      ...entry.data.properties, phoneLive: [{ widgetId: 'temp', type: 'Nonsense' }, (entry.data.properties.phoneLive as unknown[])[1]] } } }))
+    const routing = (engine === 'show' ? showControlRouting : playerControlGraph)(damaged, edges, displayDocuments, 'engine', groups)
+    expect(routing.errors).toEqual([])
+    expect(routing.phoneLive!.items.map((item) => item?.widgetId ?? null)).toEqual([null, 'lamp'])
+    expect(routing.phoneLive!.readings.map(({ widgetId }) => widgetId)).toEqual(['lamp'])
+  })
+
+  it('keeps the list and order the page and the reply index by', () => {
+    const { nodes, edges, displayDocuments } = graph(engine, design(LAMP, { id: 'free', type: 'Progress' }, READOUT), [pot()], [show('pot', 'value', 'temp')])
+    const routing = (engine === 'show' ? showControlRouting : playerControlGraph)(nodes, edges, displayDocuments, 'engine', groups)
+    expect(routing.phoneLive!.items).toEqual(heldPhoneLive(nodes.find(({ id }) => id === 'r')!.data.properties.phoneLive))
+    expect(routing.phoneLive!.items.map((item) => item!.widgetId)).toEqual(['lamp', 'free', 'temp'])
+    // Only the one that is fed is stored; the others go out as null.
+    expect(controlGraphCpp(routing.graph).helpers.join('\n')).toContain('static float _wrLive_r[1] = { NAN };')
+  })
+
+  it('emits a remote that only shows values', () => {
+    const routing = route(engine, design(READOUT), [pot()], [show('pot', 'value', 'temp')])
+    expect(servers(routing)).toBe(1)
+    expect(controlGraphCpp(routing.graph).helpers.join('\n').split('_wrPage_r[] PROGMEM')).toHaveLength(2)
+  })
+
+  it('keeps a control’s own value readable by a live item on the same page, with nodes between', () => {
+    const routing = route(engine, design(SLIDER, READOUT, { id: 'raw', type: 'Value Meter' }), [math(), math('again')], [
+      edge('r', 'remote:level', 'engine', 'minTime'), show('r', 'remote:level', 'raw'),
+      edge('r', 'remote:level', 'math', 'a'), edge('math', 'result', 'again', 'a'), show('again', 'result', 'temp')])
+    expect(routing.errors).toEqual([])
+    expect(routing.phoneLive!.readings.map(({ expression }) => expression)).toEqual(['n_again_result', 'n_r_remote_level'])
+    // Once, ahead of everything that reads its controls.
+    expect(routing.graph.instructions.map(({ nodeId }) => nodeId)).toEqual(['r', 'math', 'again'])
+    expect(servers(routing)).toBe(1)
+    expect(controlGraphCpp(routing.graph).helpers.join('\n')).toContain('_wrLive_r[2]')
+  })
+
+  it('serves a page with controls and nothing fed, without readings', () => {
+    const routing = route(engine, design(SLIDER, READOUT), [], [edge('r', 'remote:level', 'engine', 'minTime')])
+    expect(routing.errors).toEqual([])
+    expect(routing.phoneLive).toBeNull()
+    expect(servers(routing)).toBe(1)
+    const helpers = controlGraphCpp(routing.graph).helpers.join('\n')
+    expect(helpers).toContain('\\"l\\":[null]')
+    expect(helpers).not.toContain('_wrLive_r')
+  })
+
+  it('reads through a group', () => {
+    const routing = route(engine, design(SLIDER, READOUT), [node('box', 'Group', { groupId: 'double' })],
+      [edge('r', 'remote:level', 'box', 'x'), show('box', 'y', 'temp')])
+    expect(routing.errors).toEqual([])
+    expect(routing.phoneLive!.readings[0].expression).toBe('n_box__twice_result')
+    expect(servers(routing)).toBe(1)
+  })
+
+  it('samples a Beat Detect an item reads', () => {
+    const routing = route(engine, design(LAMP), [node('audio', 'Audio', engine === 'player' ? { sourceId: 'decoder:sd' } : {}), node('beat', 'BeatDetect')],
+      [edge('audio', 'audio', 'beat', 'audio'), show('beat', 'beat', 'lamp')])
+    expect(routing.errors).toEqual([])
+    expect(routing.phoneLive!.readings[0].expression).toBe('n_beat_beat')
+    expect(routing.sample.join('\n')).toContain('bool n_beat_beat')
+  })
+
+  it('marks a wire from another board with that board’s link', () => {
+    const { nodes, edges, displayDocuments } = graph(engine, design(READOUT, LAMP),
+      [node('board-root', 'Board'), node('board-2', 'Board'), node('enc', 'EncoderInput', { boardId: 'board-2' }), math()],
+      [show('enc', 'position', 'temp'), edge('enc', 'position', 'math', 'a'), show('math', 'result', 'lamp')])
+    const part = boardPartition(nodes, edges, 'board-root')
+    const routing = (engine === 'show' ? showControlRouting : playerControlGraph)(part.nodes, part.edges, displayDocuments, 'engine', groups)
+    expect(routing.errors).toEqual([])
+    // As in a normal sketch: only the wire itself, not what a node here makes of it.
+    expect(routing.phoneLive!.readings).toEqual([
+      { widgetId: 'temp', role: 'value', expression: expect.stringMatching(/^n_/), live: expect.stringMatching(/^_lnkUp\d$/) },
+      { widgetId: 'lamp', role: 'value', expression: '(n_math_result >= 0.5f)' },
+    ])
+  })
+
+  it('holds the page to the control graph’s limits', () => {
+    const chain = Array.from({ length: MAX_CONTROL_GRAPH_NODES + 1 }, (_, index) => math(`m${index}`))
+    const long = route(engine, design(READOUT), chain,
+      [...chain.slice(1).map((_, index) => edge(`m${index}`, 'result', `m${index + 1}`, 'a')), show(chain.at(-1)!.id, 'result', 'temp')])
+    expect(long.errors.join(' ')).toContain('exceeds')
+    const loop = route(engine, design(READOUT), [math(), math('back')],
+      [edge('math', 'result', 'back', 'a'), edge('back', 'result', 'math', 'a'), show('math', 'result', 'temp')])
+    expect(loop.errors).toHaveLength(1)
+    expect(loop.errors[0]).toContain('“Heat”')
+    expect(loop.errors[0]).toContain('cycle')
+  })
+})
+
+it('answers a player’s song, and a Song Info text it has to sample', () => {
+  const routing = route('player', design({ id: 'title', type: 'Text', properties: { source: 'title' } }, WORDS),
+    [node('song', 'SongInfo')], [
+      edge('engine', 'display', 'r', 'display'), edge('engine', 'display', 'song', 'display'), show('song', 'artist', 'words')])
+  expect(routing.errors).toEqual([])
+  expect(routing.phoneLive!.readings).toEqual([
+    { widgetId: 'words', role: 'value', expression: 'n_song_artist' },
+    { widgetId: 'title', role: 'value', expression: PLAYER_SOURCE_EXPRESSIONS.title },
+  ])
+  expect(routing.sample.join('\n')).toContain('char n_song_artist[')
+})
+
+it('leaves a remote without a page design to its list page', () => {
+  const nodes = [...graph('show', design(READOUT)).nodes.filter(({ id }) => id !== 'r'), node('r', 'WebRemoteInput'), pot()]
+  const routing = showControlRouting(nodes, [edge('set', 'patternset', 'engine', 'patternset'), edge('engine', 'frame', 'out', 'frame'), show('pot', 'value', 'temp')], {}, 'engine', groups)
+  expect(routing.phoneLive).toBeNull()
+  expect(routing.graph.instructions).toEqual([])
+})

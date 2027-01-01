@@ -108,6 +108,12 @@ export function phoneLiveSources(document: DisplayDocument): ReturnType<typeof d
   return displayWidgetSources({ widgets: document.widgets.filter(canBeLive) })
 }
 
+/** What a message calls a widget of the page: its label, or its type without one. */
+export function phoneWidgetName(document: DisplayDocument, widgetId: unknown): string {
+  const widget = document.widgets.find((entry) => entry.id === widgetId)
+  return widget ? widget.label || widget.type : typeof widgetId === 'string' ? widgetId : 'an unknown item'
+}
+
 const FULL = `This page has all ${PHONE_LIVE_LIMITS.items} live items it can hold. Remove or disconnect one first.`
 
 /**
