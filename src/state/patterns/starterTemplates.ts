@@ -6,6 +6,8 @@ import { selectedPhysicalBoardProfile } from '../../build/boards/boardProfiles'
 import { retargetHardwarePins } from '../../build/pins/pinRetarget'
 import { audioCapabilityIntent } from '../audio/audioCapabilities'
 import { FIRST_BUTTON_HANDLE, buttonBankHandle, buttonBankOutputs, normalizeButtonBankEntries } from '../player/buttonBank'
+import { WEB_REMOTE_NODE_TYPE, webRemoteOutputs, webRemotePortId } from '../peripherals/webRemote'
+import { isPhoneDocument, phoneDocumentControls } from '../displays/phoneDocument'
 import { IR_KIT_REMOTE_KEYS, irRemoteButtonHandle, irRemoteOutputs } from '../peripherals/irRemote'
 import { estimatePowerLoad } from '../../utils/validateGraph'
 import { powerSupplies } from '../peripherals/powerSupply'
@@ -14,7 +16,7 @@ import { syncDisplayNodesInContent } from '../displayNodeSync'
 import type { DisplayDocument, DisplayDocumentRegistry } from '../displays/displayDocument'
 import { displayDocumentPorts } from '../displays/displayRegistry'
 import { CUSTOM_DESIGN_LAYOUT } from '../displays/transportDisplay'
-import { touchStarterScreen } from './starterScreens'
+import { phoneStarterPage, touchStarterScreen } from './starterScreens'
 import type { StudioNode, StudioEdge } from '../graphStore'
 
 export interface StarterTemplate {
@@ -54,37 +56,22 @@ export interface StarterTemplate {
    *  unless the open project's board is already of the same target family;
    *  any other board would open the starter on a list of blocked checks. */
   boardProfile?: string
-  /** Controls a Web Remote opens holding, made after the graph loads by the
-   *  gesture a user would make: a wire from its Add control socket to the
-   *  property. Ids are the starter's local node ids. */
-  controls?: StarterControl[]
   preview: {
     nodes: Array<{ id: string; label: string; category: string; col: number; row: number }>
     edges: Array<{ source: string; sourceHandle: string; target: string; targetHandle: string; color: string }>
   }
-  /** `ids` maps each local node id to the id the built node carries. */
   build: () => BuiltStarter
 }
 
 export interface BuiltStarter {
   nodes: StudioNode[]
   edges: StudioEdge[]
-  ids: Record<string, string>
   /** The screen designs its panels show, by document id. */
   displayDocuments: DisplayDocumentRegistry
 }
 
-/** A design per TFT Display, by the panel's local node id, made for the document id it is given. */
+/** A design per TFT Display or Web Remote, by the node's local id, made for the document id it is given. */
 type StarterScreens = Record<string, (displayId: string) => DisplayDocument>
-
-
-export interface StarterControl {
-  /** The Web Remote node the control belongs to. */
-  host: string
-  target: string
-  /** The property or action input the control drives. */
-  port: string
-}
 
 export type StarterLevel = 'First patch' | 'Easy' | 'Intermediate' | 'Advanced'
 
@@ -170,7 +157,7 @@ function tutorialNote(
 }
 
 function template(
-  options: Pick<StarterTemplate, 'id' | 'name' | 'description' | 'completionSteps' | 'recommended' | 'activateMicrophone' | 'showPatterns' | 'playerPatterns' | 'slideshowPatterns' | 'demoReelPatterns' | 'demoTrack' | 'boardProfile' | 'controls'> & {
+  options: Pick<StarterTemplate, 'id' | 'name' | 'description' | 'completionSteps' | 'recommended' | 'activateMicrophone' | 'showPatterns' | 'playerPatterns' | 'slideshowPatterns' | 'demoReelPatterns' | 'demoTrack' | 'boardProfile'> & {
     nodeSpecs: NodeSpec[]
     edgeSpecs: EdgeSpec[]
     screens?: StarterScreens
@@ -179,9 +166,14 @@ function template(
     before?: string[]
   },
 ): StarterTemplate {
-  // A Touch Screen's outputs come from the design its panel shows, not from the library.
-  const screenPorts = Object.entries(options.screens ?? {})
-    .flatMap(([panelId, design]) => displayDocumentPorts(design(panelId)).outputs)
+  // A Touch Screen's outputs come from the design its panel shows, and a Web
+  // Remote's from its page, not from the library.
+  const screenPorts = Object.entries(options.screens ?? {}).flatMap(([id, design]) => {
+    const document = design(id)
+    return isPhoneDocument(document)
+      ? webRemoteOutputs(phoneDocumentControls(document), false)
+      : displayDocumentPorts(document).outputs
+  })
   return {
     id: options.id,
     name: options.name,
@@ -194,7 +186,6 @@ function template(
     ...(options.demoReelPatterns ? { demoReelPatterns: true } : {}),
     ...(options.demoTrack ? { demoTrack: true } : {}),
     ...(options.boardProfile ? { boardProfile: options.boardProfile } : {}),
-    ...(options.controls?.length ? { controls: options.controls } : {}),
     guide: {
       level: options.level,
       preview: options.preview,
@@ -225,32 +216,17 @@ function template(
             row: spec.row ?? 0,
           }
         }),
-      edges: [
-        ...options.edgeSpecs.map((spec) => {
-          const srcDef = LIBRARY_DEF.get(options.nodeSpecs.find((node) => node.id === spec.source)?.type ?? '')
-          const srcPort = [...(srcDef?.outputs ?? []), ...screenPorts].find((port) => port.id === spec.sourceHandle)
-          return {
-            source: spec.source,
-            sourceHandle: spec.sourceHandle,
-            target: spec.target,
-            targetHandle: spec.targetHandle,
-            color: portColor(srcPort?.dataType ?? 'float'),
-          }
-        }),
-        // The control wires the starter opens with, so the gallery's map
-        // shows what the phone drives.
-        ...(options.controls ?? []).map((control) => {
-          const target = LIBRARY_DEF.get(options.nodeSpecs.find((node) => node.id === control.target)?.type ?? '')
-          const port = target?.inputs.find((input) => input.id === control.port)
-          return {
-            source: control.host,
-            sourceHandle: `control:${control.target}:${control.port}`,
-            target: control.target,
-            targetHandle: control.port,
-            color: portColor(port?.dataType ?? 'float'),
-          }
-        }),
-      ],
+      edges: options.edgeSpecs.map((spec) => {
+        const srcDef = LIBRARY_DEF.get(options.nodeSpecs.find((node) => node.id === spec.source)?.type ?? '')
+        const srcPort = [...(srcDef?.outputs ?? []), ...screenPorts].find((port) => port.id === spec.sourceHandle)
+        return {
+          source: spec.source,
+          sourceHandle: spec.sourceHandle,
+          target: spec.target,
+          targetHandle: spec.targetHandle,
+          color: portColor(srcPort?.dataType ?? 'float'),
+        }
+      }),
     },
     build: () => buildGraph(options.nodeSpecs, options.edgeSpecs, options.screens),
   }
@@ -271,10 +247,10 @@ function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[], screens: Start
   const uid = Date.now()
   const idFor = (localId: string) => `${localId}-${uid}`
 
-  // A panel's design is a document of its own, under the panel's id as
-  // `createScreenDesignForPanel` files one.
+  // A design is a document of its own, under its node's id as
+  // `createScreenDesignForPanel` and `createPhoneDesign` file one.
   const displayDocuments: DisplayDocumentRegistry = Object.fromEntries(
-    Object.entries(screens).map(([panelId, design]) => [idFor(panelId), design(idFor(panelId))]))
+    Object.entries(screens).map(([id, design]) => [idFor(id), design(idFor(id))]))
 
   const bareNodes: StudioNode[] = nodeSpecs.map((spec) => {
     const def = LIBRARY_DEF.get(spec.type)
@@ -282,7 +258,10 @@ function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[], screens: Start
     const properties = Object.fromEntries(Object.entries({
       ...resolveDefaultProperties(def.type, def.defaultProperties),
       ...(spec.properties ?? {}),
-      ...(screens[spec.id] ? { displayId: idFor(spec.id), tftLayout: CUSTOM_DESIGN_LAYOUT } : {}),
+      ...(screens[spec.id] ? {
+        displayId: idFor(spec.id),
+        ...(def.type === WEB_REMOTE_NODE_TYPE ? {} : { tftLayout: CUSTOM_DESIGN_LAYOUT }),
+      } : {}),
     }).map(([key, value]) => [
       key,
       typeof value === 'string' && value.startsWith('$') ? idFor(value.slice(1)) : value,
@@ -312,8 +291,8 @@ function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[], screens: Start
     }
   })
 
-  // The panel and its Touch Screen take their widget sockets from the design,
-  // before the edges below look those sockets up.
+  // The panel, its Touch Screen and a Web Remote take their sockets from the
+  // design, before the edges below look those sockets up.
   const { nodes } = syncDisplayNodesInContent({ nodes: bareNodes, edges: [] }, displayDocuments)
 
   const nodeById = new Map(nodeSpecs.map((spec) => [spec.id, nodes.find((n) => n.id === idFor(spec.id))!]))
@@ -336,7 +315,8 @@ function buildGraph(nodeSpecs: NodeSpec[], edgeSpecs: EdgeSpec[], screens: Start
     } as StudioEdge
   })
 
-  return { nodes, edges, ids: Object.fromEntries(nodeSpecs.map((spec) => [spec.id, idFor(spec.id)])), displayDocuments }
+  // Again with the wires, which decide what a phone page shows live.
+  return { ...syncDisplayNodesInContent({ nodes, edges }, displayDocuments), displayDocuments }
 }
 
 function withFirstLedDataPin(nodes: StudioNode[], dataPin: number): StudioNode[] {
@@ -920,38 +900,49 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
   template({
     id: 'web-remote',
     level: 'Easy',
-    preview: 'Work the controls on the Web Remote node, or open its phone preview.',
+    preview: 'Open Phone preview on the Web Remote node and work the page with the mouse.',
     before: ['A Wi-Fi network, and a phone on it'],
     name: 'Web Remote',
-    description: 'A control page on your phone shaping a fire: its height, embers and turbulence, and the LEDs’ brightness.',
+    description: 'A designed page on your phone for a campfire: dials and sliders shape the flames, buttons change the palette, and live readings come back.',
     completionSteps: [
-      'Drag Cooling, Sparking, Intensity and Turbulence on the Web Remote node and watch the fire change.',
-      'Drag Add control on the Web Remote onto another property, or swap Fire for another pattern and wire its properties.',
+      'Open Phone preview on the Web Remote node, turn the Cooling and Sparking dials, and watch the fire change.',
+      'Press the arrows to step through the palettes; the page shows the name and colours now burning.',
+      'Press Edit page to move, restyle or re-theme anything, or drag Add control onto another property.',
       'Enter your Wi-Fi network on the Board, check the LED pins and capacity, then upload.',
       'Open the board’s address on a phone on the same network to use the page.',
     ],
+    screens: { remote: phoneStarterPage },
     nodeSpecs: [
-      { id: 'remote', type: 'WebRemoteInput', col: 0, row: 0 },
+      { id: 'remote', type: 'WebRemoteInput', col: 0, row: 0, properties: { title: 'Campfire' } },
+      // Opens on the palette Fire has with nothing wired.
+      { id: 'bank', type: 'PaletteBank', col: 1, row: 1, properties: { palettes: ['fire', 'lava', 'emberglow', 'sunset', 'ocean', 'aurora'], select: 0 } },
       // The classic style, the one Intensity shapes as well: Fire2012 has no
       // such control, and the page is here to move every one the fire has.
-      { id: 'fire', type: 'Fire', properties: { fireStyle: 'classic' }, col: 1, row: 0 },
-      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix', ...LIT_OUTPUT }, col: 2, row: 0 },
+      { id: 'fire', type: 'Fire', properties: { fireStyle: 'classic' }, col: 2, row: 0 },
+      // One colour travelling through the palette, for the page's swatch.
+      { id: 'sweep', type: 'PaletteSweep', col: 2, row: 1, properties: { rate: 0.15 } },
+      { id: 'out', type: 'MatrixOutput', properties: { form: 'matrix', ...LIT_OUTPUT }, col: 3, row: 0 },
       tutorialNote(
         'guide', 0, -1,
-        'WEB REMOTE \nThe board serves a page of controls over Wi-Fi; each control is wired to the property it changes.\nDrag Add control onto any property to put it on the page.',
+        'WEB REMOTE \nThe board serves this page over Wi-Fi. Every control on it is an output of the Web Remote node, wired to what it changes.\nReadings go the other way: wired into the Web Remote, or read from the LED output on its Display input.',
         TRY_COLOR,
       ),
     ],
     edgeSpecs: [
       { source: 'fire', sourceHandle: 'frame', target: 'out', targetHandle: 'frame' },
-    ],
-    controls: [
-      { host: 'remote', target: 'out', port: 'enabled' },
-      { host: 'remote', target: 'out', port: 'brightness' },
-      { host: 'remote', target: 'fire', port: 'cooling' },
-      { host: 'remote', target: 'fire', port: 'sparking' },
-      { host: 'remote', target: 'fire', port: 'intensity' },
-      { host: 'remote', target: 'fire', port: 'turbulence' },
+      { source: 'remote', sourceHandle: webRemotePortId('power'), target: 'out', targetHandle: 'enabled' },
+      { source: 'remote', sourceHandle: webRemotePortId('brightness'), target: 'out', targetHandle: 'brightness' },
+      { source: 'remote', sourceHandle: webRemotePortId('cooling'), target: 'fire', targetHandle: 'cooling' },
+      { source: 'remote', sourceHandle: webRemotePortId('sparking'), target: 'fire', targetHandle: 'sparking' },
+      { source: 'remote', sourceHandle: webRemotePortId('intensity'), target: 'fire', targetHandle: 'intensity' },
+      { source: 'remote', sourceHandle: webRemotePortId('turbulence'), target: 'fire', targetHandle: 'turbulence' },
+      { source: 'remote', sourceHandle: webRemotePortId('palette-previous'), target: 'bank', targetHandle: 'previous' },
+      { source: 'remote', sourceHandle: webRemotePortId('palette-next'), target: 'bank', targetHandle: 'next' },
+      { source: 'bank', sourceHandle: 'palette', target: 'fire', targetHandle: 'paletteIn' },
+      { source: 'bank', sourceHandle: 'palette', target: 'sweep', targetHandle: 'paletteIn' },
+      { source: 'bank', sourceHandle: 'name', target: 'remote', targetHandle: 'widget:palette-name:value' },
+      { source: 'sweep', sourceHandle: 'color', target: 'remote', targetHandle: 'widget:glow:value' },
+      { source: 'out', sourceHandle: 'display', target: 'remote', targetHandle: 'display' },
     ],
   }),
   template({

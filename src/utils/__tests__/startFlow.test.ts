@@ -19,8 +19,9 @@ import { liveExampleForNode } from '../../components/HelpModal/liveExamples'
 import { NODE_LIBRARY } from '../../state/nodeLibrary'
 import { useGraphStore, type StudioEdge, type StudioNode } from '../../state/graphStore'
 import { displayWidgetGoTo } from '../../state/displays/displayDocument'
-import { displayWidgetIsControl } from '../../state/displays/displayRegistry'
+import { displayWidgetIsControl, TOUCH_CONTROL_ADD_HANDLE } from '../../state/displays/displayRegistry'
 import { displayLayoutIssues } from '../../state/displays/displayEditor'
+import { isPhoneDocument } from '../../state/displays/phoneDocument'
 import { customDisplayResourceIssues } from '../../state/displays/customDisplayResources'
 import { evaluateGraphFull } from '../../state/graphEvaluator'
 import { useProjectStore } from '../../state/projectStore'
@@ -308,8 +309,8 @@ describe('startFlow', () => {
   })
 
   /*
-   * The control starters open with their controls made, not listed: each is
-   * a wire from the host to the property, as a user's own would be.
+   * The control starters open with their controls made and wired, as a
+   * user's own would be.
    */
   describe('a control starter', () => {
     const loaded = (id: string) => {
@@ -358,19 +359,36 @@ describe('startFlow', () => {
       expect(ledStatus(nodes, edges)).toMatchObject({ enabled: true, brightness: 1 })
     })
 
-    it('opens the Web Remote starter with a phone control per property', () => {
-      const { nodes, edges, byType, wires } = loaded('web-remote')
+    it('opens the Web Remote starter on its designed page with everything wired', () => {
+      const { nodes, edges, displayDocuments, byType, wires } = loaded('web-remote')
       const remote = byType('WebRemoteInput')
       expect(wires(remote)).toEqual([
         'MatrixOutput.enabled', 'MatrixOutput.brightness',
         'Fire.cooling', 'Fire.sparking', 'Fire.intensity', 'Fire.turbulence',
+        'PaletteBank.previous', 'PaletteBank.next',
       ])
-      expect((remote.data.properties.controls as { type: string; label: string }[])
-        .map((control) => [control.type, control.label])).toEqual([
-        ['Toggle', 'Enabled'], ['Slider', 'Brightness'],
-        ['Slider', 'Cooling'], ['Slider', 'Sparking'], ['Slider', 'Intensity'], ['Slider', 'Turbulence'],
-      ])
+      const page = displayDocuments[String(remote.data.properties.displayId)]
+      expect(isPhoneDocument(page)).toBe(true)
+      expect(page.widgets.every((widget) => widget.bounds)).toBe(true)
+      // Every socket the page gives the node is wired but the heading's, and no wire misses one.
+      const sockets = (ports: unknown) => (ports as { id: string }[]).map((port) => port.id)
+        .filter((id) => id !== TOUCH_CONTROL_ADD_HANDLE).sort()
+      expect(edges.filter((edge) => edge.source === remote.id).map((edge) => edge.sourceHandle).sort())
+        .toEqual(sockets(remote.data.outputs))
+      expect(edges.filter((edge) => edge.target === remote.id).map((edge) => edge.targetHandle).sort())
+        .toEqual(sockets(remote.data.inputs).filter((id) => id !== 'widget:title:value'))
+      // Each control starts where its property is, on the node and on the page.
+      const starts = (controls: readonly { id: string; properties: Record<string, unknown> }[]) => (
+        Object.fromEntries(controls.map((control) => [control.id, control.properties.initial])))
+      const expected = { power: true, brightness: 1, cooling: 55, sparking: 120, intensity: 0.7, turbulence: 1 }
+      expect(starts(remote.data.properties.controls as never)).toMatchObject(expected)
+      expect(starts(page.widgets)).toMatchObject(expected)
+      expect(displayLayoutIssues(page)).toEqual([])
       expect(validateGraph(nodes, edges).errors).toEqual([])
+      // Nothing to put right but the Wi-Fi name, which is the user's to enter.
+      expect(buildGraphDiagnostics(nodes, edges, { selectedFqbn: 'esp32:esp32:esp32', displayDocuments })
+        .map((diagnostic) => diagnostic.id).filter((id) => id !== 'supply-prompt'))
+        .toEqual(['network-config-board-is-missing-its-wi-fi-ssid'])
       expect(ledStatus(nodes, edges)).toMatchObject({ enabled: true, brightness: 1 })
     })
 

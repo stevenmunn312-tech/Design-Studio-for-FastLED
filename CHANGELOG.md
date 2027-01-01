@@ -15,7 +15,8 @@ share link, migrating it where a shape has changed.
   **Touch Screen Control** (a three-screen touch panel with dials for a pattern's
   shape, a palette picker, and the LEDs' power and brightness),
   **IR Remote** (the kit remote stepping patterns, dimming and blacking out),
-  **Web Remote** (a phone page shaping a fire and the LEDs' brightness) and
+  **Web Remote** (a designed phone page for a campfire, with dials, sliders, a
+  palette picker and live readings) and
   **ESP-NOW Dimmer** (a second board dimming the LEDs by radio). The screen and
   phone starters open with their controls already made and wired.
 - Two sensor parts come with the app, so Digital Sensor and Analog Sensor work
@@ -218,6 +219,8 @@ share link, migrating it where a shape has changed.
 - A small OLED or a fixed colour screen counts a name by its characters, as the preview
   does. The board counted bytes, so an accented or non-Latin name was cut too early
   and drew several `?` for one letter.
+- **Tidy** keeps a Web Remote left of what it controls when readings come back to its
+  page. It was moved to the far right.
 - An undo that cannot bring a wire back, because the phone page has no room among its
   16 live items, says so. The wire was left out without a word.
 - The warning that a phone page is not served shows beside an upload error that has

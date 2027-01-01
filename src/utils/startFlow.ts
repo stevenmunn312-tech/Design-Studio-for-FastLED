@@ -1,4 +1,4 @@
-import { connectWireFirstControl, rootGraphNodes, useGraphStore } from '../state/graphStore'
+import { rootGraphNodes, useGraphStore } from '../state/graphStore'
 import { useAudioStore } from '../state/audio/audioStore'
 import { STARTER_TEMPLATES, buildBoardAwareStarter, type StarterTemplate } from '../state/patterns/starterTemplates'
 import { starterDemoReelPatterns, starterPlayerPatterns, starterShowPatterns, starterSlideshowPatterns } from '../state/patterns/starterShowPatterns'
@@ -185,30 +185,16 @@ function selectStartBoard(profileId: string | undefined) {
   if (fqbn) useUploadStore.getState().setSelectedFqbn(fqbn)
 }
 
-/**
- * A control starter opens holding its controls, each made the way a user
- * makes one: a wire from the host's Add control socket to the property, so
- * the control takes the property's own label, range and value.
- */
-function wireStarterControls(template: StarterTemplate, ids: Record<string, string>) {
-  for (const control of template.controls ?? []) {
-    const hostId = ids[control.host]
-    const targetId = ids[control.target]
-    if (hostId && targetId) connectWireFirstControl(hostId, targetId, control.port)
-  }
-}
-
 export function startTemplate(template: StarterTemplate, options?: StartFlowOptions) {
   const generation = ++startFlowGeneration
   selectStartBoard(template.boardProfile)
   const graph = useGraphStore.getState()
-  const { nodes, edges, ids, displayDocuments } = buildBoardAwareStarter(
+  const { nodes, edges, displayDocuments } = buildBoardAwareStarter(
     template,
     rootGraphNodes(graph),
     useUploadStore.getState().selectedFqbn,
   )
   useGraphStore.getState().loadGraph(nodes, edges, { displayDocuments })
-  wireStarterControls(template, ids)
   seedCollection(template.playerPatterns ? starterPlayerPatterns
     : template.showPatterns ? starterShowPatterns
     : template.slideshowPatterns ? starterSlideshowPatterns

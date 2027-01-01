@@ -2,6 +2,8 @@ import type { DisplayDocument, DisplayWidget, DisplayWidgetProperty, DisplayWidg
 import { createDisplayDocument } from '../displays/displayEditor'
 import { defaultDisplayWidgetProperties } from '../displays/displayRegistry'
 import { applyDisplayThemePreset } from '../displays/displayThemePresets'
+import { createPhoneDocument } from '../displays/phoneDocument'
+import { PHONE_CANVAS, PHONE_PAGE_MARGIN } from '../displays/phoneWidgets'
 import { adoptedControlRange } from '../player/wireFirstControls'
 
 /*
@@ -36,19 +38,21 @@ const SCREENS = [
   { id: 'light', name: 'Light', icon: 'icon:power' },
 ] as const
 
+type AddWidget = (
+  type: DisplayWidgetType, id: string, label: string, box: Box, properties?: Properties, parentId?: string,
+) => DisplayWidget
+
+/** Draws widgets on one screen of a design, over each type's own defaults. */
+const onScreen = (screenId: string): AddWidget => (type, id, label, [x, y, width, height], properties = {}, parentId) => ({
+  id, type, label, screenId,
+  bounds: { x, y, width, height },
+  ...(parentId ? { parentId } : {}),
+  properties: { ...defaultDisplayWidgetProperties(type), ...properties },
+})
+
 /** The Touch Screen Control starter's design: three screens, one row of tabs. */
 export function touchStarterScreen(displayId: string): DisplayDocument {
   const base = createDisplayDocument(displayId, 240, 320)
-
-  const onScreen = (screenId: string) => (
-    type: DisplayWidgetType, id: string, label: string, [x, y, width, height]: Box,
-    properties: Properties = {}, parentId?: string,
-  ): DisplayWidget => ({
-    id, type, label, screenId,
-    bounds: { x, y, width, height },
-    ...(parentId ? { parentId } : {}),
-    properties: { ...defaultDisplayWidgetProperties(type), ...properties },
-  })
 
   /** The heading and the tabs every screen has. The current tab is a lit icon, the rest are buttons. */
   const frame = (screen: typeof SCREENS[number]): DisplayWidget[] => {
@@ -129,6 +133,55 @@ export function touchStarterScreen(displayId: string): DisplayDocument {
       light('Container', 'brightness-card', 'Brightness card', [MARGIN, 200, CARD_WIDTH, 56]),
       light('Image/Icon', 'brightness-icon', 'Brightness icon', [12, 204, 48, 48], { assetId: 'control:10-arcade-candy:brightness' }, 'brightness-card'),
       light('Slider', 'brightness', 'Brightness', [68, 204, 152, 48], rangeOf('MatrixOutput', 'outputBrightness'), 'brightness-card'),
+    ],
+  }
+}
+
+const EMBER = 'control:06-ember-pulse'
+const PAGE_WIDTH = PHONE_CANVAS.width - 2 * PHONE_PAGE_MARGIN
+
+/** The Web Remote starter's phone page: one screen, so every control is under a thumb. */
+export function phoneStarterPage(displayId: string): DisplayDocument {
+  const base = createPhoneDocument(displayId, [])
+  const add = onScreen(base.screens[0].id)
+  const card = (id: string, label: string, y: number, height: number) => (
+    add('Container', id, label, [PHONE_PAGE_MARGIN, y, PAGE_WIDTH, height]))
+  const slider = (id: string, label: string, y: number, nodeType: string, property: string) => (
+    add('Slider', id, label, [PHONE_PAGE_MARGIN, y, PAGE_WIDTH, 72], { ...rangeOf(nodeType, property), showLabel: true }))
+
+  return {
+    ...base,
+    theme: {
+      ...applyDisplayThemePreset(base.theme, 'theme:06-ember-pulse'),
+      background: { kind: 'image', assetId: 'background:06-ember-pulse:240x320' },
+      // Flat cards: a widget inside a card shows no frame of its own.
+      borderWidth: 0,
+    },
+    widgets: [
+      card('header', 'Header', 16, 72),
+      add('Toggle', 'power', 'LEDs on', [24, 24, 56, 56], {
+        assetId: `${EMBER}:led-toggle`, presentation: 'icon',
+      }, 'header'),
+      add('Text', 'title', 'Title', [88, 24, 136, 56], { text: 'Campfire', fontSize: 24, wrap: false }, 'header'),
+      // Reads the LED output wired into Display, so it needs no wire of its own.
+      add('Status Indicator', 'lit', 'LEDs', [232, 32, 104, 40], { source: 'lit', onLabel: 'LIVE', offLabel: 'DARK' }, 'header'),
+
+      card('palette-card', 'Palette card', 96, 88),
+      add('Button', 'palette-previous', 'Previous palette', [24, 112, 56, 56], {
+        text: 'Back', assetId: `${EMBER}:pattern-previous`, presentation: 'icon',
+      }, 'palette-card'),
+      // The running palette itself, swept through by the Palette Sweep node.
+      add('Colour Swatch', 'glow', 'Palette colour', [88, 104, 184, 40], { showHex: false }, 'palette-card'),
+      add('Text', 'palette-name', 'Palette name', [88, 144, 184, 32], { text: 'Palette', align: 'center', wrap: false }, 'palette-card'),
+      add('Button', 'palette-next', 'Next palette', [280, 112, 56, 56], {
+        text: 'Next', assetId: `${EMBER}:pattern-next`, presentation: 'icon',
+      }, 'palette-card'),
+
+      add('Dial', 'cooling', 'Cooling', [16, 192, 160, 160], { ...rangeOf('Fire', 'cooling'), showLabel: true }),
+      add('Dial', 'sparking', 'Sparking', [184, 192, 160, 160], { ...rangeOf('Fire', 'sparking'), showLabel: true }),
+      slider('intensity', 'Intensity', 360, 'Fire', 'intensity'),
+      slider('turbulence', 'Turbulence', 440, 'Fire', 'turbulence'),
+      slider('brightness', 'Brightness', 520, 'MatrixOutput', 'outputBrightness'),
     ],
   }
 }

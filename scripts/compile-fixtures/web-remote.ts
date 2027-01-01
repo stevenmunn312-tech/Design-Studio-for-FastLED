@@ -23,6 +23,7 @@
  * - `live-show-output` and `live-player-output`: the same two with the LED
  *   output on the page's one Display input, reading the brightness and Enabled
  *   that the page's own Slider and Toggle are wired to.
+ * - `starter`: the Start Gallery's Web Remote as the app opens it, for an ESP32.
  *   Each live sketch prints the app's RAM estimate for the remote, to hold
  *   against the compiler's, and reports telemetry, so it also serves the load
  *   measurement (scripts/bench/web-remote-load.py).
@@ -42,8 +43,9 @@ import { applyDisplayThemePreset, displayThemePreset } from '../../src/state/dis
 import { createPhoneDocument, phoneDocumentControls } from '../../src/state/displays/phoneDocument'
 import { heldPhoneLive, PHONE_LIVE_LIMITS, type PhoneLiveItem } from '../../src/state/displays/phoneLive'
 import { syncDisplayNodesInContent } from '../../src/state/displayNodeSync'
+import { buildBoardAwareStarter, STARTER_TEMPLATES } from '../../src/state/patterns/starterTemplates'
 import type { GroupRegistry } from '../../src/state/evaluator/types'
-import type { StudioEdge, StudioNode } from '../../src/state/graphStore'
+import { useGraphStore, type StudioEdge, type StudioNode } from '../../src/state/graphStore'
 import { NODE_LIBRARY, libraryDefaults } from '../../src/state/nodeLibrary'
 import { useNetworkCredentialsStore } from '../../src/state/peripherals/networkCredentials'
 import {
@@ -503,6 +505,24 @@ function outputSketch(name: string, kind: LiveKind): string {
   return source
 }
 
+/** The Start Gallery's Web Remote, as the app opens it. */
+async function starterSketch(): Promise<string> {
+  const template = STARTER_TEMPLATES.find(({ id }) => id === 'web-remote')
+  if (!template) throw new Error('No Web Remote starter')
+  const built = buildBoardAwareStarter(template, [board(ESP32.profileId)], ESP32.fqbn)
+  // A starter's ids carry the time it was opened; without it the same starter is the same sketch.
+  const { nodes: starterNodes, edges: starterEdges, displayDocuments: starterPages } = JSON.parse(
+    JSON.stringify(built).replace(/-\d{13}\b/g, '')) as typeof built
+  // Loading is what starts each control at its property's value.
+  useGraphStore.getState().loadGraph(starterNodes, starterEdges, { displayDocuments: starterPages })
+  const { nodes, edges, displayDocuments } = useGraphStore.getState()
+  const [[pageId, document]] = Object.entries(displayDocuments)
+  const art = { [pageId]: await packArt(document) }
+  const errors = findDeployBlockingErrors(nodes, edges, ESP32.fqbn, displayDocuments, {}, art)
+  if (errors.length > 0) throw new Error(`starter: ${errors.join(' ')}`)
+  return generateCpp(nodes, edges, {}, { displayDocuments, phonePageArt: art })
+}
+
 const sketches: Record<string, string> = {
   'list-32': sketch('esp32-generic-devkit-38pin', 27),
   'list-32-esp8266': sketch('esp8266-lolin-d1-mini', 5),
@@ -518,6 +538,7 @@ const sketches: Record<string, string> = {
   'live-player': liveSketch('live-player', LIVE_PLAYER, ESP32),
   'live-show-output': outputSketch('live-show-output', LIVE_SHOW),
   'live-player-output': outputSketch('live-player-output', LIVE_PLAYER),
+  starter: await starterSketch(),
 }
 
 const outDir = resolve(process.argv[2] ?? 'artifacts/web-remote-compile')
