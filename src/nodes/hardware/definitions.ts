@@ -266,7 +266,7 @@ export const HARDWARE_DESCRIPTIONS: Record<string, string> = {
   EthernetModule: 'Wired Ethernet for the board\'s whole network in place of Wi-Fi; a bench part.',
   PowerSupply: 'Your LED supply, rated from its label or a catalogue part.',
   Contactor: 'Switches a bank of supplies\' mains; a relay or MOSFET channel drives its coil.',
-  PowerConverter: 'Converts a DC source to 5 V for the controller or LED rail.',
+  PowerConverter: 'Steps a DC source down for the controller or LED rail.',
   BatteryPack: 'Defines a lithium pack from an exact cell and its series-parallel count.',
   BatteryModule: 'Adds pack protection, balancing, charging, or an integrated 5 V output.',
   PdTriggerSource: 'Asks a USB-C charger for a fixed voltage to feed a converter or load.',

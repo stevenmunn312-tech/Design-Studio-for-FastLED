@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1728 651" width="1728" height="651" role="img" aria-label="Where two rings cross">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1728 651" width="1728" height="651" role="img" aria-label="Where two discs cross">
 <defs><pattern id="dotGrid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="rgba(255,255,255,0.04)"/></pattern></defs>
 <rect width="1728" height="651" fill="#0d0f12"/>
 <rect width="1728" height="651" fill="url(#dotGrid)"/>

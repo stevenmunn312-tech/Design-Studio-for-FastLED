@@ -9,17 +9,13 @@
 <g id="lamp-6.94x6.94"><rect x="-2.78" y="-1.53" width="12.49" height="9.99" rx="5.00" fill-opacity="0.34"/><rect width="6.94" height="6.94" rx="1.53"/></g>
 <g id="lamp-8.25x8.25"><rect x="-3.30" y="-1.81" width="14.85" height="11.88" rx="5.94" fill-opacity="0.34"/><rect width="8.25" height="8.25" rx="1.81"/></g>
 </defs>
-<path d="M284,701 C482,701 526,784 724,784" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
-<path d="M284,701 C482,701 526,784 724,784" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
-<path d="M284,701 C482,701 526,784 724,784" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M284,681 C482,681 526,784 724,784" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
+<path d="M284,681 C482,681 526,784 724,784" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
+<path d="M284,681 C482,681 526,784 724,784" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
 <circle cx="724" cy="784" r="3" fill="#c9ea47"/>
-<path d="M284,673 C482,673 526,863 724,863" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
-<path d="M284,673 C482,673 526,863 724,863" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
-<path d="M284,673 C482,673 526,863 724,863" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
-<circle cx="724" cy="863" r="3" fill="#c9ea47"/>
-<path d="M284,729 C329,729 339,718 384,718" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
-<path d="M284,729 C329,729 339,718 384,718" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
-<path d="M284,729 C329,729 339,718 384,718" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M284,709 C329,709 339,718 384,718" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
+<path d="M284,709 C329,709 339,718 384,718" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
+<path d="M284,709 C329,709 339,718 384,718" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
 <circle cx="384" cy="718" r="3" fill="#c9ea47"/>
 <path d="M624,656 C669,656 679,844 724,844" fill="none" stroke="#47ea88" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
 <path d="M624,656 C669,656 679,844 724,844" fill="none" stroke="#47ea88" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
@@ -33,11 +29,11 @@
 <path d="M964,784 C1009,784 1019,552 1064,552" fill="none" stroke="#47c9ea" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
 <path d="M964,784 C1009,784 1019,552 1064,552" fill="none" stroke="#47c9ea" stroke-width="1.2" stroke-linecap="round"/>
 <circle cx="1064" cy="552" r="3" fill="#47c9ea"/>
-<path d="M1304,524 C1349,524 1359,564 1404,564" fill="none" stroke="#4747ea" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
-<path d="M1304,524 C1349,524 1359,564 1404,564" fill="none" stroke="#4747ea" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
-<path d="M1304,524 C1349,524 1359,564 1404,564" fill="none" stroke="#4747ea" stroke-width="1.2" stroke-linecap="round"/>
-<circle cx="1404" cy="564" r="3" fill="#4747ea"/>
-<g transform="translate(44,564)">
+<path d="M1304,524 C1349,524 1359,584 1404,584" fill="none" stroke="#4747ea" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
+<path d="M1304,524 C1349,524 1359,584 1404,584" fill="none" stroke="#4747ea" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
+<path d="M1304,524 C1349,524 1359,584 1404,584" fill="none" stroke="#4747ea" stroke-width="1.2" stroke-linecap="round"/>
+<circle cx="1404" cy="584" r="3" fill="#4747ea"/>
+<g transform="translate(44,544)">
 <defs><linearGradient id="tint-input" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d342d"/><stop offset="1" stop-color="#1f242b"/></linearGradient></defs>
 <rect x="0" y="0" width="240" height="322.2" rx="8" fill="#1f242b" filter="url(#shadow)"/>
 <rect x="0" y="0" width="240" height="322.2" rx="8" fill="url(#tint-input)"/>
@@ -73,7 +69,7 @@
 <text x="210" y="204" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">60</text>
 </g>
 <text x="224" y="204" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="8" y="223" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Cc</text>
+<text x="8" y="223" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">CC</text>
 <g>
 <rect x="98" y="217" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="217" width="0.6" height="4" rx="2" fill="#d633ff"/>
@@ -451,15 +447,14 @@
 </g>
 <circle cx="0" cy="340" r="9" fill="#9aa0a6" opacity="0.22"/>
 <circle cx="0" cy="340" r="6" fill="#9aa0a6"/>
-<text x="8" y="363" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" opacity="0.7">Intensity</text>
-<g opacity="0.45">
+<text x="8" y="363" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Intensity</text>
+<g>
 <rect x="98" y="357" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
 <rect x="98" y="357" width="72.0" height="4" rx="2" fill="#d633ff"/>
 <circle cx="170.0" cy="359" r="6" fill="#d633ff"/>
 <text x="210" y="363" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">1</text>
 </g>
-<circle cx="0" cy="359" r="9" fill="#9aa0a6" opacity="0.22"/>
-<circle cx="0" cy="359" r="6" fill="#9aa0a6"/>
+<text x="224" y="363" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
 <text x="8" y="383" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Color</text>
 <rect x="98" y="370" width="28" height="18" rx="4" fill="#dfe8ff" stroke="rgba(255,255,255,0.1)"/>
 <rect x="0.5" y="0.5" width="239" height="395" rx="7.5" fill="none" stroke="rgba(255,255,255,0.1)"/>
@@ -1079,7 +1074,7 @@
 </g>
 <rect x="0.5" y="0.5" width="239" height="455" rx="7.5" fill="none" stroke="rgba(255,255,255,0.1)"/>
 </g>
-<g transform="translate(1404,244)">
+<g transform="translate(1404,264)">
 <defs><linearGradient id="tint-output" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#372946"/><stop offset="1" stop-color="#1f242b"/></linearGradient></defs>
 <rect x="0" y="0" width="280" height="539" rx="8" fill="#1f242b" filter="url(#shadow)"/>
 <rect x="0" y="0" width="280" height="539" rx="8" fill="url(#tint-output)"/>

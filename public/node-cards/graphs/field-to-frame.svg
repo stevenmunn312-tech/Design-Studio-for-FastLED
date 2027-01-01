@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1048 671" width="1048" height="671" role="img" aria-label="A hexagon outline that glows and breathes">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1048 671" width="1048" height="671" role="img" aria-label="A hexagon that glows and breathes">
 <defs><pattern id="dotGrid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="rgba(255,255,255,0.04)"/></pattern></defs>
 <rect width="1048" height="671" fill="#0d0f12"/>
 <rect width="1048" height="671" fill="url(#dotGrid)"/>

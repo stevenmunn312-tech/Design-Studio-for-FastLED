@@ -27,14 +27,14 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
       },
       wires: ['swirl.field > paint.field'],
       explanation: 'Field Formula adds five times the angle to ten times the distance from the centre, which bends five arms into a spiral; subtracting time turns it. Field → Frame paints the result with the synthwave palette.',
-      preview: 'The {output} shows a pink and blue five-armed spiral turning slowly.',
+      preview: 'The {output} shows a violet, pink and gold five-armed spiral turning slowly.',
     }),
   },
 
   FieldNoise: {
     overview: [
       'Field Noise is noise as a field: soft, organic values that drift over time. By default it is fractal noise built from FastLED’s inoise8, clouds of layered detail; Type switches it to the Noise pattern’s other algorithms: simplex clouds, a looping 4D noise, Worley cells, plasma, or Gabor bands.',
-      'Scale sets the size of the features, Octaves the amount of fine detail in the cloud types, and Speed the drift. Worley Mode, Frequency and Orientation tune the Worley and Gabor types, and Contrast spreads the field about its middle. Shape folds the noise into sharp ridges or rounded billows. Wrap X joins the left and right edges for a ring or corkscrew.',
+      'Scale sets the size of the features, Octaves the amount of fine detail in the cloud types, and Speed the drift. Worley, Frequency and Orientation tune the Worley and Gabor types, and Contrast spreads the field about its middle. Shape folds the noise into sharp ridges or rounded billows. Wrap X joins the left and right edges for a ring or corkscrew.',
       'Layered noise averages towards the middle, so most of the field sits between about 0.4 and 0.65. Set Field → Frame’s Low and High round those values and the palette’s darkest and brightest colours come into play.',
     ],
     outputs: { field: FIELD_OUT },
@@ -48,14 +48,14 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
       wires: ['clouds.field > paint.field'],
       output: RING(24),
       explanation: 'Field Noise with Wrap X joins the canvas’s left and right edges, so on an LED ring the drifting clouds pass the join without a jump. Field → Frame colours them with the aurora palette.',
-      preview: 'The {output} shows soft green and violet clouds drifting round it seamlessly.',
+      preview: 'The {output} shows soft teal and green clouds drifting round it seamlessly.',
     }),
   },
 
   SliceTiling: {
     overview: [
       'Slice Tiling fills the canvas with hexagons, squares or triangles, cuts each polygon into fan slices, and quarters those slices again up to three times. A pattern switches the smallest pieces on or off: pinwheels, blossoms, stars, braids, snowflakes and more.',
-      'Symmetry mirrors each slice so neighbours join seamlessly. Warp moves the cut points, Morph blends between two patterns, and Spin keeps the tiling turning.',
+      'Symmetry set to dihedral (the default) mirrors each slice so neighbours join seamlessly. Warp moves the cut points, Morph blends between two patterns, and Spin keeps the tiling turning.',
       'Its Cell output gives every polygon its own value, which is how each tile gets its own colour.',
     ],
     outputs: {
@@ -122,7 +122,7 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
   WaveSim: {
     overview: [
       'Wave Sim simulates the surface of water: each Trigger drops a splash, and ripples spread, reflect and interfere before they die away.',
-      'Damping sets how long the water keeps ringing and Speed how fast the ripples travel. Crests Only shows only the raised half of each wave. Wrap Edges lets waves leave one edge and come back on the opposite one; off, every edge reflects them.',
+      'Damping sets how long the water keeps ringing and Steps/frame how fast the ripples travel. Crests only shows only the raised half of each wave. Wrap Edges lets waves leave one edge and come back on the opposite one; off, every edge reflects them.',
     ],
     inputs: {
       trigger: 'Each rising edge drops a splash. Successive splashes land in different places, unless Splash X and Y place them.',
@@ -140,7 +140,7 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
         paint: ['FieldToFrame', { palette: 'ocean' }],
       },
       wires: ['mic.audio > beat.audio', 'beat.beat > water.trigger', 'water.field > paint.field'],
-      explanation: 'Each beat from Beat Detect drops a splash into Wave Sim. Its ripples spread, bounce and cross each other, and Field → Frame shows the water surface in ocean blues.',
+      explanation: 'Each beat from Beat Detect drops a splash into Wave Sim. Its ripples spread, wrap round the edges and cross each other, and Field → Frame shows the water surface in ocean blues.',
       preview: 'Play music near the microphone. The {output} shows ripples spreading and interfering, with a new splash on each beat.',
     }),
   },
@@ -208,12 +208,12 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
       featured: 'Automaton',
       title: 'Rock, paper, scissors spirals',
       nodes: {
-        chase: ['Automaton', { automatonType: 'cyclic', states: 8, threshold: 3, speed: 12 }],
+        chase: ['Automaton', { automatonType: 'cyclic', states: 8, threshold: 1, speed: 12 }],
         paint: ['FieldToFrame', { palette: 'party' }],
       },
       wires: ['chase.field > paint.field'],
       output: MATRIX(32, 32),
-      explanation: 'In Cyclic mode each Automaton cell moves to the next of eight states when enough neighbours are already there, like rock beating scissors. From random noise, spirals emerge and lock into place, and Field → Frame colours each state from the party palette.',
+      explanation: 'In Cyclic mode each Automaton cell moves to the next of eight states when a neighbour is already there, like rock beating scissors. From random noise, spirals emerge and lock into place, and Field → Frame colours each state from the party palette.',
       preview: 'The {output} shows bands of colour forming rotating spirals.',
     }),
   },
@@ -221,7 +221,7 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
   TuringField: {
     overview: [
       'Turing Field grows the patterns Alan Turing predicted in animal coats: labyrinths and spots formed by several scales of activation and inhibition competing.',
-      'Unlike Reaction Diffusion it never settles; the maze keeps reorganising. Scales sets how many pattern sizes compete, Base Radius the finest one, and Step Size how fast it changes.',
+      'Unlike Reaction Diffusion it never settles; the maze keeps reorganising. Scales sets how many pattern sizes compete, Base radius the finest one, and Step Size how fast it changes.',
     ],
     inputs: {
       reset: 'Each rising edge restarts from fresh noise.',
@@ -258,15 +258,15 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
     },
     example: example({
       featured: 'FieldToFrame',
-      title: 'A hexagon outline that glows and breathes',
+      title: 'A hexagon that glows and breathes',
       nodes: {
         hex: ['ShapeField', { shape: 'polygon', sides: 6, fieldMode: 'distance', size: 0.35, range: 0.18 }],
         breathe: ['Wave', { frequency: 0.25, amplitude: 0.6, offset: 0.4, unipolar: true }],
         paint: ['FieldToFrame', { palette: 'honeycomb' }],
       },
       wires: ['hex.field > paint.field', 'breathe.result > paint.brightness'],
-      explanation: 'Shape Field in distance mode makes a field that peaks on a hexagon’s outline. Field → Frame paints it with the honeycomb palette, and a Wave on Brightness makes the whole glow breathe.',
-      preview: 'The {output} shows a golden hexagon outline with a soft glow, slowly brightening and dimming.',
+      explanation: 'Shape Field in distance mode makes a field that is full in the middle of a hexagon and fades out across its edge. Field → Frame paints it with the honeycomb palette, and a Wave on Brightness makes the whole glow breathe.',
+      preview: 'The {output} shows a golden hexagon with a soft edge, slowly brightening and dimming.',
     }),
   },
 
@@ -286,19 +286,19 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
       title: 'Posterise a plasma into three tones',
       nodes: {
         plasma: ['Plasma', { palette: 'lava', speed: 0.4 }],
-        grey: ['FrameToField'],
+        grey: ['FrameToField', { conversion: 'max' }],
         steps: ['FieldLevels', { steps: 3 }],
         paint: ['FieldToFrame', { palette: 'noir' }],
       },
       wires: ['plasma.frame > grey.frame', 'grey.field > steps.field', 'steps.field > paint.field'],
-      explanation: 'Frame → Field reads Plasma as brightness only. Field Levels cuts that into three flat steps, and Field → Frame recolours the steps with the noir palette — a moving poster-print version of the plasma.',
+      explanation: 'Frame → Field reads Plasma’s brightest channel. Field Levels cuts that into three flat steps, and Field → Frame recolours the steps with the noir palette — a moving poster-print version of the plasma.',
       preview: 'The {output} shows flowing shapes in three flat shades, like a screen print.',
     }),
   },
 
   FieldMath: {
     overview: [
-      'Field Math combines two fields pixel by pixel: add, subtract, multiply, min, max, difference, or mix by T.',
+      'Field Math combines two fields pixel by pixel: add, subtract, multiply, min, max, difference, or mix by Mix.',
       'Multiply masks one field with another; max merges shapes; difference lights where they disagree; mix crossfades. An unwired A counts as 0. An unwired B reads B Value, so wiring a level there (the bass, a knob, a sensor) scales, raises or thresholds a field by it in one node. On the canvas it takes the name of its operation.',
     ],
     inputs: {
@@ -310,7 +310,7 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
     outputs: { field: FIELD_OUT },
     example: example({
       featured: 'FieldMath',
-      title: 'Where two rings cross',
+      title: 'Where two discs cross',
       nodes: {
         drift: ['Wave', { frequency: 0.15, amplitude: 0.25, offset: 0.5, unipolar: false }],
         still: ['ShapeField', { shape: 'ellipse', fieldMode: 'distance', size: 0.3, range: 0.25 }],
@@ -319,8 +319,8 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
         paint: ['FieldToFrame', { palette: 'opal' }],
       },
       wires: ['drift.result > moving.cx', 'still.field > cross.a', 'moving.field > cross.b', 'cross.field > paint.field'],
-      explanation: 'Two Shape Fields draw glowing rings; a Wave slides one across the other. Field Math in Difference mode lights where the two disagree, so where the rings overlap they cancel and new shapes appear.',
-      preview: 'The {output} shows two pale rings sliding through each other, cancelling where they cross.',
+      explanation: 'Two Shape Fields draw soft discs; a Wave slides one across the other. Field Math in Difference mode lights where the two disagree, so where the discs overlap they cancel and new shapes appear.',
+      preview: 'The {output} shows two soft discs sliding through each other, cancelling where they cross.',
     }),
   },
 
@@ -393,7 +393,7 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
 
   ShapeField: {
     overview: [
-      'Shape Field draws an ellipse (a circle at Aspect 1), rectangle or polygon as a field, the same shapes as Shape, or a rose or Gielis’s superformula. Fill gives 1 inside and 0 outside with a soft edge; Distance peaks on the outline and falls away either side; Falloff is 0 on the shape and rises to 1 at Range.',
+      'Shape Field draws an ellipse (a circle at Aspect 1), rectangle or polygon as a field, the same shapes as Shape, or a rose or Gielis’s superformula. Fill gives 1 inside and 0 outside with a soft edge; Distance ramps from 1 inside, through one half on the outline, to 0 outside; Falloff is 0 on the shape and rises to 1 at Range.',
       'Petals sets the rose’s petals. The superformula makes stars, flowers, rounded squares and organic blobs from its lobes and three exponents; at A and B of 1 a lobe reaches Size. Both measure their distance along the radius from the centre, so in Distance and Falloff their glow is thinner beside a petal than beyond its tip.',
       'Rotation turns any shape and Spin keeps it turning. A tiny circle in Falloff mode is the distance from a point — the building block of spotlights, glows and ripples.',
     ],
@@ -407,7 +407,7 @@ export const FIELD_REFERENCE: NodeReferenceMap = {
       },
       wires: ['star.field > paint.field'],
       explanation: 'Shape Field set to the superformula with five lobes and these exponents makes a plump five-armed starfish reaching the edges of the matrix, and a Spin of about −17 degrees a second turns it slowly anticlockwise. Field → Frame colours it with the coral-reef palette.',
-      preview: 'The {output} shows a coral and turquoise five-armed starfish shape, slowly rotating.',
+      preview: 'The {output} shows a pale peach five-armed starfish on dark teal, slowly rotating.',
     }),
   },
 

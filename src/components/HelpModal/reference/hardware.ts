@@ -177,7 +177,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
 
   EthernetModule: {
     overview: [
-      'Ethernet adds a W5500 wired network module, so the board reaches the network over an RJ45 cable instead of Wi-Fi. Every network node uses it when it is on the bench: Art-Net and sACN, DDP, the Web Remote, Home Assistant, NTP clock sync, Frame Stream and internet radio.',
+      'Ethernet adds a W5500 wired network module, so the board reaches the network over an RJ45 cable instead of Wi-Fi. Every network node uses it when it is on the bench: Art-Net and sACN, DDP, the Web Remote, Home Assistant, NTP clock sync, Frame Stream, internet radio and wireless updates.',
       'A cable is steadier than Wi-Fi for a lighting rig. The module talks to the board over SPI, using its own chip-select, interrupt and reset lines.',
     ],
     steps: [
@@ -206,7 +206,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
     overview: [
       'Power Supply is the supply you already have. Enter the voltage and rated current printed on its label; the wattage follows, and any supply can be entered this way.',
       'Or pick an exact supply from the shelf, such as the Mean Well LRS-350-5 or LRS-350-12. Its voltage and rated current then come from the datasheet, and the Build Diagram draws its own terminal block with the mains wiring and what to set before it is first plugged in.',
-      'Add one for each physical supply. With more than one, each LED output has a Powered by setting that names the supply its power wires go to, and the Build Diagram plans each supply as its own zone.',
+      'Add one for each physical supply. With more than one, each LED output has a Powered by setting that names the supply its power wires go to, and the Build Diagram plans each supply as its own zone. With several boards, a supply on one board can feed LED outputs on another.',
       'The voltage must match the LEDs it feeds: a 12 V supply on a 5 V strip is a blocker in the Build Diagram.',
       'The wiring and fuses are sized to the supply: no more current than its rating can flow, so a 5 A supply on LEDs that want 15 A at full white is wired for 5 A. Tick Enable global power cap on the Board node so bright scenes stay inside it; it starts at 85% of the supply less the controller, or at the full-white draw if the supply covers that.',
     ],
@@ -231,7 +231,7 @@ export const HARDWARE_REFERENCE: NodeReferenceMap = {
 
   PowerConverter: {
     overview: [
-      'DC-DC Converter turns a DC supply into 5 V, either for the controller, through its 5 V pin in place of USB, or for an LED power zone. The input range, output and current of each module are listed under Parts for this node.',
+      'DC-DC Converter steps a DC supply down: to 5 V for the controller, through its 5 V pin in place of USB, or to the voltage an LED power zone needs, 5 V or 12 V. The input range, output and current of each module are listed under Parts for this node.',
       'A converter that can do either job, such as the single-cell boost, has a Feeds setting that chooses the LED rail or the controller.',
       'Source V must sit inside the module’s input range and above its output by the dropout. The Build Diagram draws the converter with its input and output protection and checks it against the load.',
       'When the bench already says what feeds it, the converter takes that instead of a typed value: a Battery Pack is its source, and so is a single USB-C PD trigger, at the voltage the trigger requests. Its settings then show the source rather than asking for it.',

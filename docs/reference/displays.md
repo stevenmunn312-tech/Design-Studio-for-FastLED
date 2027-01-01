@@ -86,10 +86,10 @@ Controls** when you want one compact bundle, continuous
 volume/brightness, chaining or repeat settings. Show Status and Clock
 are read-only. For custom touch, wire individual widget outputs from
 the companion **Touch Screen** node; the fixed-layout Controls output does not
-replace those widget ports. **Connect template controls** draws the
-obvious wires (Volume direct, Play/Pause through a Changed Trigger,
-Blackout through a Not) without overriding a connection you already
-made.
+replace those widget ports. **Connect template controls** draws one
+Controls wire when the destination's Controls input is free, or a wire for
+each control when it is taken (Blackout then goes through a Not), without
+overriding a connection you already made.
 
 The normal generator can render a clock. Show and player templates do the same
 for a wired Clock of any source. An NTP clock starts the sketch's network
@@ -169,10 +169,10 @@ There is no separate document node to add or connect.
 Design adds and resizes widgets or inserts ordinary widget templates. Module,
 pins and mounted rotation belong to the panel. A template's readings arrive
 bound to whatever is wired into the panel (see **Widget ports** below). When
-the destination is unambiguous, **Connect template controls** draws the
-control wires as ordinary graph edges (Volume direct, Play/Pause through a
-Changed Trigger, Blackout through a Not) without overriding a connection
-you already made.
+the destination is unambiguous, **Connect template controls** draws one
+Controls wire when the destination's Controls input is free, or a wire for
+each control when it is taken (Blackout then goes through a Not), without
+overriding a connection you already made.
 
 Return with **Graph** to wire widget roles. Renaming/moving widgets retains
 connections; copying creates new identities; deleting a wired widget prompts

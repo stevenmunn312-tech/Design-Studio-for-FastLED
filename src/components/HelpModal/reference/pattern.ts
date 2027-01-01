@@ -60,7 +60,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
     steps: [
       'Add an SD Card part on the Hardware tab and wire its SPI pins.',
       'Import a video clip in the node body.',
-      'Press Write to card with the card in a reader, or upload the sketch and copy the file across yourself.',
+      'With the card in a reader, choose it in the list on the node and press Write to card, or upload the sketch and copy the file across yourself.',
     ],
     outcome: 'Import a clip to see it. Without one, the frame is black, exactly as the sketch shows when the file is missing.',
     example: example({
@@ -109,7 +109,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
   ClockDisplay: {
     overview: [
       'Clock Display draws the time on the LEDs: digital in several formats, an analogue face, or either with the date. Its Stopwatch and Timer faces draw the seconds from a Timer node instead, so they need no clock at all.',
-      'Wire Clock’s DateTime into it for the clock modes. It shows dashes until the clock is valid, synced and not stale, so a build never shows a believable wrong time.',
+      'Wire Clock’s DateTime into it for the clock modes. Until the clock is valid, synced and not stale, the digital faces show dashes and the analogue hands rest at twelve, so a build never shows a believable wrong time.',
       'X and Y place it, 0 to 1 across the matrix or, with Units set to Pixels, on a pixel. Font picks the digits from the same bitmap fonts as Text: 3×5 packs them edge to edge so HH:MM fits 16 pixels, and the larger fonts leave a column between them. An imported font works here too, if it has the digits, colon, full stop and dash. Size scales the digits from 1 to 4, as on Text. Radius sets the size of the analogue face. Base draws the clock over another frame.',
     ],
     inputs: {
@@ -132,7 +132,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
       },
       wires: ['rtc.dateTime > face.dateTime', 'backdrop.frame > face.base'],
       explanation: 'Clock reads a battery-backed DS3231. Clock Display draws an analogue face from it, with hour and minute hands, over a slow deep-sea Breathe.',
-      preview: 'The {output} shows a round clock face reading about four minutes past ten, glowing over a slowly breathing blue.',
+      preview: 'The {output} shows a round clock face reading the current time, glowing over a slowly breathing blue.',
     }),
   },
 
@@ -389,8 +389,8 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
       },
       wires: ['squeeze.result > rainbow.deltaHue'],
       output: STRIP(60),
-      explanation: 'A slow Wave changes Delta Hue between 2 and 16, so Rainbow alternates between one long rainbow along the string and many short ones, while it keeps scrolling.',
-      preview: 'The {output} shows a scrolling rainbow that slowly compresses into several repeats and stretches back to one.',
+      explanation: 'A slow Wave changes Delta Hue between 2 and 16, so Rainbow alternates between part of one long rainbow and several short ones, while it keeps scrolling.',
+      preview: 'The {output} shows a scrolling rainbow that slowly compresses into several repeats and stretches back out to less than one.',
     }),
   },
 
@@ -459,8 +459,8 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
         eye: ['Scanner', { palette: 'lava', width: 3, trail: 0.53, speed: 0.55 }],
       },
       output: STRIP(30),
-      explanation: 'Scanner on a short string, in the lava palette: a red beam sweeps from end to end with a glowing tail, just like the car.',
-      preview: 'The {output} shows a red beam sliding back and forth, trailing a fading glow.',
+      explanation: 'Scanner on a short string, in the lava palette: a lava-coloured beam sweeps from end to end with a glowing tail, just like the car.',
+      preview: 'The {output} shows a lava-coloured beam sliding back and forth, trailing a fading glow.',
     }),
   },
 
@@ -501,7 +501,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
   Breathe: {
     overview: [
       'Breathe swells one colour up and down at a rate given in breaths per minute — 12 is a resting adult, 6 is a sleepy calm.',
-      'The natural curve copies how breathing actually feels, with a quick rise and a long, relaxed fall; sine and triangle are more mechanical. The heartbeat curve is a heart’s lub-dub double pulse: at 60 to 80 BPM it is a resting heart, and BPM runs to 240. Min Level stops it going fully dark.',
+      'The natural curve copies how breathing feels: it lingers while dim and swells to a brief peak. Sine and triangle are more even. The heartbeat curve is a heart’s lub-dub double pulse: at 60 to 80 BPM it is a resting heart, and BPM runs to 240. Min Level stops it going fully dark.',
       'The colour moves along the palette with each breath, from its start when empty to its end at the peak.',
     ],
     example: example({
@@ -649,7 +649,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
 
   RadialBurst: {
     overview: [
-      'Radial Burst sends rings outward from the centre, coloured by distance through the palette. Rings sets how many fit across the radius and Speed how fast they travel.',
+      'Radial Burst sends rings outward from the centre, coloured by distance through the palette. Rings sets how many fit from corner to corner and Speed how fast they travel.',
       'It looks especially good on round builds and as a beat-driven backdrop.',
     ],
     example: example({
@@ -658,7 +658,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
       nodes: {
         ripples: ['RadialBurst', { palette: 'ocean', rings: 5, speed: 0.35 }],
       },
-      explanation: 'Radial Burst alone, with five rings in the ocean palette moving slowly: ripples spreading from a stone dropped in the middle of a pond.',
+      explanation: 'Radial Burst alone, with Rings at 5 in the ocean palette, moving slowly: ripples spreading from a stone dropped in the middle of a pond.',
       preview: 'The {output} shows blue rings expanding steadily from the centre.',
     }),
   },
@@ -699,7 +699,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
   Fire: {
     overview: [
       'Fire rises up a matrix from its bottom edge, and burns along a string from its first LED. Direction can turn it to burn from any side. Classic is a flame with turbulence; Smoke adds a drifting smoke layer, as in FastLED’s Fire2023; Fire2012 is FastLED’s original heat simulation.',
-      'Cooling shortens the flames and Sparking makes the base busier. Turbulence widens the heat’s sideways spread. Mirror folds the fire symmetrically, which suits a fire on both ends of a string.',
+      'Cooling shortens the flames and Sparking makes the base busier. Turbulence widens the heat’s sideways spread. Mirror makes the two sides of the flame match; it changes nothing on a fire burning along a one-row string.',
       'The heat palette reproduces FastLED’s HeatColors; any other palette makes fire in that colour.',
     ],
     example: example({
@@ -828,7 +828,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
   Boids: {
     overview: [
       'Boids is a flocking simulation: each agent steers away from neighbours that are too close, matches the heading of nearby ones, and drifts toward the group. Together they flock like starlings.',
-      'Separation, Alignment and Cohesion weight those three rules, and Range is how far each one sees. Colour Mode gives them one fixed colour, or a place on the palette chosen by each bird’s index, heading, crowding, position, distance from the centre or the time.',
+      'Separation, Alignment and Cohesion weight those three rules, and Range is how far each one sees. Color mode gives them one fixed colour, or a place on the palette chosen by each bird’s index, heading, crowding, position, distance from the centre or the time.',
       'Cost grows with the square of Count, so keep the flock modest on small boards.',
     ],
     inputs: {
@@ -1000,7 +1000,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
 
   MidrangeWaves: {
     overview: [
-      'Midrange Waves draws flowing horizontal waves whose height and speed follow the midrange — vocals, guitars and keys.',
+      'Midrange Waves draws a flowing wave pattern that gets brighter, sharper and faster with the midrange — vocals, guitars and keys.',
       'It suits melodic music, where the bass is steady and the interest is in the middle.',
     ],
     inputs: {
@@ -1016,7 +1016,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
       },
       wires: ['mic.audio > fft.audio', 'fft.mids > waves.mids'],
       explanation: 'FFT Analyzer’s mids drive Midrange Waves, so the ocean-coloured waves swell when the singer or the guitars come in.',
-      preview: 'Play music near the microphone. The {output} shows rolling blue waves that grow and quicken with the midrange.',
+      preview: 'Play music near the microphone. The {output} shows rolling blue waves that brighten and quicken with the midrange.',
     }),
   },
 
@@ -1137,7 +1137,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
   DanceFlash: {
     overview: [
       'Dance Flash briefly stamps a silhouette over the frame you give it: a DJ at the decks, a man dancing, a woman dancing, or the two of them together. The pictures are drawn at 16×16 and scaled to the largest square the matrix holds, centred, so a wide or tall panel shows the same pose without squashing it.',
-      'It stays quiet for the Gap, about 30 seconds, one to two minutes, or two to five minutes (the default), then flashes for a fraction of a second. Each flash picks one of the four poses and may mirror it left to right. Leave Beat unwired and the flashes keep their own time. Wire a beat and a due flash waits for the next one, so it lands in the music.',
+      'It flashes for a fraction of a second, first a few seconds after it starts and then after each Gap: about 30 seconds, one to two minutes, or two to five minutes (the default). Each flash picks one of the four poses and may mirror it left to right. Leave Beat unwired and the flashes keep their own time. Wire a beat and a due flash waits up to four seconds for the next one, so it lands in the music.',
       'Color chooses how the figure is lit: Solid (the default) draws it in the R, G and B colour, and Palette runs the palette down it from head to foot.',
     ],
     inputs: {
@@ -1237,7 +1237,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
 
   SpectraMosaic: {
     overview: [
-      'Spectra Mosaic tiles the matrix into a grid. Bass lights the top-left cells, treble the bottom-right, and the mids sweep across them all diagonally.',
+      'Spectra Mosaic tiles the matrix into a grid. Bass lights the top-left cells, treble the bottom-right, and the mids light them all evenly.',
       'Tiles sets the grid size, from 2×2 to 8×8.',
     ],
     inputs: {
@@ -1252,7 +1252,7 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
         mosaic: ['SpectraMosaic', { tiles: 5, palette: 'peacock' }],
       },
       wires: ['mic.audio > fft.audio', 'fft.bass > mosaic.bass', 'fft.mids > mosaic.mids', 'fft.treble > mosaic.treble'],
-      explanation: 'FFT Analyzer feeds all three bands to Spectra Mosaic’s 5×5 grid: bass lights the top-left corner, treble the bottom-right, and mids sweep across the diagonal.',
+      explanation: 'FFT Analyzer feeds all three bands to Spectra Mosaic’s 5×5 grid: bass lights the top-left corner, treble the bottom-right, and mids light every cell evenly.',
       preview: 'Play music near the microphone. The {output} shows a grid of peacock-coloured tiles lighting corner to corner with the music.',
     }),
   },
@@ -1488,9 +1488,9 @@ export const PATTERN_REFERENCE: NodeReferenceMap = {
   Code: {
     overview: [
       'Code runs raw FastLED C++ that writes into leds[], exactly as in a hand-written sketch. Paste a loop body and it is compiled into the firmware verbatim.',
-      'The preview translates the code to approximate it in the browser, so most FastLED idioms — beatsin16, CHSV, fadeToBlackBy, |=, EVERY_N_MILLISECONDS, ColorFromPalette with your own DEFINE_GRADIENT_PALETTE or fill_gradient palettes, a custom XY() map, static locals and typed arrays — show live, and a pasted sketch header with its #includes and #defines compiles. Global Code holds variables and helpers that persist between frames. A whole FastLED example works too: paste the sketch into Global Code and put loop(); in the loop. DemoReel100, Pride2015, Pacifica, Noise, Blur and Fire2012 preview as pasted. Wire a frame into Frame to start from it instead of the previous output.',
+      'The preview translates the code to approximate it in the browser, so most FastLED idioms — beatsin16, CHSV, fadeToBlackBy, |=, EVERY_N_MILLISECONDS, ColorFromPalette with your own DEFINE_GRADIENT_PALETTE or fill_gradient palettes, a custom XY() map, static locals and typed arrays — show live, and a pasted sketch header with its #includes and #defines compiles. The Global box holds variables and helpers that persist between frames. A whole FastLED example works too: paste the sketch into the Global box and put loop(); in the loop. DemoReel100, Pride2015, Pacifica, Noise, Blur and Fire2012 preview as pasted. Wire a frame into Frame to start from it instead of the previous output.',
       'The preview cannot do arithmetic on a whole colour, such as a + b with two CRGB values, and says it is not supported. Use += or work on the red, green and blue channels.',
-      'A and B are two numbers the loop reads as a and b, on the board and in the preview, so a pot, a Web Remote slider or an audio level can steer pasted code without editing it. A loop that declares its own a or b keeps it, and so does Global Code that already uses one of those names.',
+      'A and B are two numbers the loop reads as a and b, on the board and in the preview, so a pot, a Web Remote slider or an audio level can steer pasted code without editing it. A loop that declares its own a or b keeps it, and so does code in the Global box that already uses one of those names.',
       'Code runs only once you have answered Run it on the bar above the canvas; until then a project from another computer shows black.',
     ],
     inputs: {

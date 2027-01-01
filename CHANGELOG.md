@@ -233,6 +233,10 @@ says otherwise.
 
 ### Fixed
 
+- Help was read again in full against the app: wrong setting names, steps and
+  descriptions are corrected, its pictures are redrawn, and every example can be
+  wired by hand. The Light Sensor's **Max lux**, the Joystick's **Dead zone** and
+  MIDI's **CC** now have proper names on their nodes.
 - The Build Diagram draws a Stereo VU Meter's level shifter, 330 ohm resistors and
   clock wires, and its wrapped title no longer runs under the card above.
 - A long song title in Cyrillic, Chinese or another non-Latin script no longer ends

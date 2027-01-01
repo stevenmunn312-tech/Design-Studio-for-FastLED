@@ -422,7 +422,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
 ]
 
 export const SHOW_DESCRIPTIONS: Record<string, string> = {
-  MusicLibrary: 'Music source — double-click to drop tracks, analyse and export.',
+  MusicLibrary: 'Music source: drop tracks on it to analyse and export.',
   Transition: 'Transitions A→B — 21 styles: wipe, iris, push, spiral, dolly, cube + more.',
   ControlMap: 'Gathers player buttons and knobs onto one Controls wire.',
   PlayerParticles: 'Configures the beat-triggered particle overlay of a player or slideshow.',

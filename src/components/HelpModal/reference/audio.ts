@@ -145,14 +145,14 @@ export const AUDIO_REFERENCE: NodeReferenceMap = {
         'features.silence > choose.select',
       ],
       explanation: 'Audio Features drives two things. Energy sets how fast the Spiral turns, so loud sections spin and quiet ones drift. Silence switches Frame Switch to a slow deep-sea Breathe whenever the music stops, and back the moment it returns.',
-      preview: 'Play music and the {output} shows a pastel spiral spinning with the loudness. Stop the music and it fades into a slow blue breath.',
+      preview: 'Play music and the {output} shows a pastel spiral spinning with the loudness. Stop the music and it switches to a slow blue breath.',
     }),
   },
 
   Vibe: {
     overview: [
       'Vibe is the MilkDrop music model, ported from FastLED. Each band is divided by its own slow running average, so a level of 1.0 means “average for this song” and 2.0 means twice as loud as usual. A quiet track and a loud one drive a patch the same way.',
-      'The levels are not limited to 0–1: turn on 0–1 Output to halve and clamp them, so 1.0 sits mid-range and twice the average fills the range, or send them through Map Range for a range of your own. Each band also has a smoothed copy, and a Spike output that is true while the immediate level is above the smoothed one — a hit in progress, often several frames long and often several times a beat. For one flash per beat use Beat Detect instead.',
+      'The levels are not limited to 0–1: turn on 0–1 output to halve and clamp them, so 1.0 sits mid-range and twice the average fills the range, or send them through Map Range for a range of your own. Each band also has a smoothed copy, and a Spike output that is true while the immediate level is above the smoothed one — a hit in progress, often several frames long and often several times a beat. For one flash per beat use Beat Detect instead.',
       LIVE_ONLY,
       WHICH_LEVEL,
     ],
@@ -171,7 +171,7 @@ export const AUDIO_REFERENCE: NodeReferenceMap = {
       midsSpike: 'True while Mids is above its smoothed copy.',
       trebleSpike: 'True while Treble is above its smoothed copy.',
     },
-    propertyNote: 'Gain scales the levels and their smoothed copies, before 0–1 Output halves them. Spikes compare the two, so neither changes them.',
+    propertyNote: 'Gain scales the levels and their smoothed copies, before 0–1 output halves them. Spikes compare the two, so neither changes them.',
     example: example({
       featured: 'Vibe',
       title: 'Jump to warp speed on the cymbals',
@@ -256,7 +256,7 @@ export const AUDIO_REFERENCE: NodeReferenceMap = {
       note: 'MIDI note number: 60 is middle C, 69 is A4.',
       pitchClass: 'The note’s place in the octave, 0 (C) to 11 (B), the same for every octave. 0 when nothing is pitched.',
       noteOn: 'True for one frame when a note starts or moves by a semitone.',
-      velocity: 'How strongly the note sounds while it is held, 0 to 1.',
+      velocity: 'How strongly the note started, 0 to 1, held while it sounds.',
       confidence: 'How clearly pitched the sound is, 0 to 1.',
       keyRoot: 'Detected key, 0 (C) to 11 (B).',
       keyMinor: 'True when the detected key is minor.',
@@ -285,9 +285,9 @@ export const AUDIO_REFERENCE: NodeReferenceMap = {
 
   AudioHue: {
     overview: [
-      'Audio → Hue turns the balance of bass, mids and treble into one hue from 0 to 360 degrees. A bass-heavy passage sits at Hue Start; bright, cymbal-heavy passages move round the wheel by up to Hue Span. Loudness does not move it, so a quiet verse and a loud chorus with the same mix share a colour, and near silence it holds the last hue.',
-      'It is a shortcut for “colour follows the mix” without building the maths yourself. Wire FFT Analyzer’s three bands in and send Hue to HSV → RGB, a Beat Kaleidoscope’s Hue, or anything else that takes degrees.',
-      'Mode Weighted Sum is the older mix: each band times its weight, added up and scaled to 0–360, wrapping past a full turn. It follows loudness as well as balance, so silence and full volume both read red; patterns built on it keep it.',
+      'Audio → Hue turns the balance of bass, mids and treble into one hue from 0 to 360 degrees. A bass-heavy passage sits at Hue start; bright, cymbal-heavy passages move round the wheel by up to Hue span. Loudness does not move it, so a quiet verse and a loud chorus with the same mix share a colour, and near silence it holds the last hue.',
+      'It is a shortcut for “colour follows the mix” without building the maths yourself. Wire FFT Analyzer’s three bands in and send Hue to HSV → RGB, a Beat Kaleidoscope’s Hue Shift, or anything else that takes degrees.',
+      'Mode weighted is the older mix: each band times its weight, added up and scaled to 0–360, wrapping past a full turn. It follows loudness as well as balance, so silence and full volume both read red; patterns built on it keep it.',
     ],
     inputs: {
       bass: 'Bass level, 0 to 1, usually from FFT Analyzer.',
@@ -295,7 +295,7 @@ export const AUDIO_REFERENCE: NodeReferenceMap = {
       treble: 'Treble level, 0 to 1.',
     },
     outputs: {
-      hue: 'A hue in degrees: Hue Start to Hue Start plus Span on Balance; 0 to 360, wrapping, on Weighted Sum.',
+      hue: 'A hue in degrees: Hue start to Hue start plus Span on Balance; 0 to 360, wrapping, on Weighted Sum.',
     },
     propertyNote: 'The Bass, Mids and Treble fields are used only while their inputs are unwired.',
     example: example({

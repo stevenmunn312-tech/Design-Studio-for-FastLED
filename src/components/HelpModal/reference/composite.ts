@@ -28,7 +28,7 @@ export const COMPOSITE_REFERENCE: NodeReferenceMap = {
 
   Blend: {
     overview: [
-      'Blend lays frame B over frame A. Normal replaces, Multiply darkens, Screen and Add lighten, Overlay adds contrast, Difference shows where the two differ, and Lighten keeps the brighter of each channel. Opacity sets how much of B shows.',
+      'Blend lays frame B over frame A. The Blend mode (the default) lays B straight over A, Multiply darkens, Screen and Add lighten, Overlay adds contrast, Difference shows where the two differ, and Lighten keeps the brighter of each channel. Opacity sets how much of B shows.',
       'An optional Mask frame decides where B appears: bright areas show B, dark areas keep A. On the canvas the node takes the name of its mode.',
       'Screen is the go-to for layering light effects — flashes, sparkles, lightning — over a background.',
     ],
@@ -84,7 +84,7 @@ export const COMPOSITE_REFERENCE: NodeReferenceMap = {
     ],
     inputs: {
       frame: FRAME_IN,
-      color: 'Sparkle colour. Replaces the R, G and B fields.',
+      color: 'Sparkle colour. Replaces the swatch.',
     },
     outputs: { frame: 'The frame with sparkles.' },
     example: example({
@@ -162,14 +162,14 @@ export const COMPOSITE_REFERENCE: NodeReferenceMap = {
       },
       wires: ['flames.frame > brew.frame'],
       explanation: 'Hue Shift turns Fire’s colours a third of the way round the wheel, so reds and oranges become greens and the fire burns like a cauldron.',
-      preview: 'The {output} shows flames in shades of green and yellow-green.',
+      preview: 'The {output} shows flames in shades of green and aqua.',
     }),
   },
 
   Gamma: {
     overview: [
       'Gamma applies a curve that darkens the mid-tones, so gradients and fades look even on LEDs. LEDs respond linearly while our eyes do not, which makes uncorrected patterns look washed out and pale.',
-      '2.2 to 2.8 suits most strips. To correct a whole graph, set the LED output’s Gamma instead: it applies the same curve to everything that output sends and replaces a Gamma node at the end. Keep this node to correct one branch, such as one side of a comparison.',
+      '2.2 to 2.8 suits most strips. To correct a whole graph, set the LED output’s Gamma instead: it applies the same curve to everything that output sends and replaces a Gamma node at the end. A new LED output already starts at 2.2. Keep this node to correct one branch, such as one side of a comparison.',
     ],
     inputs: { frame: FRAME_IN },
     outputs: { frame: FRAME_OUT },
@@ -182,7 +182,8 @@ export const COMPOSITE_REFERENCE: NodeReferenceMap = {
         compare: ['Zones', { aEnabled: true, aX: 0, aY: 0, aW: 0.5, aH: 1, bEnabled: true, bX: 0.5, bY: 0, bW: 0.5, bH: 1, cEnabled: false, dEnabled: false }],
       },
       wires: ['ramp.frame > compare.a', 'ramp.frame > corrected.frame', 'corrected.frame > compare.b'],
-      explanation: 'One Gradient Frame fades from black to orange down the matrix. Zones shows it untouched on the left and through Gamma on the right, so you can see the correction pull the pale middle tones down.',
+      output: { ...MATRIX(), outputGamma: 1 },
+      explanation: 'One Gradient Frame fades from black to orange down the matrix. The LED output’s own Gamma is set to 1, so Zones shows the fade untouched on the left and through Gamma on the right, so you can see the correction pull the pale middle tones down.',
       preview: 'The {output} shows two orange fades side by side; the right-hand one stays darker for longer, which looks more even on real LEDs.',
     }),
   },
@@ -256,7 +257,7 @@ export const COMPOSITE_REFERENCE: NodeReferenceMap = {
     ],
     inputs: {
       frame: FRAME_IN,
-      color: 'Glow tint. Replaces the R, G and B fields.',
+      color: 'Glow tint. Replaces the swatch.',
     },
     outputs: { frame: FRAME_OUT },
     example: example({
@@ -414,7 +415,7 @@ export const COMPOSITE_REFERENCE: NodeReferenceMap = {
         quarters: ['Zones', { aFit: true, bFit: true, cFit: true, dFit: true }],
       },
       wires: ['spring.frame > quarters.a', 'summer.frame > quarters.b', 'autumn.frame > quarters.c', 'winter.frame > quarters.d'],
-      explanation: 'Zones’ four default rectangles split the matrix into quarters, and Fit squeezes each whole pattern into its quarter: green blobs for spring, fire for summer, falling ember speckles for autumn, and snow for winter.',
+      explanation: 'Zones’ four default rectangles split the matrix into quarters, and Fit squeezes each whole pattern into its quarter: green blobs for spring, fire for summer, ember speckles for autumn, and snow for winter.',
       preview: 'The {output} shows four different patterns, one in each quarter of the matrix.',
     }),
   },

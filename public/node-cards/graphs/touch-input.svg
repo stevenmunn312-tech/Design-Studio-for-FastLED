@@ -17,9 +17,9 @@
 <path d="M664,612 C709,612 719,752 764,752" fill="none" stroke="#8847ea" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
 <path d="M664,612 C709,612 719,752 764,752" fill="none" stroke="#8847ea" stroke-width="1.2" stroke-linecap="round"/>
 <circle cx="764" cy="752" r="3" fill="#8847ea"/>
-<path d="M284,516 C329,516 339,612 384,612" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
-<path d="M284,516 C329,516 339,612 384,612" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
-<path d="M284,516 C329,516 339,612 384,612" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M284,536 C329,536 339,612 384,612" fill="none" stroke="#c9ea47" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
+<path d="M284,536 C329,536 339,612 384,612" fill="none" stroke="#c9ea47" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
+<path d="M284,536 C329,536 339,612 384,612" fill="none" stroke="#c9ea47" stroke-width="1.2" stroke-linecap="round"/>
 <circle cx="384" cy="612" r="3" fill="#c9ea47"/>
 <path d="M664,584 C709,584 719,364 764,364" fill="none" stroke="#8847ea" stroke-width="6" opacity="0.14" stroke-linecap="round"/>
 <path d="M664,584 C709,584 719,364 764,364" fill="none" stroke="#8847ea" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
@@ -53,8 +53,8 @@
 </g>
 <g transform="translate(384,264)">
 <defs><linearGradient id="tint-show" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#322a4d"/><stop offset="1" stop-color="#1f242b"/></linearGradient></defs>
-<rect x="0" y="0" width="280" height="788" rx="8" fill="#1f242b" filter="url(#shadow)"/>
-<rect x="0" y="0" width="280" height="788" rx="8" fill="url(#tint-show)"/>
+<rect x="0" y="0" width="280" height="807" rx="8" fill="#1f242b" filter="url(#shadow)"/>
+<rect x="0" y="0" width="280" height="807" rx="8" fill="url(#tint-show)"/>
 <path d="M0,32 L0,8 Q0,0 8,0 L272,0 Q280,0 280,8 L280,32 Z" fill="#8847ea"/>
 <rect x="1" y="32" width="278" height="12" fill="url(#headerGlow)" opacity="0.18"/>
 <text x="8" y="21" font-family="'Audiowide','Trebuchet MS','Arial Black',sans-serif" font-size="14" font-weight="600" fill="#000">Music Player</text>
@@ -368,63 +368,69 @@
 <path d="M238,563 l3.5,4 l3.5,-4" fill="none" stroke="#e0e0e0" stroke-width="1.3"/>
 </g>
 <text x="264" y="569" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="594" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Music Source</text>
+<text x="10" y="591" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Auto Change</text>
 <g>
-<rect x="138" y="579" width="112" height="22" rx="4" fill="#0d0f12" stroke="rgba(255,255,255,0.1)"/>
-<text x="142" y="594" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0">SD Card</text>
-<path d="M238,588 l3.5,4 l3.5,-4" fill="none" stroke="#e0e0e0" stroke-width="1.3"/>
+<rect x="138" y="580.5" width="13" height="13" rx="2.5" fill="#4a7dff"/>
+<path d="M141,587 l3,3 l4.5,-5.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
 </g>
-<text x="264" y="594" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="8" y="618" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▾ TIMING</text>
-<text x="10" y="639" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Beat Transitions</text>
+<text x="264" y="591" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
+<text x="10" y="613" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Music Source</text>
 <g>
-<rect x="138" y="628.5" width="13" height="13" rx="2.5" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.4)"/>
+<rect x="138" y="598" width="112" height="22" rx="4" fill="#0d0f12" stroke="rgba(255,255,255,0.1)"/>
+<text x="142" y="613" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0">SD Card</text>
+<path d="M238,607 l3.5,4 l3.5,-4" fill="none" stroke="#e0e0e0" stroke-width="1.3"/>
 </g>
-<text x="264" y="639" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="658" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Min Time (s)</text>
+<text x="264" y="613" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
+<text x="8" y="637" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▾ TIMING</text>
+<text x="10" y="658" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Beat Transitions</text>
 <g>
-<rect x="138" y="652" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
-<rect x="138" y="652" width="17.5" height="4" rx="2" fill="#d633ff"/>
-<circle cx="155.5" cy="654" r="6" fill="#d633ff"/>
-<text x="250" y="658" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">4</text>
+<rect x="138" y="647.5" width="13" height="13" rx="2.5" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.4)"/>
 </g>
 <text x="264" y="658" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="677" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Max Time (s)</text>
+<text x="10" y="677" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Min Time (s)</text>
 <g>
 <rect x="138" y="671" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
-<rect x="138" y="671" width="31.4" height="4" rx="2" fill="#d633ff"/>
-<circle cx="169.4" cy="673" r="6" fill="#d633ff"/>
-<text x="250" y="677" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">12</text>
+<rect x="138" y="671" width="17.5" height="4" rx="2" fill="#d633ff"/>
+<circle cx="155.5" cy="673" r="6" fill="#d633ff"/>
+<text x="250" y="677" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">4</text>
 </g>
 <text x="264" y="677" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="696" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Transition (s)</text>
+<text x="10" y="696" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Max Time (s)</text>
 <g>
 <rect x="138" y="690" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
-<rect x="138" y="690" width="7.2" height="4" rx="2" fill="#d633ff"/>
-<circle cx="145.2" cy="692" r="6" fill="#d633ff"/>
-<text x="250" y="696" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">1</text>
+<rect x="138" y="690" width="31.4" height="4" rx="2" fill="#d633ff"/>
+<circle cx="169.4" cy="692" r="6" fill="#d633ff"/>
+<text x="250" y="696" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">12</text>
 </g>
 <text x="264" y="696" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="715" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Energy Pacing</text>
+<text x="10" y="715" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Transition (s)</text>
 <g>
-<rect x="138" y="704.5" width="13" height="13" rx="2.5" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.4)"/>
+<rect x="138" y="709" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
+<rect x="138" y="709" width="7.2" height="4" rx="2" fill="#d633ff"/>
+<circle cx="145.2" cy="711" r="6" fill="#d633ff"/>
+<text x="250" y="715" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">1</text>
 </g>
 <text x="264" y="715" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="10" y="734" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Dwells &amp; Bursts</text>
+<text x="10" y="734" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Energy Pacing</text>
 <g>
 <rect x="138" y="723.5" width="13" height="13" rx="2.5" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.4)"/>
 </g>
 <text x="264" y="734" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<text x="8" y="755" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▾ RANDOMNESS</text>
-<text x="10" y="776" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Seed</text>
+<text x="10" y="753" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Dwells &amp; Bursts</text>
 <g>
-<rect x="138" y="770" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
-<rect x="138" y="770" width="0.0" height="4" rx="2" fill="#d633ff"/>
-<circle cx="138.0" cy="772" r="6" fill="#d633ff"/>
-<text x="250" y="776" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">0</text>
+<rect x="138" y="742.5" width="13" height="13" rx="2.5" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.4)"/>
 </g>
-<text x="264" y="776" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
-<rect x="0.5" y="0.5" width="279" height="787" rx="7.5" fill="none" stroke="rgba(255,255,255,0.1)"/>
+<text x="264" y="753" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
+<text x="8" y="774" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0" letter-spacing="0.03em">▾ RANDOMNESS</text>
+<text x="10" y="795" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#a0a0a0">Seed</text>
+<g>
+<rect x="138" y="789" width="72" height="4" rx="2" fill="#cfd2d6" opacity="0.85"/>
+<rect x="138" y="789" width="0.0" height="4" rx="2" fill="#d633ff"/>
+<circle cx="138.0" cy="791" r="6" fill="#d633ff"/>
+<text x="250" y="795" font-family="'JetBrains Mono','Cascadia Mono','Consolas',monospace" font-size="12" fill="#e0e0e0" text-anchor="end">0</text>
+</g>
+<text x="264" y="795" text-anchor="middle" font-size="11" opacity="0.6" filter="url(#grey)">📌</text>
+<rect x="0.5" y="0.5" width="279" height="806" rx="7.5" fill="none" stroke="rgba(255,255,255,0.1)"/>
 </g>
 <g transform="translate(764,644)">
 <defs><linearGradient id="tint-output" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#372946"/><stop offset="1" stop-color="#1f242b"/></linearGradient></defs>
@@ -476,7 +482,7 @@
 <circle cx="0" cy="434" r="6" fill="#c6ff32"/>
 <rect x="0.5" y="0.5" width="239" height="449" rx="7.5" fill="none" stroke="rgba(255,255,255,0.1)"/>
 </g>
-<g transform="translate(44,464)">
+<g transform="translate(44,484)">
 <defs><linearGradient id="tint-input" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d342d"/><stop offset="1" stop-color="#1f242b"/></linearGradient></defs>
 <rect x="0" y="0" width="240" height="139" rx="8" fill="#1f242b" filter="url(#shadow)"/>
 <rect x="0" y="0" width="240" height="139" rx="8" fill="url(#tint-input)"/>

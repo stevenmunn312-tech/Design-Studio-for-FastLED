@@ -29,7 +29,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'To change the source while the board runs, drop a control onto the body’s Source row. A press — a Button, an IR key, a Web Remote button or an Encoder’s Pressed — steps to the next source; a number — an Encoder’s Position or Level, or a Web Remote slider — picks one by position, counting from 0 and wrapping round. The switch cycles only through the sources on the bench, in the menu’s order, so a Microphone and a Music Player with its amplifier switch between music in the room and music from the board. The board opens every source at once, each on its own I2S port, and the analysers, beat and VU levels follow the switch without a reboot. The preview follows it too: the Microphone is your computer’s microphone, the Audio Decoder the in-app Music Player.',
     ],
     steps: [
-      'Add a Microphone or Line In part from the Hardware tab if the board will listen to the room or a player. The decoder needs no part.',
+      'Add a Microphone or Line In part from the Hardware tab if the board will listen to the room or a player. The Audio Decoder needs an amplifier, plus a Music Player with a music source or a Performance Generator with an SD card.',
       'Pick the source in the Audio node’s body.',
       'Wire Audio into FFT Analyzer, Beat Detect, or any audio pattern. Allow microphone access in the browser when Studio asks.',
       'To switch sources on the board, drag a Button’s or an Encoder’s output onto the Source row. The body lists the sources it switches between and which one is live.',
@@ -74,7 +74,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     outputs: {
       audio: 'The microphone’s sound, delivered through the Audio node that selects it.',
     },
-    propertyNote: 'Gain and Noise Gate shape both the preview and the board, and also appear on the Audio node that selects the microphone. Raise Noise Gate if room hiss moves the LEDs. The pins and channel matter only to the uploaded sketch; turn on Serial Debug to check a new microphone’s wiring from the serial monitor.',
+    propertyNote: 'Gain and Noise gate shape both the preview and the board, and also appear on the Audio node that selects the microphone. Raise Noise gate if room hiss moves the LEDs. The pins and channel matter only to the uploaded sketch; turn on Serial debug to check a new microphone’s wiring from the serial monitor.',
     example: example({
       featured: 'MicInput',
       title: 'See your own voice as a waveform',
@@ -97,12 +97,12 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     steps: [
       'Add Line In from the Hardware tab and wire MCLK, BCLK, LRCLK and DOUT to the pins shown, plus 5 V and ground.',
       'Connect the source to the RCA inputs.',
-      'Select Line In in an Audio node’s body and wire that node into an analyser or audio pattern.',
+      'Select Line Input in an Audio node’s body and wire that node into an analyser or audio pattern.',
     ],
     outputs: {
       audio: 'The line-level source’s sound, delivered through the Audio node that selects it.',
     },
-    propertyNote: 'Pins and Channel describe the PCM1802 wiring for the sketch. Gain scales the signal before every analyser, and Noise Gate treats anything quieter as silence.',
+    propertyNote: 'Pins and Channel describe the PCM1802 wiring for the sketch. Gain scales the signal before every analyser, and Noise gate treats anything quieter as silence.',
     example: example({
       featured: 'LineInput',
       title: 'A scrolling spectrogram of the record player',
@@ -111,8 +111,8 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
         waterfall: ['SpectrumVisualizer', { style: 'Waterfall', waterfallSpeed: 8, palette: 'deepsea' }],
       },
       wires: ['line.audio > waterfall.audio'],
-      explanation: 'Line In carries the RCA inputs into an Audio node. Spectrum Visualizer in Waterfall style draws each moment of the spectrum as a row and scrolls it down, so the track’s history slides across the matrix.',
-      preview: 'Play music into the line input. The {output} shows bright bands falling from the top: bass on one side, cymbals on the other.',
+      explanation: 'Line In carries the RCA inputs into an Audio node. Spectrum Visualizer in Waterfall style draws each moment of the spectrum as a row and scrolls it up, so the track’s history slides across the matrix.',
+      preview: 'Play music into the line input. The {output} shows bright bands rising from the bottom: bass on one side, cymbals on the other.',
     }),
   },
 
@@ -277,7 +277,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'To show a reading, place its widget in the page design, then wire a value into the input it adds to this node, or wire a source into Display and pick the field in the widget’s settings.',
       'To lay the page out, press Design page and place each control from Connected. A control you have not placed is not on the page. A placed control shows its name above it, which unticking Show Label hides. A Button is different: its face shows its text or else its name, or only its icon if you chose an icon alone. Longer page adds room, and the designer shows the page size: at most 64 KB on an ESP32 and 32 KB on an ESP8266, images included.',
       'Enter the Wi-Fi network in the Board’s Network settings (Network settings in the body opens them) and upload to an ESP32 or ESP8266.',
-      'On a phone on the same network, open the address shown at the top of the node.',
+      'On a phone on the same network, open the address shown at the top of the node. Copy beside it puts the address on the clipboard.',
       'If the phone cannot open the .local address, press Find address on the node and open the number instead. This is common on a phone that is running the hotspot the board uses. Your computer must be on the same network as the board to find it. Type http:// in front. The number can change when the board reconnects; press Find again, or set a fixed address in the Board’s Network settings.',
       'With several boards, choose the board that serves the page in Runs on; its controls reach the other boards over a link.',
     ],
@@ -426,7 +426,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
         glow: ['Plasma', { speed: 0.3 }],
       },
       wires: ['sensor.value > level.value', 'level.result > output.brightness', 'glow.frame > output.frame'],
-      explanation: 'The part is a capacitive soil moisture probe, so Analog Sensor reports percent, from 0 in dry air to 100 in water. Map Range turns 0 to 100 into 0.1 to 1, keeping a faint glow at the bottom, and that sets the LED output’s Brightness. Plasma supplies the colour. For another part, change In Min and In Max to that part’s own range.',
+      explanation: 'The part is a capacitive soil moisture probe, so Analog Sensor reports percent, from 0 in dry air to 100 in water. Map Range turns 0 to 100 into 0.1 to 1, keeping a faint glow at the bottom, and that sets the LED output’s Brightness. Plasma supplies the colour. For another part, change In min and In max to that part’s own range.',
       preview: 'The {output} shows a plasma whose brightness follows the reading. The slider on the sensor node stands in for the pin voltage, and this probe’s voltage falls as the soil gets wetter: drag it left and the percentage climbs and the display brightens; drag it right, toward dry, and it dims.',
     }),
   },
@@ -434,7 +434,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
   LightInput: {
     overview: [
       'Light Sensor reads how bright the room is. With an LDR module it reports a relative Level from 0 to 1; with a BH1750 it also reports calibrated Lux.',
-      'The module you pick on the bench decides the wiring: an LDR needs one analogue pin, a BH1750 shares the I2C bus. For a BH1750, Max Lux sets which reading counts as a Level of 1, so the same graph suits a dim bedroom or a sunny window.',
+      'The module you pick on the bench decides the wiring: an LDR needs one analogue pin, a BH1750 shares the I2C bus. For a BH1750, Max lux sets which reading counts as a Level of 1, so the same graph suits a dim bedroom or a sunny window.',
       'Ambient light changes slowly, so it is ideal for automatic brightness: dim the LEDs at night, or let them glow brighter as the room darkens.',
       'Lux sensor parts from the parts library work the same way as the BH1750. A VEML7700 reads up to about 30,000 lux. A TSL2591 steps its own gain to the light, so one sensor reads from a dark room to direct sun, up to about 88,000 lux; a jump from dark to bright settles over a few readings.',
       PREVIEW_STAND_IN,
@@ -444,10 +444,10 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'Wire the pins the Build Diagram shows: one analogue pin for the LDR, or SDA and SCL for the BH1750.',
     ],
     outputs: {
-      level: 'Room brightness from 0 (dark) to 1 (bright). For a BH1750 it is Lux divided by Max Lux.',
+      level: 'Room brightness from 0 (dark) to 1 (bright). For a BH1750 it is Lux divided by Max lux.',
       lux: 'Calibrated illuminance in lux from a BH1750. An LDR has no calibration, so use Level instead.',
     },
-    propertyNote: 'Pin serves the LDR; SDA, SCL, address and Max Lux serve the BH1750. Only the fields for the chosen module are used.',
+    propertyNote: 'Pin serves the LDR; SDA, SCL, address and Max lux serve the BH1750. Only the fields for the chosen module are used.',
     example: example({
       featured: 'LightInput',
       title: 'Stars that come out as the room darkens',
@@ -571,9 +571,9 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
   TouchPadInput: {
     overview: [
       'Touch Pad reads an MPR121: twelve capacitive electrodes on one I2C chip. Wire foil, copper tape or conductive paint to the electrodes and anything can become a touch key.',
-      'A CAP1188 part from the parts library works here too. It has eight electrodes, so Pad 8 to Pad 11 stay false, its own LEDs light with each touch, and it has no Release Threshold to set. Its Sensitivity, 1x to 8x, raises the chip’s gain for a light touch or a pad behind a thicker cover.',
+      'A CAP1188 part from the parts library works here too. It has eight electrodes, so Pad 8 to Pad 11 stay false, its own LEDs light with each touch, and it has no Release threshold to set. Its Sensitivity, 1x to 8x, raises the chip’s gain for a light touch or a pad behind a thicker cover.',
       'Electrode is the lowest pad currently touched, numbered 0 to 11, and it holds that number after release. Touched is true while any pad is down, and Count says how many are. For one pad on its own, choose more outputs on the node: Pad 0 to Pad 11 are true while that pad is touched, one wire each.',
-      'Touch Threshold sets how far a pad’s reading must fall to count as a touch; Release Threshold how far it must recover. Lower the touch threshold for thin pads behind glass, and raise it if a pad triggers by itself.',
+      'Touch threshold sets how far a pad’s reading must fall to count as a touch; Release threshold how far it must recover. Lower the touch threshold for thin pads behind glass, and raise it if a pad triggers by itself.',
       PREVIEW_STAND_IN,
       UNPLUG_STAND_IN,
     ],
@@ -642,7 +642,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
   JoystickInput: {
     overview: [
       'Joystick reads a two-axis thumb stick with a push switch, such as the KY-023. X and Y run from −1 to +1 with 0 at rest; Pressed is true while the stick is pushed down.',
-      'Real sticks rarely rest exactly at the centre, so Dead Zone holds an axis at 0 until it moves past that distance. Power the module from 3.3 V so both axes stay inside the controller’s analogue range, and use ADC1 pins on a classic ESP32 if Wi-Fi is on.',
+      'Real sticks rarely rest exactly at the centre, so Dead zone holds an axis at 0 until it moves past that distance. Power the module from 3.3 V so both axes stay inside the controller’s analogue range, and use ADC1 pins on a classic ESP32 if Wi-Fi is on.',
       PREVIEW_STAND_IN,
     ],
     steps: [
@@ -732,8 +732,8 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
   EncoderInput: {
     overview: [
       'Encoder reads a rotary encoder: a knob with no end stops, plus the push switch most of them carry. Position counts clicks, up one way and down the other, as far as you keep turning; Pressed is true while the knob is pushed in.',
-      'Because it never runs out of travel, Position suits values that should wrap or keep going — rotation, hue, a menu position. Turn on Reset On Press to zero Position with each push.',
-      'For a volume or a brightness, use Level instead: the same turning held between 0 and 1, starting at Level Start, with Clicks 0 To 1 setting how far a turn goes. It stops at each end, so the first click back always moves it — wire it straight in with no Map Range.',
+      'Because it never runs out of travel, Position suits values that should wrap or keep going — rotation, hue, a menu position. Turn on Reset on press to zero Position with each push.',
+      'For a volume or a brightness, use Level instead: the same turning held between 0 and 1, starting at Level start, with Clicks 0 to 1 setting how far a turn goes. It stops at each end, so the first click back always moves it — wire it straight in with no Map Range.',
       'In the preview, drag the dial on the node up or down to turn it and click it to press. On the board the sketch polls the A and B lines and reads the switch like a button.',
     ],
     steps: [
@@ -746,7 +746,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       level: 'The turning as a value from 0 to 1 that stops at each end, ready for a volume or a brightness.',
       pressed: 'True while the knob is pushed in.',
     },
-    propertyNote: 'Pin A, Pin B and Pin SW describe the wiring for the sketch and are set on the Hardware tab, as is Internal pull-up, which applies to all three pins. Level Start and Clicks 0 To 1 shape Level only; Reset On Press returns Level to its start as well. Debug prints Level, Position and each press and release to the serial monitor.',
+    propertyNote: 'Pin A, Pin B and Pin SW describe the wiring for the sketch and are set on the Hardware tab, as is Internal pull-up, which applies to all three pins. Level start and Clicks 0 to 1 shape Level only; Reset on press returns Level to its start as well. Debug prints Level, Position and each press and release to the serial monitor.',
     example: example({
       featured: 'EncoderInput',
       title: 'Turn a star and flash it from one knob',
@@ -844,7 +844,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
 
   RTCInput: {
     overview: [
-      'Clock is the graph’s sense of time of day. It can seed itself from the moment the sketch was built, from the date and time you type, from an NTP server over the board’s network, or from a battery-backed DS3231 module on the bench. Only the DS3231 needs a part; the other three work on any board.',
+      'Clock is the graph’s sense of time of day. It can seed itself from the moment the sketch was built, from the date and time you type, from an NTP server over the board’s network, or from a battery-backed clock module on the bench, such as a DS3231. Only the clock module needs a part; the other three work on any board.',
       'Its outputs cover every way a graph uses time: separate hour, minute and day fields, a seconds-of-day count, a weekend flag, one DateTime wire for clocks and formatters, and one Display wire for a panel. Valid, Synced and Stale say how far to trust the reading.',
       'The preview runs the clock the chosen source will produce on the board, so a Manual time starts ticking from the moment you enter it.',
     ],
@@ -868,7 +868,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       secondsOfDay: 'Seconds since midnight, 0 to 86399. Handy for smooth daily cycles.',
       weekend: 'True on Saturday and Sunday.',
     },
-    propertyNote: 'Only the fields for the chosen source are used: the server and time zone for NTP and the start fields for Manual. A clock module’s pins are its own, on the Hardware tab. The node shows only a few outputs; press more outputs on it to reach the rest.',
+    propertyNote: 'Only the fields for the chosen source are used: the server for NTP, the time zone for NTP and a clock module, and the start fields for Manual. A clock module’s pins are its own, on the Hardware tab. The node shows only a few outputs; press more outputs on it to reach the rest.',
     example: example({
       featured: 'RTCInput',
       title: 'White light that follows the sun',
@@ -913,13 +913,12 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       },
       wires: [
         'keys.gate > bolt.trigger',
-        'keys.note > bolt.intensity',
         'keys.cc > storm.value',
         'storm.result > bolt.rate',
         'sea.frame > mix.a',
         'bolt.frame > mix.b',
       ],
-      explanation: 'MIDI watches middle C: each press fires a lightning strike, and how hard you play it sets the flash. The mod wheel, through Map Range, sets how often the storm strikes on its own, from once a minute to forty. Blend screens the flashes over a dark Pacifica sea.',
+      explanation: 'MIDI watches middle C: each press fires a lightning strike. The mod wheel, through Map Range, sets how often the storm strikes on its own, from once a minute to forty. Blend screens the flashes over a dark Pacifica sea.',
       preview: 'The {output} shows a deep blue sea. Play middle C to throw lightning across it, and push the mod wheel up to let the storm rage.',
     }),
   },
@@ -975,7 +974,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       value: 'The number last received, from 0 to 1. Values outside that range are held to its ends.',
       connected: 'True while packets keep arriving, and false once the timeout passes without one.',
     },
-    propertyNote: 'Send more often than the Timeout, even when the value has not changed. The code sends five times a second. When Lost chooses what Value reads after the sender goes quiet: the last number received, or Fallback. Fallback is also read before the first packet arrives.',
+    propertyNote: 'Send more often than the Timeout, even when the value has not changed. The code sends five times a second. When lost chooses what Value reads after the sender goes quiet: the last number received, or Fallback. Fallback is also read before the first packet arrives.',
     example: example({
       featured: 'EspNowInput',
       title: 'Lights that follow the room',
@@ -996,7 +995,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'Wire Controls into the Controls of a Pattern Slideshow or a Music Player and the effect list becomes that show’s patterns. Choose one in Home Assistant and the show plays it with its own transition, then carries on from there. Home Assistant shows the pattern that is playing, also when the show moves on by itself or a button on the board steps it.',
       'You need an MQTT broker that Home Assistant already uses, such as its Mosquitto add-on, and an ESP32 on the same network. The browser cannot reach a broker, so in the preview the switch, the slider and the list on the node stand in for Home Assistant.',
       'This node is experimental. The broker’s address, user name and password are stored in this browser only, never in the project file or a share link. The sketch holds them as plain text and sends them without encryption, and anyone who can publish to your broker can control the light. Give the board a broker account of its own, and keep the broker on your home network.',
-      'The light has no colour control, and it does not remember its state through a restart: it comes back at Start On and Start Brightness and tells Home Assistant so.',
+      'The light has no colour control, and it does not remember its state through a restart: it comes back at Start on and Start brightness and tells Home Assistant so.',
     ],
     steps: [
       'Add the node and wire what Home Assistant should control: On into the LED output’s Enabled, Brightness into its Brightness, and Effect into a number input such as a Palette Bank’s Index.',
@@ -1011,7 +1010,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       effect: 'The position of the effect chosen in Home Assistant, counted from 0 in the node’s list. With Controls wired into a show, it is the position of the pattern the show is on.',
       controls: 'Wire into the Controls of a Pattern Slideshow or a Music Player, straight or through Player Controls. The show’s patterns become the light’s effects, the show plays the one chosen, and the light reports the one playing.',
     },
-    propertyNote: 'Home Assistant is offered only what is wired: brightness when Brightness is read, and the effect list when Effect is read and the node names at least one effect, or when Controls drive a show. A pattern chosen in Home Assistant is a step to that pattern: the show plays its transition, gives the pattern a whole hold, then moves on as usual. A show in Sequence order plays its own steps, so it plays no pattern chosen, and Home Assistant still shows the one playing. Behind a Pattern Set Switch, only a pattern of the set in play is played. Controls drive one show, and the light lists its first 255 patterns. Two patterns with the same name are listed as Name and Name (2). Start On and Start Brightness apply until Home Assistant sends a command, and again after every restart. Each board identifies itself by its chip’s address, so two boards flashed from one project appear as two lights with the same name: rename one in Home Assistant. A light you stop using stays in Home Assistant, shown as unavailable, until you delete it there.',
+    propertyNote: 'Home Assistant is offered only what is wired: brightness when Brightness is read, and the effect list when Effect is read and the node names at least one effect, or when Controls drive a show. A pattern chosen in Home Assistant is a step to that pattern: the show plays its transition, gives the pattern a whole hold, then moves on as usual. A show in Sequence order plays its own steps, so it plays no pattern chosen, and Home Assistant still shows the one playing. Behind a Pattern Set Switch, only a pattern of the set in play is played. Controls drive one show, and the light lists its first 255 patterns. Two patterns with the same name are listed as Name and Name (2). Start on and Start brightness apply until Home Assistant sends a command, and again after every restart. Each board identifies itself by its chip’s address, so two boards flashed from one project appear as two lights with the same name: rename one in Home Assistant. A light you stop using stays in Home Assistant, shown as unavailable, until you delete it there.',
     example: example({
       featured: 'HomeAssistantInput',
       title: 'A light Home Assistant can switch, dim and recolour',

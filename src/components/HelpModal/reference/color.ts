@@ -55,8 +55,8 @@ export const COLOR_REFERENCE: NodeReferenceMap = {
         sparkle: ['Glitter', { density: 0.45, glitterMode: 'replace' }],
       },
       wires: ['drift.result > pick.t', 'pick.color > sparkle.color', 'night.frame > sparkle.frame'],
-      explanation: 'A slow sawtooth walks Palette Sampler along the aurora palette, so the colour moves from green through teal to violet and starts again. Glitter paints its sparkles in that colour over a dark noise sky.',
-      preview: 'The {output} shows a deep-sea night with sparkles whose colour drifts slowly through the aurora greens and violets.',
+      explanation: 'A slow sawtooth walks Palette Sampler along the aurora palette, so the colour moves from dark blue through teal and green to pale mint and starts again. Glitter paints its sparkles in that colour over a dark noise sky.',
+      preview: 'The {output} shows a deep-sea night with sparkles whose colour drifts slowly through the aurora teals and greens.',
     }),
   },
 
@@ -82,8 +82,8 @@ export const COLOR_REFERENCE: NodeReferenceMap = {
         output: ['MatrixOutput', { form: 'matrix', width: 32, height: 8 }],
       },
       wires: ['sweep.color > word.color'],
-      explanation: 'Palette Sweep moves back and forth through the synthwave palette about once every seven seconds, easing at each end. Text uses that colour, so the word glows pink, then purple, then blue and back again.',
-      preview: 'The {output} shows SYNTH in a single colour that slowly sweeps from hot pink to electric blue and back.',
+      explanation: 'Palette Sweep moves back and forth through the synthwave palette about once every seven seconds, easing at each end. Text uses that colour, so the word goes from deep violet through purple, hot pink and orange to yellow, and back again.',
+      preview: 'The {output} shows SYNTH in a single colour that slowly sweeps from deep violet through hot pink to gold and back.',
     }),
   },
 
@@ -144,7 +144,7 @@ export const COLOR_REFERENCE: NodeReferenceMap = {
       'It is the usual way to turn a number — an audio hue, a counter, a sensor — into a colour.',
     ],
     inputs: {
-      h: 'Hue, in degrees or 0–255 steps depending on Hue Units.',
+      h: 'Hue, in degrees or 0–255 steps depending on Hue units.',
       s: 'Saturation, 0 (white) to 1 (pure).',
       v: 'Brightness, 0 (off) to 1 (full).',
     },
@@ -173,7 +173,7 @@ export const COLOR_REFERENCE: NodeReferenceMap = {
       'Once a colour is in parts you can change one without the others: rotate the hue to find a complement, lower saturation for a pastel, scale brightness to dim it, then rebuild it with HSV → RGB. For those everyday changes to one colour, Adjust Color does it in a single node.',
     ],
     inputs: {
-      color: 'The colour to take apart. Replaces the R, G and B fields.',
+      color: 'The colour to take apart. Replaces the swatch.',
     },
     outputs: {
       h: 'Hue in degrees, 0 to 360.',
@@ -471,11 +471,11 @@ export const COLOR_REFERENCE: NodeReferenceMap = {
       title: 'Colours flowing through still stripes',
       nodes: {
         flow: ['Wave', { frequency: 0.2, amplitude: 1, unipolar: true, waveform: 'sawtooth' }],
-        shift: ['PaletteTransform', { paletteIn: 'party', blackPoint: 0.25 }],
+        shift: ['PaletteTransform', { paletteIn: 'synthwave', blackPoint: 0.25 }],
         stripes: ['PaletteGradient', { angle: 30, repeat: 2, speed: 0 }],
       },
       wires: ['flow.result > shift.offset', 'shift.palette > stripes.paletteIn'],
-      explanation: 'Palette Gradient draws fixed diagonal stripes with its scroll at 0. Palette Transform takes the party preset, deepens its darker colours with a black point of 0.25, and rotates it with a sawtooth ramp, so the stripes stay put while the colours stream through them with dark gaps between.',
+      explanation: 'Palette Gradient draws fixed diagonal stripes with its scroll at 0. Palette Transform takes the synthwave preset, deepens its darker colours with a black point of 0.25, and rotates it with a sawtooth ramp, so the stripes stay put while the colours stream through them with dark gaps between.',
       preview: 'The {output} shows diagonal bands whose colours flow steadily along them, separated by deep shadows.',
     }),
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { libraryDefaults, NODE_LIBRARY, portsCompatible, propertyMeta } from '../../../state/nodeLibrary'
+import { libraryDefaults, NODE_LIBRARY, portsCompatible, propertyMeta, wireDropRefusal } from '../../../state/nodeLibrary'
 import { IR_REMOTE_LEARN_HANDLE } from '../../../state/peripherals/irRemote'
 import { BUTTON_BANK_ADD_HANDLE } from '../../../state/player/buttonBank'
 import { exposableInputsFor } from '../../../state/propertyInputs'
@@ -52,6 +52,11 @@ describe('node-reference live examples', () => {
           portsCompatible(sourcePort!.dataType, targetPort!.dataType),
           `${featured.type}: ${sourcePort!.dataType} → ${targetPort!.dataType}`,
         ).toBe(true)
+        // Narrower than compatible: a reader must be able to draw this wire by hand.
+        expect(
+          wireDropRefusal(sourcePort!.dataType, target!.type, targetPort!),
+          `${featured.type}: ${edge.source}.${edge.sourceHandle} → ${edge.target}.${edge.targetHandle}`,
+        ).toBeNull()
         /*
          * A trailing "add one" socket is an invitation, never a signal.
          *

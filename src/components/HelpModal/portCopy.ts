@@ -31,7 +31,7 @@ export const PORT_DESCRIPTIONS: Record<string, string> = {
   image: 'an uploaded picture as raw pixel data',
   dmx: 'one live DMX universe of 512 channels',
   datetime: 'a complete date, time, and clock-health reading',
-  playercontrols: 'a bundle of transport commands and normalized volume/brightness values, read by Music Player or by an LED output',
+  playercontrols: 'a bundle of transport commands and normalized volume/brightness values, read by a Music Player, Pattern Slideshow, Performance Generator or LED output',
   playerparticles: 'the beat-particle overlay style and intensity configuration',
   string: 'a bounded line of display text',
   newcontrol: 'an invitation rather than a signal: drag it onto a property row to make a control for that property',

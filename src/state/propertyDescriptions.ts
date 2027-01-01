@@ -1243,7 +1243,7 @@ export const PROPERTY_DESCRIPTIONS_OVERRIDES: Record<string, Record<string, stri
   },
   RadialBurst: {
     speed: 'How fast the rings expand from the centre, 0 still to 1 fastest.',
-    rings: 'Number of rings across the radius, 1 to 32.',
+    rings: 'Number of rings from corner to corner, 1 to 32.',
     palette: 'Colour by distance from the centre.',
   },
   Spiral: {

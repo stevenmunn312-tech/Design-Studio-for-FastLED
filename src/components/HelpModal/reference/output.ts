@@ -42,7 +42,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
     ],
     steps: [
       'Add the LED output from the Hardware tab and choose its form, chipset and size.',
-      'Wire the data pin, power and ground as the Build Diagram shows. Enter the supply you have as a Power Supply, so the wiring and the Board’s power cap follow it.',
+      'Wire the data pin, the clock pin on a clocked strip, power and ground as the Build Diagram shows. It does not plan WS2801 or HD108 wiring. Enter the supply you have as a Power Supply, so the wiring and the Board’s power cap follow it.',
       'Wire the frame you want to see into Frame.',
     ],
     inputs: {
@@ -315,7 +315,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
 
   InfoDisplay: {
     overview: [
-      'OLED Display is a small 128×64 monochrome screen that reports on one source. Wire a Display output in and the source picks the screen: Clock gives a clock, Music Player a now-playing screen, Pattern Slideshow a pattern browser, Power Monitor a meter, and an LED output its status.',
+      'OLED Display is a small monochrome screen, 128×64 or 128×32 by module, that reports on one source. Wire a Display output in and the source picks the screen: Clock gives a clock, Music Player a now-playing screen, Pattern Slideshow a pattern browser, Power Monitor a meter, and an LED output its status.',
       'There is no layout to choose. With nothing wired it says it is unwired rather than sitting blank.',
       'Choose the exact module in Hardware; its controller and bus (SPI or I2C) come with it.',
     ],
@@ -416,7 +416,7 @@ export const OUTPUT_REFERENCE: NodeReferenceMap = {
       display: DISPLAY_IN,
       enabled: 'Optional. False blanks the screen. Unwired, the Enabled setting decides.',
     },
-    propertyNote: 'The colon exists only on the TM1637. Brightness uses the controller’s own steps: 0–7 on a TM1637, 0–15 on a MAX7219.',
+    propertyNote: 'The MAX7219 has no colon. Brightness uses the controller’s own steps: 0–7 on a TM1637, 0–15 on a MAX7219 or an HT16K33.',
     example: example({
       featured: 'SegmentDisplay',
       title: 'A desk clock with a light show',

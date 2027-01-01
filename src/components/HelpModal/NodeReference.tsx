@@ -84,10 +84,10 @@ function capitalise(value: string): string {
   return value.split(' ').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
 }
 
-/** The label the inspector shows, or a readable form of the key when it has none. */
+/** The label as the node draws it (first letter capital, the rest as written), or a readable form of the key when it has none. */
 function displayPropertyLabel(nodeType: string, key: string): string {
   const label = propertyLabel(nodeType, key)
-  if (label !== key) return capitalise(label)
+  if (label !== key) return label.charAt(0).toUpperCase() + label.slice(1)
   return PROPERTY_LABELS[key] ?? capitalise(humanizeText(key))
 }
 

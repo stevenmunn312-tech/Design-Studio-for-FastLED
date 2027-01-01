@@ -730,6 +730,13 @@ const EXPLICIT_PROPERTY_LABELS: Record<string, Record<string, string>> = {
   },
   MidiInput: {
     midiSource: 'source',
+    cc: 'CC',
+  },
+  LightInput: {
+    maxLux: 'max lux',
+  },
+  JoystickInput: {
+    deadzone: 'dead zone',
   },
 }
 

@@ -24,7 +24,7 @@ export const SIGNAL_REFERENCE: NodeReferenceMap = {
       },
       wires: ['across.result > pen.cx', 'down.result > pen.cy', 'pen.frame > trails.frame'],
       explanation: 'One Wave moves a small dot across the matrix and a second, slightly faster Wave moves it up and down. Because the two rates are in a 2:3 ratio the dot traces a looping Lissajous figure, and Trails keeps the path glowing.',
-      preview: 'The {output} shows a golden pen drawing a looping figure-of-eight pattern over and over.',
+      preview: 'The {output} shows a golden pen drawing a looping Lissajous figure over and over.',
     }),
   },
 
@@ -157,7 +157,7 @@ export const SIGNAL_REFERENCE: NodeReferenceMap = {
     overview: [
       'Schedule Trigger watches a Clock and switches on a timetable. In Window mode Active stays true between the start and end times; in Trigger mode Start Pulse fires once a day at the start time.',
       'Start Pulse and End Pulse fire on the edges of a window too, and Progress runs from 0 to 1 across it — enough to fade in at opening time or run a slow sunset across an evening. Times are 24-hour, seconds optional, and an end before the start wraps past midnight.',
-      'Days limits it to every day, weekdays, weekends, or Custom, which shows a tick box for each day. Require Synced Time keeps it off until the clock has a real NTP sync, so a board that lost power never runs the schedule at the wrong hour.',
+      'Days limits it to every day, weekdays, weekends, or Custom, which shows a tick box for each day. Require synced time keeps it off until the clock has a real NTP sync, so a board that lost power never runs the schedule at the wrong hour.',
     ],
     steps: [
       'Add a Clock and choose a reliable time source: NTP or a DS3231.',

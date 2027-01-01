@@ -94,7 +94,7 @@ function QuickStartTab() {
           <div className={styles.step}>
             <div className={styles.stepNum}>1</div>
             <div className={styles.stepText}>
-              <strong>Load a starter.</strong> Choose <strong>Start with Juggle</strong> on the welcome screen. If you are already editing, use <strong>Start Gallery</strong> in the top bar to open it again.
+              <strong>Load a starter.</strong> Choose <strong>Start with Juggle</strong> on the welcome screen. If you are already editing, use <strong>Start Gallery</strong> in the top bar to open it again. The <strong>First Project Guide</strong> opens under the canvas with your first Juggle and ticks off each step; <strong>File &gt; First Project Guide</strong> brings it back.
             </div>
           </div>
           <div className={styles.step}>
@@ -180,11 +180,11 @@ function QuickStartTab() {
       <div className={styles.section}>
         <div className={styles.sectionTitle}>Opening a project from someone else</div>
         <div className={styles.text}>
-          Everything that ships with Studio, and everything you make on this computer, is trusted. Only a share link, file or pattern made on another computer can hold something Studio hasn&apos;t run here before — Formula and Code nodes, or an Art-Net listener — and only those parts wait until you answer <strong>Run it</strong> on the bar above the canvas. That is the only place the question is asked: Upload points at it while anything waits. Studio remembers your answer, on this computer, for every project, so the same code is never asked about twice.
+          Everything that ships with Studio, and everything you make on this computer, is trusted. Only a share link, file or pattern made on another computer can hold something Studio hasn&apos;t run here before — Formula and Code nodes, or a network listener — and only those parts wait until you answer <strong>Run it</strong> on the bar above the canvas. That is the only place the question is asked: Upload points at it while anything waits. Studio remembers your answer, on this computer, for every project, so the same code is never asked about twice.
         </div>
         <div className={styles.definitionGrid}>
           <div><strong>Formula and Code nodes</strong><span>Render blank in the preview. Everything else — patterns, effects, fields, audio — runs normally, so most shared patches look completely finished.</span></div>
-          <div><strong>DMX / Art-Net</strong><span>No network listener is opened, since the port to listen on is part of the shared file.</span></div>
+          <div><strong>DMX / Art-Net and DDP Input</strong><span>No network listener is opened, since the port to listen on is part of the shared file.</span></div>
           <div><strong>Upload and Export Binary</strong><span>Wait until you choose <strong>Run it</strong>. Generated firmware runs directly on your board with no sandbox around it.</span></div>
           <div><strong>Export .ino and Export PlatformIO</strong><span>Download the source without asking. Read it before you build or flash it elsewhere.</span></div>
         </div>
@@ -298,7 +298,7 @@ function HardwareTab() {
           <div className={styles.step}>
             <div className={styles.stepNum}>4</div>
             <div className={styles.stepText}>
-              <strong>Connect the signal.</strong> Inputs, sensors, clocks, and LED outputs also appear as nodes in the graph. Wire those nodes normally. Board, SD Card, and amplifier/DAC parts stay only on the Hardware tab because they carry configuration rather than a graph signal.
+              <strong>Connect the signal.</strong> Inputs, sensors, clocks, and LED outputs also appear as nodes in the graph. Wire those nodes normally. The Board, SD Card, amplifiers, power parts and expansion boards stay only on the Hardware tab because they carry configuration rather than a graph signal.
             </div>
           </div>
           <div className={styles.step}>
@@ -330,7 +330,7 @@ function HardwareTab() {
       <div className={styles.section}>
         <div className={styles.sectionTitle}>Several boards in one project</div>
         <div className={styles.definitionGrid}>
-          <div><strong>Each part has a board</strong><span>Add another controller from the board menu on the Hardware tab. A part belongs to the board that was active when you added it; the Web Remote, Art-Net, DDP and Frame Stream nodes choose theirs with <strong>Runs on</strong>.</span></div>
+          <div><strong>Each part has a board</strong><span>Add another controller from the board menu on the Hardware tab. A part belongs to the board that was active when you added it; the Web Remote, Home Assistant, DMX / Art-Net, DDP Input and Frame Stream nodes choose theirs with <strong>Runs on</strong>.</span></div>
           <div><strong>Link wires</strong><span>Wire across boards as usual. A number, switch, button press, colour, text, time, panel field or a Touch Screen&apos;s Controls travels over ESP-NOW and is drawn dashed with a radio mark; hover it to see which boards it joins. There is nothing to place or configure.</span></div>
           <div><strong>What cannot cross</strong><span>LED frames, audio and other structures stay on one board. Checks says what to move, such as putting the microphone on the board that runs the music.</span></div>
           <div><strong>Upload each board</strong><span>Both sides of a link are built from the same table. When a link changes, the Upload tab asks you to upload the other board as well; until then it ignores the out-of-date board&apos;s frames.</span></div>
@@ -516,7 +516,7 @@ function DisplaysTab() {
           Displays are output devices. They show what something else tells them to show, the same way an LED output renders the frame it is given.
         </div>
         <div className={styles.text}>
-          <strong>Information displays</strong> are the small ones — 7-segment digits and the 128x64 OLED family. They take one Display wire from a source (Clock, Music Player, Pattern Slideshow, or an LED output) and draw the reading that source publishes. A 4-digit module can show a clock, a number, or an LED output as whole percent of effective brightness; an OLED has room for a line of text beside it. What the module can physically do decides what it is offered, so you cannot ask a segment display for artwork.
+          <strong>Information displays</strong> are the small ones — 7-segment digits and the 128x64 OLED family. They take one Display wire from a source (Clock, Music Player, Performance Generator, Pattern Slideshow, Power Monitor, or an LED output) and draw the reading that source publishes. A 4-digit module can show a clock, a number, or an LED output as whole percent of effective brightness; an OLED has room for a line of text beside it. What the module can physically do decides what it is offered, so you cannot ask a segment display for artwork.
         </div>
         <div className={styles.text}>
           <strong>Colour panels</strong> (ST7789 and friends) take the same single Display wire and draw a fuller version of the same reading — a clock face, a now-playing screen with artwork, a show status, or LED Status for a fixture. The presentation is a property on the panel; the content is whatever is wired in.
@@ -540,7 +540,7 @@ function DisplaysTab() {
           Each readout has a <strong>Reads</strong> row in the inspector, listing what the panel&rsquo;s own source publishes — Title, Artist, Elapsed and so on for a Music Player; Time and Date for a Clock. Pick one and the widget takes that reading straight off the wire already feeding the panel, with no cable of its own. Choose <strong>A wire from the graph</strong> instead and the widget gets its own socket on the panel, for you to connect anything else to.
         </div>
         <div className={styles.text}>
-          The <strong>Templates</strong> shelf is ordered the same way: the layouts your panel&rsquo;s source can fill are listed first. Place <strong>Now Playing</strong> on a panel wired to a Music Player and it is already showing the track — the readings arrive connected. When the destination is unambiguous, <strong>Connect template controls</strong> draws the button and slider wires as ordinary graph edges (Volume straight to the player, Play/Pause through a Changed Trigger, Blackout through a Not) without overriding a connection you already made.
+          The <strong>Templates</strong> shelf is ordered the same way: the layouts your panel&rsquo;s source can fill are listed first. Place <strong>Now Playing</strong> on a panel wired to a Music Player and it is already showing the track — the readings arrive connected. When the destination is unambiguous, <strong>Connect template controls</strong> wires them for you: one <strong>Controls</strong> wire when the destination&rsquo;s Controls input is free, or a wire for each control when it is taken (Blackout then goes through a Not). It never overrides a connection you already made.
         </div>
         <div className={styles.note}>
           The design belongs to the panel it is drawn on, so its size, rotation and colour depth are settled facts rather than choices. A design made for a 240x320 panel cannot be silently half off the edge of a 240x240 one.
@@ -605,7 +605,7 @@ function DisplaysTab() {
           Chain them with <strong>Controls In</strong> when controls live in different places — three buttons on the bench and a touch screen on the door. Presses combine rather than fight: either end pressing Play means play, and a knob wired nearer wins over one further away, because the nearer one is what somebody just touched.
         </div>
         <div className={styles.note}>
-          Port colour is the data type, before and after a connection. Dragging highlights compatible targets and names conversions such as Map Range; it does not recolour the socket. A held button is a pulse; a Toggle stores on/off. Mixing the two for Play/Pause or Blackout is what the visible adapter nodes are for.
+          Port colour is the data type, before and after a connection. Dragging highlights compatible targets and names conversions such as Map Range; it does not recolour the socket. A button gives a press; a Toggle stores on/off. A screen Toggle can drive Play / Pause directly, because each tap counts as a press. Blackout wired to an LED output&rsquo;s Enabled needs a <strong>Not</strong> between them, because Blackout on means the LEDs are off.
         </div>
       </div>
 
@@ -641,6 +641,10 @@ function UploadTab() {
           <div className={styles.choiceCard}>
             <strong>Check new wiring</strong>
             <span>Choose <strong>Flash Wiring Test</strong> before the real design. It verifies colour order, orientation, layout, and brightness.</span>
+          </div>
+          <div className={styles.choiceCard}>
+            <strong>Upload without a cable</strong>
+            <span>An ESP32 or ESP8266 can take new sketches over your own network (experimental). Turn on <strong>Wireless updates</strong> in the Board&apos;s Network settings, upload once over USB, then choose <strong>Over the network</strong> as the port.</span>
           </div>
           <div className={styles.choiceCard}>
             <strong>Iterate without recompiling</strong>
@@ -842,7 +846,7 @@ function UploadTab() {
           <div className={styles.tip}>
             <div className={styles.tipIcon}>◇</div>
             <div className={styles.tipText}>
-              With NTP selected, the sketch runs from its compile-time build stamp (<code>synced</code> false, <code>stale</code> true) until Wi-Fi connects and a sync actually completes — it never sits dark waiting on the network. Turn on Schedule Trigger's <strong>require synced time</strong> when a schedule must not fire on the unsynced fallback clock.
+              With NTP selected, the sketch runs from its compile-time build stamp (<code>synced</code> false, <code>stale</code> true) until Wi-Fi connects and a sync actually completes — it never sits dark waiting on the network. Turn on Schedule Trigger's <strong>Require synced time</strong> when a schedule must not fire on the unsynced fallback clock.
             </div>
           </div>
           <div className={styles.tip}>
