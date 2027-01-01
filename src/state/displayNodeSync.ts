@@ -471,13 +471,14 @@ export function withRewiredDisplays(s: GraphState, next: Partial<GraphState>): P
  * come from `content` too. Only a step of its own page's history
  * (`displayId`) brings wires from `displayEdgeSource`: those of the controls
  * and live items it brings back. An input takes one wire, and `content`'s is the
- * one kept. A wire the page has no room for is left out (`withinLiveLimit`). */
+ * one kept. A wire the page has no room for is left out (`withinLiveLimit`),
+ * and `leftOut` names it. */
 export function syncDisplayProjection(
   content: GraphContent,
   documents: DisplayDocumentRegistry,
   displayEdgeSource: GraphContent,
   displayId?: string,
-): GraphContent {
+): GraphContent & { leftOut: string[] } {
   // The panel carrying this design, plus the Touch node that publishes that
   // panel's widget controls: their document-derived ports and cables are what
   // a display-history step owns.
@@ -516,8 +517,12 @@ export function syncDisplayProjection(
   ]
   // A graph step is laid over the present, a display step under it.
   const present = displayId === undefined ? displayEdgeSource : content
-  return syncDisplayNodesInContent(
-    { nodes: content.nodes, edges: withinLiveLimit(content, displayEdgeSource, edges, documents, present.edges) }, documents)
+  const kept = withinLiveLimit(content, displayEdgeSource, edges, documents, present.edges)
+  const keptIds = new Set(kept.map((edge) => edge.id))
+  return {
+    ...syncDisplayNodesInContent({ nodes: content.nodes, edges: kept }, documents),
+    leftOut: edges.filter((edge) => !keptIds.has(edge.id)).map((edge) => edge.id),
+  }
 }
 
 /**

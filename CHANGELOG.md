@@ -215,6 +215,13 @@ share link, migrating it where a shape has changed.
   screen. The board showed the output's own settings while the wires dimmed the LEDs.
 - A very long pattern name ends the same way in the preview and on the board, on a
   fixed screen, a custom screen and a phone page. The preview cut it in other places.
+- A small OLED or a fixed colour screen counts a name by its characters, as the preview
+  does. The board counted bytes, so an accented or non-Latin name was cut too early
+  and drew several `?` for one letter.
+- An undo that cannot bring a wire back, because the phone page has no room among its
+  16 live items, says so. The wire was left out without a word.
+- The warning that a phone page is not served shows beside an upload error that has
+  nothing to do with the page. It stayed hidden until that error was fixed.
 - A second show on a board, shown on another board's screen, is refused by name.
   The screen showed the pattern of the show that board does run.
 - A custom screen wired to a show, player or LED output that the sketch does not

@@ -336,7 +336,7 @@ Design context: [networking](../../design/networking.md#web-remote).
 - **Undo.** A page's wires are graph history, unlike a Touch node's: a designer
   undo returns only those of the controls and live items it brings back, and
   either kind of step leaves out a wire that would pass the live item limit
-  (`syncDisplayProjection`). A graph step keeps the page it recorded across a
+  (`syncDisplayProjection`), and says so when it is taken (`wiresLeftOut`). A graph step keeps the page it recorded across a
   visit to a designer or group. When the visit changed the page, its layout and
   edits stay and the step only adds or removes controls (`rebasedDocuments`,
   `carryPhoneControls`).

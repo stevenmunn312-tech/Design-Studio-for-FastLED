@@ -82,7 +82,7 @@ import {
   appendPhoneControl, carryPhoneControls, createPhoneDocument, isPhoneDocument, NO_PAGE_ROOM, patchPhoneControl,
   phoneDocumentControls,
 } from './displays/phoneDocument'
-import { samePhoneLive } from './displays/phoneLive'
+import { PHONE_LIVE_LIMITS, samePhoneLive } from './displays/phoneLive'
 import {
   placeTouchControlIn,
   touchControlDisplayId,
@@ -288,6 +288,22 @@ const stashedHistory = new Map<string, HistoryStacks>()
 
 const stashedDisplayHistory = new Map<string, HistoryStacks>()
 
+/**
+ * The wires a history step leaves out because their Web Remote's page has no
+ * room for them, by the step's root wires: the step itself is rebuilt long
+ * before an undo lands on it, which is when it can be said.
+ */
+const wiresLeftOut = new WeakMap<readonly StudioEdge[], { lost: ReadonlySet<string>; told: boolean }>()
+
+/** Note what the step `from` became loses, with what it had already lost. */
+function noteWiresLeftOut(from: readonly StudioEdge[], root: { edges: StudioEdge[]; leftOut: string[] }): void {
+  const present = new Set(root.edges.map((edge) => edge.id))
+  const before = wiresLeftOut.get(from)
+  const lost = new Set([...before?.lost ?? [], ...root.leftOut].filter((id) => !present.has(id)))
+  const told = before?.told === true && [...lost].every((id) => before.lost.has(id))
+  if (lost.size > 0) wiresLeftOut.set(root.edges, { lost, told })
+}
+
 let activeDisplayHistoryId: string | null = null
 
 function stashActiveHistory(graphId: string): void {
@@ -488,6 +504,7 @@ function restoreStashedHistory(graphId: string): void {
       documents,
       currentRoot,
     )
+    noteWiresLeftOut(snapshotEdges, root)
     return {
       ...snapshot, ...deck, nodes: root.nodes, edges: root.edges,
       graphData: withRestoredGroups(snapshot, root.nodes), displayDocuments: documents,
@@ -667,12 +684,13 @@ function restoreStashedDisplayHistory(displayId: string): void {
       historicRoot,
       displayId,
     )
+    noteWiresLeftOut(historicRoot.edges, root)
     return {
       nodes,
       edges,
       graphData,
       displayDocuments: documents,
-      ...withRootContent(scope, root),
+      ...withRootContent(scope, { nodes: root.nodes, edges: root.edges }),
     }
   })
   useGraphStore.temporal.setState({
@@ -3225,6 +3243,24 @@ useGraphStore.subscribe((state, previous) => {
       connectTemplateControls(panel.id)
     }
   }
+})
+
+/*
+ * An undo or redo that lands on a step short of a wire says so, once: later
+ * edits come back to the same step, and the next step back lacks the same wire.
+ */
+useGraphStore.subscribe((state, previous) => {
+  const edges = rootGraphEdges(state)
+  const before = rootGraphEdges(previous)
+  const step = edges === before ? undefined : wiresLeftOut.get(edges)
+  if (!step || step.told) return
+  step.told = true
+  const known = wiresLeftOut.get(before)?.lost
+  const count = [...step.lost].filter((id) => !known?.has(id)).length
+  if (count === 0) return
+  const were = count === 1 ? '1 connection was' : `${count} connections were`
+  queueMicrotask(() => useUiStore.getState().setStatus(
+    `${were} left out: the phone page had no room for ${count === 1 ? 'it' : 'them'} among its ${PHONE_LIVE_LIMITS.items} live items.`, 'error'))
 })
 
 /*
