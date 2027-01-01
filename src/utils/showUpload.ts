@@ -227,7 +227,7 @@ export function buildShowPlayer(
   const decoderTap = patternRenderersUseAudio(renderers)
     || playerParticlesActive(particleFx, controlGraph.particleInputs)
     || stereoVuMeters.length > 0
-    || (opts.genericPlayer === true && (pgProps.beatTransitions === true || pgProps.energyPacing === true || hasEnergyTags
+    || (opts.genericPlayer === true && order !== 'Manual' && (pgProps.beatTransitions === true || pgProps.energyPacing === true || hasEnergyTags
       || !!controlGraph.timingInputs.beatTransitions || !!controlGraph.timingInputs.energyPacing))
     || controlGraph.usesDecoderBeat
   return generatePlayerSketch(playerConfigFromGraph(nodes, edges, opts.fqbn, selectedEngine?.id), renderers, {
@@ -240,7 +240,7 @@ export function buildShowPlayer(
     // A timed Performance show plays its own schedule; only the Music Player
     // draws its picks from the random generators a Seed fixes.
     seed: opts.genericPlayer ? normalizedSeed(pgProps.seed) : 0,
-    patternProfiles: patternSet.length > 1 ? {
+    patternProfiles: patternSet.length > 1 && order !== 'Manual' ? {
       weights: patternSet.map((id) => profiles.weights[profiles.ids.indexOf(id)] ?? 1),
       energy: patternSet.map((id) => profiles.energyTags[profiles.ids.indexOf(id)] ?? []),
       sections: patternSet.map((id) => profiles.sectionTags[profiles.ids.indexOf(id)] ?? []),

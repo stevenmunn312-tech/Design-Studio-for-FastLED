@@ -1,3 +1,5 @@
+import { asSlideshowOrder } from '../patterns/patternSlideshow'
+
 /** Shortest hold the Music Player accepts, in seconds. A hold of 0 s ends the
  *  moment a transition finishes, so the player chains transitions back to
  *  back with nothing held in between; the property sliders share this floor. */
@@ -11,13 +13,15 @@ export function musicPlayerTiming(properties: Record<string, unknown>) {
     return Number.isFinite(number) ? Math.max(floor, Math.min(86400, number)) : fallback
   }
   const minTime = seconds(properties.minTime, 4, MUSIC_PLAYER_MIN_HOLD_SEC)
+  // Manual order changes nothing by itself, so nothing paces it.
+  const auto = asSlideshowOrder(properties.order) !== 'Manual'
   return {
     minTime,
     maxTime: Math.max(minTime, seconds(properties.maxTime, 12, MUSIC_PLAYER_MIN_HOLD_SEC)),
     transitionSec: seconds(properties.transitionSec, 1),
-    beatTransitions: properties.beatTransitions === true,
+    beatTransitions: auto && properties.beatTransitions === true,
     // Hold pacing; see patternPacing.ts.
-    energyPacing: properties.energyPacing === true,
-    dwellsAndBursts: properties.dwellsAndBursts === true,
+    energyPacing: auto && properties.energyPacing === true,
+    dwellsAndBursts: auto && properties.dwellsAndBursts === true,
   }
 }

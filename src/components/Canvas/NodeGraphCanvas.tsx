@@ -1406,7 +1406,7 @@ function NodeGraphCanvasInner() {
         ? declared.length
         : declared.filter((port) => !exposableInputs.some((exposable) => exposable.id === port.id)).length
           + exposedNodeInputs(data.nodeType ?? '', data.exposedInputs,
-            wiredInputs.get(node.id) ?? EMPTY_HANDLES).length
+            wiredInputs.get(node.id) ?? EMPTY_HANDLES, data.properties).length
     const wired = wiredOutputs.get(node.id) ?? EMPTY_HANDLES
     const unfolded = drawnOutputs(data.nodeType ?? '', data.outputs ?? [], wired, data.showAllOutputs === true)
     const outputs = data.nodeType === 'WebRemoteInput'

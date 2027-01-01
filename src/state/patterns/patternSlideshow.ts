@@ -9,7 +9,7 @@
 //
 // See docs/design/pattern-shows.md#pattern-slideshow.
 
-export const PATTERN_SLIDESHOW_ORDERS = ['Random', 'Sequential', 'Sequence'] as const
+export const PATTERN_SLIDESHOW_ORDERS = ['Random', 'Sequential', 'Sequence', 'Manual'] as const
 export type PatternSlideshowOrder = (typeof PATTERN_SLIDESHOW_ORDERS)[number]
 
 export function asSlideshowOrder(value: unknown): PatternSlideshowOrder {
@@ -17,6 +17,23 @@ export function asSlideshowOrder(value: unknown): PatternSlideshowOrder {
   return (PATTERN_SLIDESHOW_ORDERS as readonly string[]).includes(order)
     ? (order as PatternSlideshowOrder)
     : 'Random'
+}
+
+/**
+ * The timing that decides when a show changes pattern by itself. Manual order
+ * never does, so both players ignore these there, wired or not. The transition
+ * is not one of them: a step plays it.
+ */
+export const AUTO_CHANGE_TIMING: ReadonlySet<string> = new Set([
+  'beatTransitions', 'minTime', 'maxTime', 'energyPacing', 'dwellsAndBursts',
+])
+
+/** The timing sockets a build reads for this player: Manual order reads none that only time a change. */
+export function timingPortsRead<Port extends string>(
+  player: { data: { properties: Record<string, unknown> } } | null | undefined, ports: readonly Port[],
+): Port[] {
+  const manual = asSlideshowOrder(player?.data.properties.order) === 'Manual'
+  return ports.filter((port) => !manual || !AUTO_CHANGE_TIMING.has(port))
 }
 
 /** Shortest hold worth offering: below this a slideshow is a strobe. */
@@ -112,21 +129,23 @@ export function slideshowSettings(
   wired: SlideshowWiredTiming = {},
 ): SlideshowSettings {
   const audioReactive = wired.audioReactive ?? props.audioReactive === true
+  const order = asSlideshowOrder(props.order)
+  const pacedBySound = audioReactive && order !== 'Manual'
   // The hold is always Min to Max Time; only the timing that listens (Beat
   // Transitions, Energy Pacing, Dwells & Bursts) is switched off with the
   // sound it would follow.
   const minTime = Math.max(SLIDESHOW_MIN_HOLD_SEC, seconds(wired.minTime, props.minTime, SLIDESHOW_DEFAULT_MIN_TIME))
   const seed = Math.round(Number(props.seed ?? 0))
   return {
-    order: asSlideshowOrder(props.order),
+    order,
     minTime,
     maxTime: Math.max(minTime, seconds(wired.maxTime, props.maxTime, SLIDESHOW_DEFAULT_MAX_TIME)),
     // A transition of zero is a cut the user asked for, so it is left alone
     // rather than floored up to a minimum they did not.
     transitionSec: seconds(wired.transitionSec, props.transitionSec, SLIDESHOW_DEFAULT_TRANSITION_SEC),
-    beatTransitions: audioReactive && (wired.beatTransitions ?? props.beatTransitions === true) && wired.beatSource !== false,
-    energyPacing: audioReactive && (wired.energyPacing ?? props.energyPacing === true),
-    dwellsAndBursts: audioReactive && (wired.dwellsAndBursts ?? props.dwellsAndBursts === true),
+    beatTransitions: pacedBySound && (wired.beatTransitions ?? props.beatTransitions === true) && wired.beatSource !== false,
+    energyPacing: pacedBySound && (wired.energyPacing ?? props.energyPacing === true),
+    dwellsAndBursts: pacedBySound && (wired.dwellsAndBursts ?? props.dwellsAndBursts === true),
     audioReactive,
     seed: Number.isFinite(seed) ? Math.max(0, seed) : 0,
   }

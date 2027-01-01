@@ -1,6 +1,7 @@
 import { CHIPSET_OPTIONS, RGBW_CHIPSET, RGBW_MODE_OPTIONS } from './output/chipsetOptions'
 import { ledPropertyLocked } from './output/ledProduct'
 import type { NodeDefinition, NodePort } from '../types'
+import { asSlideshowOrder, AUTO_CHANGE_TIMING } from './patterns/patternSlideshow'
 import { INPUT_DEFINITIONS, INPUT_DESCRIPTIONS } from '../nodes/input/definitions'
 import { AUDIO_DEFINITIONS, AUDIO_DESCRIPTIONS } from '../nodes/audio/definitions'
 import { SIGNAL_DEFINITIONS, SIGNAL_DESCRIPTIONS } from '../nodes/signal/definitions'
@@ -1485,11 +1486,17 @@ const SLIDESHOW_REACTIVE_TIMING = new Set(['beatTransitions', 'energyPacing', 'd
  */
 const SHOWS_DISABLED_PROPERTIES = new Set(['PatternSlideshow'])
 
+/** The timing rows Manual pattern order switches off, on either player. */
+function manualOrderIgnores(nodeType: string, key: string, properties: Record<string, unknown>): boolean {
+  return (nodeType === 'PatternMaster' || nodeType === 'PatternSlideshow')
+    && AUTO_CHANGE_TIMING.has(key) && asSlideshowOrder(properties.order) === 'Manual'
+}
+
 /** The Music Player's Internet Radio group, which its body draws. */
 export const RADIO_GROUP_KEYS: ReadonlySet<string> = new Set(['stations', 'stationPage'])
 
-export function showsDisabledProperties(nodeType: string): boolean {
-  return SHOWS_DISABLED_PROPERTIES.has(nodeType)
+export function showsDisabledProperties(nodeType: string, key: string): boolean {
+  return SHOWS_DISABLED_PROPERTIES.has(nodeType) || (nodeType === 'PatternMaster' && AUTO_CHANGE_TIMING.has(key))
 }
 
 /**
@@ -1808,6 +1815,7 @@ export function isPropertyEnabled(
         return ft === 'lissajousField'
     }
   }
+  if (manualOrderIgnores(nodeType, key, properties)) return false
   // Audio Reactive turns on the timing that listens; the hold always applies.
   if (nodeType === 'PatternSlideshow') {
     // A wired Audio Reactive can turn on at any moment, so its rows stay live.

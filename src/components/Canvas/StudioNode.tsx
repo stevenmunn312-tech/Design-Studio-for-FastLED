@@ -103,7 +103,7 @@ import {
 } from './studioNodeChrome'
 import { portHandleStyle } from './nodeHandleStyle'
 import {
-  controllableInputsFor, exposableInputsFor, exposedNodeInputs, labelledForPart, propertyInputsFor,
+  controllableInputsFor, exposableInputsFor, exposedNodeInputs, inputsShownBySettings, labelledForPart, propertyInputsFor,
 } from '../../state/propertyInputs'
 import { TOUCH_CONTROL_ADD_HANDLE } from '../../state/displays/displayRegistry'
 import { isControlDriverPort, touchControlPlan, writeControlDriverValue } from '../../state/player/wireFirstControls'
@@ -650,7 +650,10 @@ const LivePropertyControls = memo(function LivePropertyControls({
       )}
       {inputMenu && !locked && (
         <PropertyInputMenu anchor={inputMenu.anchor} nodeType={nodeType}
-          ports={inputMenu.propertyKey ? exposableInputs.filter((port) => port.propertyKey === inputMenu.propertyKey) : exposableInputs}
+          ports={exposableInputs.filter((port) => inputMenu.propertyKey
+            ? port.propertyKey === inputMenu.propertyKey
+            // One these settings always draw has nothing to hide, only its wire to trace.
+            : sourceMap.has(port.id) || !inputsShownBySettings(nodeType, props).has(port.id))}
           visibleIds={exposedInputIds} connected={sourceMap} describeSource={describeSource}
           onChange={(portId, exposed) => setNodeInputExposed(nodeId, portId, exposed)}
           onTrace={traceSource} onDisconnect={(portId) => disconnectInput(nodeId, portId)}
@@ -1380,7 +1383,7 @@ function StudioNode({ id, data, selected }: StudioNodeProps) {
     return m
   }, [incomingKey])
   const exposableInputs = exposableInputsFor(d.nodeType)
-  const exposedInputs = exposedNodeInputs(d.nodeType, d.exposedInputs, new Set(sourceMap.keys()))
+  const exposedInputs = exposedNodeInputs(d.nodeType, d.exposedInputs, new Set(sourceMap.keys()), rawProps)
   const exposedInputIds = exposedInputs.map((port) => port.id)
   // Separate state commands belong to Toggle. Keep an existing wire visible
   // when switching operation so the user can remove or reconnect it.

@@ -1297,7 +1297,10 @@ export function generateShowSketch(
   // An empty sequence holds the current pattern instead of dwelling.
   const rotates = info.order === 'Sequence' ? sequenceActive : slotCount > 1
   // Two sets of one pattern each change only when the switch does.
-  const advances = rotates && (!sets || Math.max(...sets.count) > 1)
+  const canChange = rotates && (!sets || Math.max(...sets.count) > 1)
+  // Manual order changes only when a control, a set switch or a leader asks.
+  const manual = info.order === 'Manual'
+  const advances = canChange && !manual
   // Root displays and their control chains live outside collected patterns.
   // Resolve them against the controller template rather than the pattern walk.
   // Keyed by the engine, and a controller sketch runs exactly one show, so
@@ -1309,7 +1312,7 @@ export function generateShowSketch(
     // show that does not rotate never leaves its first pattern. Sets of one
     // pattern each change only with the switch, so the light has that to
     // report and no second pattern to choose.
-    link: !rotates ? 'list' : advances ? homeAssistantShowLink(slotCount, info.order === 'Sequence') : 'follow',
+    link: !rotates ? 'list' : canChange ? homeAssistantShowLink(slotCount, info.order === 'Sequence') : 'follow',
   }, opts.phonePageArt)
   if (controls.errors.length > 0) throw new Error(controls.errors.join('\n'))
   const stereoVuMeters = stereoVuEmitsFromGraph(nodes, edges, {
@@ -1320,10 +1323,12 @@ export function generateShowSketch(
   }, controls.scalarInputs)
   // What the meters' modes and policies reach, shared by their one renderer.
   const vuNeeds = stereoVuNeeds(stereoVuMeters)
+  const clockSync = clockSyncRoleIn(nodes)
   // A wired Transition can open a fade the property set to a cut.
   const transitions = sequenceActive
     ? info.steps.some((step) => step.transitionSec > 0)
     : rotates && (info.transitionSec > 0 || !!controls.timingInputs.transitionSec)
+      && (!manual || !!controls.patternCommands || !!controls.showLight?.chosen || !!sets || clockSync === 'follower')
   // A pool of one is a constant style, with nothing to draw from.
   const pooled = transitions && info.transitionIds.length > 1
   // Beat and energy timing read the slideshow's own Audio wire, as the preview
@@ -1373,7 +1378,6 @@ export function generateShowSketch(
   // when no control in the graph asks for it. The same Board identity and text
   // as an NTP clock or Web Remote in the control graph would emit, so the
   // include, bootstrap and setup sets below dedupe to one connection.
-  const clockSync = clockSyncRoleIn(nodes)
   const boardNetwork = clockSync || wirelessUpdatesIn(nodes) ? networkSketchCpp(nodes) : null
   const boardNetworkIncludes = boardNetwork ? [boardNetwork.include] : []
   const boardNetworkHelpers = boardNetwork ? [boardNetwork.bootstrap] : []
@@ -1753,7 +1757,7 @@ export function generateShowSketch(
   const paceReset = pacing ? ' paceReset();' : ''
   // Sequential starts at the top of the collection, because a slideshow whose
   // order was chosen deliberately should begin where the list does.
-  const sequential = info.order === 'Sequential'
+  const sequential = info.order === 'Sequential' || manual
   // Behind a Pattern Set Switch every pick stays inside the set in play.
   const { first: setFirst, count: setCount } = SET_RANGE_CPP
   const inSet = (pick: string) => (sets ? `(uint8_t)(${setFirst} + ${pick})` : pick)
@@ -1764,7 +1768,8 @@ export function generateShowSketch(
     ? `(${curInSet} + 1) % ${pickCount}`
     : `(${curInSet} + 1 + random8(${pickCount} - 1)) % ${pickCount}`)
   const sharedSlots = compiledIds.length < slotCount
-  const pick = patternPickCpp(
+  // Manual order draws nothing, so it opens on the first pattern whatever its weight.
+  const pick = manual ? { prelude: '', needsTable: false } : patternPickCpp(
     info.weights, info.energy, 'random8',
     info.steps.some((step) => step.index === undefined) ? info.sections : [],
     sets ? SET_RANGE_CPP : undefined,

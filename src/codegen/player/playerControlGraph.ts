@@ -3,6 +3,7 @@ import type { StudioNode, StudioEdge } from '../../state/graphStore'
 import type { DisplayDocumentRegistry } from '../../state/displays/displayDocument'
 import { SONG_INFO_PORTS } from '../../state/player/songInfo'
 import { PLAYER_SONG_EXPRESSIONS } from './playerSongInfoCpp'
+import { timingPortsRead } from '../../state/patterns/patternSlideshow'
 import { templateControlRouting } from '../displays/templateControlRouting'
 import { resolveShowTarget } from '../../state/player/showTarget'
 import { playerSourceExpressions } from '../displays/displaySourceExpressions'
@@ -117,14 +118,16 @@ export function playerControlGraph(
   const bursts = !!particleWire && (
     !!nodes.find((node) => node.id === particleWire.source)?.data.properties.enabled
     || edges.some((edge) => edge.target === particleWire.source && edge.targetHandle === 'enabled'))
+  // Manual order never waits for a beat, nor reads the switches that pace a change.
+  const beatTiming = timingPortsRead(master, ['beatTransitions']).length > 0
   const beatSwitchWired = edges.some((edge) => edge.target === master?.id && edge.targetHandle === 'beatTransitions')
   const routing = templateControlRouting(nodes, edges, documents, {
     label: 'an SD player', widgetLabel: 'the SD player', engineId: master?.id ?? null,
     destinationIds: new Set(master ? [master.id] : []), sampledSources: sources,
     scalarInputs: master?.data.nodeType === 'PatternMaster' ? [
-      ...(master.data.properties.beatTransitions === true || beatSwitchWired || bursts ? [{ nodeId: master.id, port: 'beat', type: 'bool' as const }] : []),
-      ...['minTime', 'maxTime', 'transitionSec'].map((port) => ({ nodeId: master.id, port, type: 'float' as const })),
-      ...PLAYER_TIMING_SWITCHES.map((port) => ({ nodeId: master.id, port, type: 'bool' as const })),
+      ...((beatTiming && (master.data.properties.beatTransitions === true || beatSwitchWired)) || bursts ? [{ nodeId: master.id, port: 'beat', type: 'bool' as const }] : []),
+      ...timingPortsRead(master, ['minTime', 'maxTime', 'transitionSec']).map((port) => ({ nodeId: master.id, port, type: 'float' as const })),
+      ...timingPortsRead(master, PLAYER_TIMING_SWITCHES).map((port) => ({ nodeId: master.id, port, type: 'bool' as const })),
       // Player Particles' wired ports, read live as the preview reads them.
       ...playerParticleControlInputs(nodes, edges, master.id),
       ...(postChain?.inputs ?? []),

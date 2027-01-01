@@ -66,7 +66,7 @@ function patternSetSwitchIssues(nodes: StudioNode[], edges: StudioEdge[]): ShowE
           && asSlideshowOrder((target.data.properties as Record<string, unknown>).order) === 'Sequence') {
           report('sequence', 'error', 'A Sequence cannot run across two pattern sets',
             `${nodeLabel(target)} is set to Sequence, whose steps walk one list of patterns, but a Pattern Set Switch feeds it two.`,
-            'Set Pattern Order to Random or Sequential, or wire one Pattern Collection straight to the slideshow.', [target.id])
+            'Set Pattern Order to Random, Sequential or Manual, or wire one Pattern Collection straight to the slideshow.', [target.id])
         }
       } else {
         report('engine', 'error', 'Pattern Set Switch works with a Pattern Slideshow only',
@@ -89,6 +89,39 @@ function patternSetSwitchIssues(nodes: StudioNode[], edges: StudioEdge[]): ShowE
     }
     return found
   })
+}
+
+/** The jobs that change the pattern. A Player Controls node has a row for each, and both players take them as inputs. */
+const PATTERN_JOBS: ReadonlySet<string> = new Set(['patternSelect', 'patternPrevious', 'patternNext'])
+
+/** Whether anything wired here can change the pattern. A bundle from a screen or a Home Assistant light is taken to. */
+function takesPatternSteps(id: string, nodes: StudioNode[], edges: StudioEdge[], seen = new Set<string>()): boolean {
+  if (seen.has(id)) return false
+  seen.add(id)
+  return edges.some((edge) => {
+    if (edge.target !== id) return false
+    if (PATTERN_JOBS.has(edge.targetHandle ?? '')) return true
+    if (edge.targetHandle !== 'controls') return false
+    const source = nodes.find((node) => node.id === edge.source)
+    return !!source && (source.data.nodeType !== 'ControlMap' || takesPatternSteps(source.id, nodes, edges, seen))
+  })
+}
+
+/** Manual order with nothing to change the pattern stays on the first one for good. */
+function manualOrderIssues(nodes: StudioNode[], edges: StudioEdge[]): ShowEngineIssue[] {
+  return nodes.filter((node) => (node.data.nodeType === 'PatternSlideshow' || node.data.nodeType === 'PatternMaster')
+    && asSlideshowOrder((node.data.properties as Record<string, unknown>).order) === 'Manual'
+    && !takesPatternSteps(node.id, nodes, edges)
+    && patternSetSources(nodes, edges, node.id).sets === null)
+    .map((node) => ({
+      id: `${node.id}-manual-order`,
+      severity: 'warning',
+      title: `Nothing changes the pattern on ${nodeLabel(node)}`,
+      message: 'Pattern Order is Manual, so the show stays on its first pattern until a control changes it, and no control is connected.',
+      fix: 'Wire a button, remote, encoder or screen control to Previous Pattern or Next Pattern, or choose another Pattern Order.',
+      nodeIds: [node.id],
+      nodeLabel: nodeLabel(node),
+    }))
 }
 
 /**
@@ -188,7 +221,7 @@ export function showEngineIssues(nodes: StudioNode[], edges: StudioEdge[]): Show
     }
   }
 
-  issues.push(...patternSetSwitchIssues(nodes, edges))
+  issues.push(...patternSetSwitchIssues(nodes, edges), ...manualOrderIssues(nodes, edges))
   return issues
 }
 

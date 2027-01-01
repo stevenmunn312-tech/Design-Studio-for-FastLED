@@ -746,7 +746,7 @@ interface ShowState {
    *  the way the firmware's `audioFade` does. Starts where the track already
    *  is, so a show opened mid-song shows its pattern at once. */
   audioFade: number
-  /** Sequence cursor. Unused while the order is Random or Sequential. */
+  /** Sequence cursor. Unused in every other order. */
   sequence: SequenceCursor
   /** Restart epoch per group, in the preview's tick clock. */
   entryEpoch: Record<string, { tick: number; elapsed: number }>
@@ -1090,6 +1090,7 @@ function evalPatternShow(
   if (n === 0) return blankFrame(W, H)
   const sequential = o.order === 'Sequential'
   const sequencing = o.order === 'Sequence'
+  const manual = o.order === 'Manual'
   const rnd = () => seededRandom(`${key}:show`, o.seed)
   const pacing = {
     minTime: o.minTime, maxTime: o.maxTime, transitionSec: o.transSec, energyPacing: sequencing ? false : o.energyPacing === true,
@@ -1106,8 +1107,8 @@ function evalPatternShow(
     section: null,
   })
 
-  /** The pattern a set opens on: the first in order, or a draw. */
-  const openingIndex = (moment: PickMoment): number => range.first + (classicFormula(entries, moment)
+  /** The pattern a set opens on: the first in order, or a draw. Manual order takes the first, whatever its weight. */
+  const openingIndex = (moment: PickMoment): number => range.first + (manual ? 0 : classicFormula(entries, moment)
     ? (sequential ? 0 : Math.floor(rnd() * range.count))
     : nextPatternIndex(entries, 0, moment, sequential ? 'opening' : 'first', rnd).index)
 
@@ -1282,7 +1283,7 @@ function evalPatternShow(
       st.start = t
       beginEntry(target)
     }
-  } else if (st.phase === 'hold' && range.count > 1) {
+  } else if (!manual && st.phase === 'hold' && range.count > 1) {
     const timeUp = t >= st.start + patternHoldSeconds(st.hold, pacing, pacingIntensity(st.paceEnergy))
     if (timeUp && (!o.beatTransitions || beatEdge)) {
       // Sequential walks the collection in the order it was arranged; random

@@ -260,7 +260,7 @@ export function editableProperties(
       // the wire keeps its handle. A node with a few gated rows can opt to
       // keep them all, disabled (showsDisabledProperties).
       // A field a named LED part owns stays, locked: hiding it would make "Set by the part" invisible.
-      && (exposedKeys.has(k) || showsDisabledProperties(nodeType) || isPropertyEnabled(nodeType, k, props)
+      && (exposedKeys.has(k) || showsDisabledProperties(nodeType, k) || isPropertyEnabled(nodeType, k, props)
         || (nodeType === 'MatrixOutput' && ledPropertyLocked(props, k)))
   )
 }

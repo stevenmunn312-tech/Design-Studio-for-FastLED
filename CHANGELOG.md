@@ -23,6 +23,14 @@ share link, migrating it where a shape has changed.
   with no download: the **Omron SS-01GL lever microswitch** and the **DFRobot
   capacitive soil moisture sensor** (SEN0193). The two nodes' Help examples use
   them, so the example's toggle and slider work. They read "unavailable" before.
+- **Manual** in the Pattern Order of Pattern Slideshow and Music Player. The show
+  starts on its first pattern and changes only when a control says so: a button,
+  encoder, IR remote, Web Remote, touch screen or Home Assistant. The node then
+  shows its Previous Pattern and Next Pattern inputs. The hold, beat and pacing
+  settings are greyed and keep their values, Transition still applies, and Checks
+  warns when no control is connected.
+- The Pattern Browser on a touch screen or phone page has an **Alignment**
+  setting: left, center or right.
 - **Pattern Set Switch** gives a Pattern Slideshow two Pattern Collections and
   swaps between them from a button or switch.
 - **Home Assistant** (experimental) makes an ESP32 a light in Home Assistant over

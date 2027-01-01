@@ -11,6 +11,7 @@ import { controlReferenceCpp, type ControlReference } from '../controlGraph'
 import { floatLit } from '../cppLiterals'
 import { stereoVuControlInputs } from '../audio/stereoVuMeterCpp'
 import { patternSetSources } from '../../state/patterns/patternSets'
+import { timingPortsRead } from '../../state/patterns/patternSlideshow'
 import { playerParticleControlInputs, playerParticleLiveInputs } from './playerParticlesConfig'
 import type { HomeAssistantShow } from '../../state/peripherals/homeAssistant'
 import { phonePageDesigns } from '../../state/displays/mountedDisplays'
@@ -75,6 +76,7 @@ export function showControlRouting(
   phonePageArt?: Readonly<Record<string, PhonePageArt>>,
 ) {
   const targets = showControlTargets(nodes, edges, engineId)
+  const engine = nodes.find((node) => node.id === targets.engineId)
   const speedNode = nodes.find((node) => node.data.nodeType === 'MasterSpeed')
   // Frame nodes between the slideshow and its LEDs, on the graph the routing
   // walks, so their number inputs are read with the show's other controls.
@@ -108,8 +110,8 @@ export function showControlRouting(
       // overlay both burst on it.
       ...(targets.engineId
         ? [
-          ...SHOW_TIMING_PORTS.map((port) => ({ nodeId: targets.engineId!, port, type: 'float' as const })),
-          ...SHOW_TIMING_SWITCHES.map((port) => ({ nodeId: targets.engineId!, port, type: 'bool' as const })),
+          ...timingPortsRead(engine, SHOW_TIMING_PORTS).map((port) => ({ nodeId: targets.engineId!, port, type: 'float' as const })),
+          ...timingPortsRead(engine, SHOW_TIMING_SWITCHES).map((port) => ({ nodeId: targets.engineId!, port, type: 'bool' as const })),
         ]
         : []),
       ...(postChain?.inputs ?? []),
