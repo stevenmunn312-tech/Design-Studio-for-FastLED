@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { FIRST_BUTTON_HANDLE, singleButtonRow } from '../../state/player/buttonBank'
 import { generatePlayerSketch, playerConfigFromGraph, playerControlsFromGraph, playerParticlesFromGraph } from '../playerSketchGenerator'
+import { undeclaredPlayerNames } from '../../test-utils/emittedDeclarations'
 import { FRAME_SAMPLE_HELPER_CPP } from '../helpers/frameSampleHelperCpp'
 import { patternRenderersUseAudio } from '../showGenerator'
 import { musicPlayerTiming } from '../../state/player/musicPlayerTiming'
@@ -1189,6 +1190,10 @@ describe('Internet Radio Music Player sketch', () => {
     expect(edit).not.toContain('MDNS.begin(')
     expect(edit).toContain('snprintf(address, sizeof address, "http://%s:8080/",')
     expect(edit).toContain('ETH.localIP()')
+    // The page's title copy comes ahead of its use, and only a page or a song brings it.
+    expect(undeclaredPlayerNames(edit)).toEqual([])
+    expect(edit).toContain('static void _textSet(')
+    expect(sketch()).not.toContain('_textSet')
   })
 
   it('leaves the network to a Web Remote that already brings it', () => {

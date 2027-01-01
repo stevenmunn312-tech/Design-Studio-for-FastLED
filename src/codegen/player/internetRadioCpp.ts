@@ -531,7 +531,7 @@ static void songPoll() {
 ` : ''}// "Artist - Title" by convention; a station that sends one string keeps it
 // as the title. Arrives from audio.loop(), so on the radio task.
 void audio_showstreamtitle(const char *info) {
-${page ? '  strlcpy(_radioTitle, info, sizeof(_radioTitle));\n' : ''}${songInfo ? `  char artist[SONG_FIELD_BYTES] = "", title[SONG_FIELD_BYTES];
+${page ? '  _textSet(_radioTitle, sizeof(_radioTitle), info);\n' : ''}${songInfo ? `  char artist[SONG_FIELD_BYTES] = "", title[SONG_FIELD_BYTES];
   const char *dash = strstr(info, " - ");
   if (dash) {
     size_t n = (size_t)(dash - info);

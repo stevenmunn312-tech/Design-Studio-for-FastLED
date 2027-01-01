@@ -208,8 +208,10 @@ share link, migrating it where a shape has changed.
 ### Fixed
 
 - A long song title in Cyrillic, Chinese or another non-Latin script no longer ends
-  in a broken character on an SD, Bluetooth or radio player's screen. It is cut on
-  a whole character.
+  in a broken character on an SD, Bluetooth or radio player's screen, or on the
+  radio's station page. It is cut on a whole character.
+- A second show on a board, shown on another board's screen, is refused by name.
+  The screen showed the pattern of the show that board does run.
 - A custom screen wired to a show, player or LED output that the sketch does not
   run stays blank, with a warning. It showed the song or pattern of the one the
   sketch does run.

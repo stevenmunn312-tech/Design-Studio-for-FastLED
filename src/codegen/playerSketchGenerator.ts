@@ -68,7 +68,7 @@ import {
   STRUCTURE_FLAG_BUILDING, STRUCTURE_FLAG_DOWNBEAT, STRUCTURE_FLAG_DROP, STRUCTURE_FLAG_TEMPO_STABLE, STRUCTURE_RECORD_BYTES,
   VIBE_FLAG_BASS_SPIKE, VIBE_FLAG_MID_SPIKE, VIBE_FLAG_TREBLE_SPIKE, VIBE_LEVEL_SCALE, VIBE_RECORD_BYTES,
 } from '../audio/detectorTrack'
-import { PLAYER_SONG_EXPRESSIONS, playerSongInfoCpp, readsSongInfo } from './player/playerSongInfoCpp'
+import { PLAYER_SONG_EXPRESSIONS, PLAYER_TEXT_CPP, playerSongInfoCpp, readsSongInfo } from './player/playerSongInfoCpp'
 import {
   BLUETOOTH_INCLUDES_CPP, BLUETOOTH_SONG_POLL_CPP, BLUETOOTH_TAP_CPP, bluetoothSinkGlobalsCpp,
 } from './player/bluetoothSinkCpp'
@@ -1652,6 +1652,7 @@ ${touchEmits.flatMap((touch) => tftTouchServiceCpp(touch)).join('\n')}
     ...(customDisplays?.helpers ?? []),
     hasStereoVu ? stereoVuHelpersCpp(vuNeeds) : '',
     hasStereoVu ? stereoVuMeters.map((meter) => stereoVuGlobalCpp(meter, vuNeeds)).join('\n') : '',
+    hasDisplays || radio?.page ? PLAYER_TEXT_CPP : '',
     hasDisplays ? playerSongInfoCpp(bluetooth ? 'Bluetooth' : radio ? 'Internet Radio' : 'SD Card') : '',
     hasDisplays && bluetooth ? BLUETOOTH_SONG_POLL_CPP : '',
     hasInfoDisplays ? infoDisplayHelpersCpp(infoDisplayHelperProfile(infoEmits)) : '',

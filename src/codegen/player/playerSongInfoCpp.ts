@@ -43,6 +43,23 @@ const SONG_INFO_INTRO = {
 `,
 } as const
 
+/** Copies a title or a name into a buffer. The song block and the radio's phone page use it. */
+export const PLAYER_TEXT_CPP = `// A text that fills its buffer may have been cut, here or in one of the same size
+// on its way, so a last UTF-8 character that is not whole is left out.
+static void _textSet(char *dst, size_t size, const char *value) {
+  size_t n = 0;
+  while (value[n] != 0 && n < size - 1) n++;
+  if (n == size - 1) {
+    size_t last = n - 1;
+    while (last > 0 && ((unsigned char)value[last] & 0xC0) == 0x80) last--;
+    unsigned char lead = (unsigned char)value[last];
+    if (last + (lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1) > n) n = last;
+  }
+  memcpy(dst, value, n);
+  dst[n] = 0;
+}
+`
+
 const SONG_INFO_FIELDS_CPP = `#define SONG_FIELD_BYTES ${SONG_FIELD_BYTES}
 
 static char songTitle[SONG_FIELD_BYTES]  = "";
@@ -52,20 +69,7 @@ static char songGenre[SONG_FIELD_BYTES]  = "";
 static char songYear[SONG_FIELD_BYTES]   = "";
 static uint32_t songBitrateKbps = 0;
 
-// A text that fills the field may have been cut, here or in a buffer of the same
-// size on its way, so a last UTF-8 character that is not whole is left out.
-static void _songSet(char *dst, const char *value) {
-  size_t n = 0;
-  while (value[n] != 0 && n < (size_t)(SONG_FIELD_BYTES - 1)) n++;
-  if (n == (size_t)(SONG_FIELD_BYTES - 1)) {
-    size_t last = n - 1;
-    while (last > 0 && ((unsigned char)value[last] & 0xC0) == 0x80) last--;
-    unsigned char lead = (unsigned char)value[last];
-    if (last + (lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1) > n) n = last;
-  }
-  memcpy(dst, value, n);
-  dst[n] = 0;
-}
+static void _songSet(char *dst, const char *value) { _textSet(dst, SONG_FIELD_BYTES, value); }
 
 // Cleared when a track opens: a file with no artist tag never calls back, and
 // without this it would wear the previous track's artist — the most convincing
