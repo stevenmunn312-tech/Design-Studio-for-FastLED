@@ -1,6 +1,6 @@
 # Network and performance bench records
 
-Board links over ESP-NOW and per-node render cost on a board without an FPU. Support scope belongs to the [support matrix](../../release/beta-support-matrix.md).
+Board links over ESP-NOW, live items on a Web Remote page, and per-node render cost on a board without an FPU. Support scope belongs to the [support matrix](../../release/beta-support-matrix.md).
 
 ## Board links over ESP-NOW
 
@@ -163,6 +163,66 @@ the link for the first time.
   remote's values across restarts would close this, and is not planned.
 - A lookup of `fastled-remote.local` from the PC sometimes timed out where
   the address answered.
+
+## Live items on a Web Remote page
+
+What a phone reading a designed page's live items costs the sketch (bench row D-02).
+
+### Run 1: ESP32-S3, 2027-01-02
+
+**Rig.** ESP32-S3 (QFN56, revision v0.2, 8 MB PSRAM), `esp32:esp32:esp32s3:PSRAM=opi`, arduino-cli
+with core 3.3.12 and FastLED 3.10.10, CH340 serial. 2.4 GHz Wi-Fi at about -55 dBm with the
+sketch's default power saving, ping 41 to 188 ms. The `live-normal` fixture (sixteen live items, a
+Spectrum among them) moved to S3 pins, an 8x8 output on GPIO7 with no LEDs or microphone
+connected. One bench-only change let a serial command drop the 60 fps wait, to see cost the wait
+hides. A Windows PC played the phones with `web-remote-load.py --spectrum`, 16 s a row, telemetry
+read from the serial port. No real phone took part.
+
+| Frame pacing | Phones | Polls answered | Frame rate | Longest pass, median / worst |
+| --- | --- | --- | --- | --- |
+| 60 fps | 0 | 0 | 60.0 | 11.0 / 11.5 ms |
+| 60 fps | 1 | 30 | 60.0 | 15.3 / 16.2 ms |
+| 60 fps | 2 | 59 | 60.0 | 15.1 / 16.3 ms |
+| 60 fps | 2, each loading the page first | 58 | 59.9 (lowest 58.7) | 15.2 / 41.8 ms |
+| none | 0 | 0 | 147.2 | 10.2 / 10.2 ms |
+| none | 1 | 28 | 145.7 (-1.0%) | 12.2 / 13.1 ms |
+| none | 2 | 70 | 143.4 (-2.6%) | 13.0 / 14.8 ms |
+
+No poll failed. The no-phone rows were repeated after the phone rows and agreed within 0.1 fps.
+Free heap never fell below 215 KB.
+
+**Worst case.** Replies took about 140 ms here, so a phone polled two times a second, not the ten a
+page with a Spectrum allows itself. Ten simulated phones brought the board to the 20 polls a second
+that two phones could reach on a faster link. At 60 fps the rate stayed 60.0 and the longest pass
+was 19.2 ms. With no wait it fell from 147.0 to 132.4 fps (-9.9%), and 2 of about 250 polls failed.
+
+**Reading.** On this board two phones stay inside the 5% budget, and a sketch with time to spare in its frame
+loses none of it. A sketch that already misses its frame
+deadline would lose up to a tenth of its rate at the worst case.
+
+### Run 2: classic ESP32, 2027-01-03
+
+**Rig.** ESP32-D0WD-V3 (revision v3.1, no PSRAM), `esp32:esp32:esp32` with the app's `huge_app`
+partitions, the `live-normal` fixture on its own pins, CH340 serial, Wi-Fi at about -45 dBm, ping 21
+to 216 ms. Tools, bench-only change, missing LEDs and microphone, and simulated phones as in run 1.
+
+| Frame pacing | Phones | Polls answered | Frame rate | Longest pass, median / worst |
+| --- | --- | --- | --- | --- |
+| 60 fps | 0 | 0 | 59.6, 59.9 | 22.1 / 22.2 ms |
+| 60 fps | 1 | 27 | 59.7 | 22.1 / 27.1 ms |
+| 60 fps | 2 | 70 | 59.7 | 23.9 / 25.9 ms |
+| 60 fps | 2, each loading the page first | 71 | 59.1 (lowest 57.2) | 22.2 / 61.7 ms |
+| 60 fps | 10 (10 polls a second) | 161 | 56.6 (lowest 54.5) | 24.7 / 28.5 ms |
+| none | 10 (19 polls a second) | 309, 1 failed | 59.8 (lowest 43.5) | 29.6 / 34.9 ms |
+
+With no frame wait the first no-phone rows drifted (91.2, then 94.3 fps), so that part was repeated in
+12 s rows, alternating. After a first row that had not settled (81.8 fps), the no-phone rows read
+91.0, 91.0 and 90.9 fps. Against 91.0, one phone gave 88.6 (-2.6%) and two gave 85.0 and 83.1
+(-6.6% and -8.7%). Free heap never fell below 143 KB.
+
+**Reading.** At 60 fps one or two phones cost no measurable frame rate. With no time to spare in the
+frame, two phones polling a page with a Spectrum cost 7 to 9%, over the 5% budget, and the forced
+worst case cost about a third.
 
 ## Node shares on a board without an FPU
 

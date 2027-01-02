@@ -2,7 +2,7 @@
 
 Status: implemented. The Web Remote, Home Assistant and ESP-NOW Input are
 [confirmed on hardware](../release/beta-support-matrix.md#network-and-export-features-confirmed-on-hardware);
-live items on a designed page are still experimental. Art-Net, sACN, the DMX512 receiver and wired
+live items on a designed page are still experimental on an ESP8266. Art-Net, sACN, the DMX512 receiver and wired
 Ethernet are experimental: they compile, and the hardware rows are open (see the [support matrix](../release/beta-support-matrix.md)
 and the [bench backlog, HW-13](../plans/bench-backlog.md#firmware-and-show-matrix)). The network
 half of DMX is benched with the [network DMX bench](../development/testing/dmx-network-bench.md).
@@ -407,8 +407,10 @@ from it.
   still needs an LED output. A wire no board link carries gets the cross-board error alone.
 - **Measuring the cost.** `scripts/bench/web-remote-load.py` polls a board as one or two phones
   with the page open do and reports the reply times; frame rate and longest pause come from the
-  sketch's [telemetry](../development/testing/display-budget-bench.md). The open measurement is
-  [bench row D-02](../plans/bench-backlog.md).
+  sketch's [telemetry](../development/testing/display-budget-bench.md). It is measured on an
+  ESP32-S3 and a classic ESP32
+  ([record](../reports/bench/network-and-performance-bench.md#live-items-on-a-web-remote-page)); the
+  ESP8266 is open in [bench row D-02](../plans/bench-backlog.md).
 - **Network.** A `usesNetwork` user: one connection, joined as the Board. The server and mDNS
   (`<hostname>.local`, sanitised by `webRemoteMdnsName`) start the first time `_netConnected()` is
   true; a wired link on an ESP32 serves the page too.

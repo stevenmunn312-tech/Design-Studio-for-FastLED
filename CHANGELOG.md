@@ -13,6 +13,9 @@ share link, migrating it where a shape has changed.
 
 - Home Assistant, ESP-NOW Input, designed Web Remote pages, wireless updates and Export
   PlatformIO are no longer labelled experimental: each has run on hardware.
+- Live items on a designed Web Remote page are no longer labelled experimental on an
+  ESP32. An ESP32-S3 and a classic ESP32 held 60 fps with two phones reading 16 of them.
+  On an ESP8266 they stay experimental.
 
 ## [1.3.0] - 2027-01-02
 

@@ -46,8 +46,9 @@ written under that part in the matrix.
   the page loaded in desktop Chrome and its Speed and Count sliders drove a
   Juggle. Still to do: a phone, an ESP32, the other control types, the
   held-button timeout and the reconnect.
-  Live items still need measuring, on an ESP32 and an ESP8266: upload
-  `live-normal` and `live-normal-small` (`npm run gen:compile-fixtures --
+  Live items are measured on an ESP32-S3 and a classic ESP32
+  ([record](../reports/bench/network-and-performance-bench.md#live-items-on-a-web-remote-page))
+  and still need an ESP8266: upload `live-normal-small` (`npm run gen:compile-fixtures --
   web-remote`, with your own network name and password written into the sketch
   in place of the fixture's), and record the frame rate and longest pause its
   telemetry reports while running
@@ -56,7 +57,8 @@ written under that part in the matrix.
   the board's size limit. Add `--spectrum` on the ESP32. Polling that costs
   more than 5% of the frame rate lowers the live item limits or slows the
   polls, with spec, tests and docs changed together. Note the ESP8266's free
-  heap too: its 8 KB reply warning is an estimate.
+  heap too: its 8 KB reply warning is an estimate. Open: on a classic ESP32 with no
+  time to spare in the frame, two phones cost 7 to 9%, over that 5%.
 - **Custom boards:** one custom layout compared against its board's documented
   pinout, then representative projects flashed. The software compile is
   recorded

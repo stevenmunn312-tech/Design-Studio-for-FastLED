@@ -223,9 +223,9 @@ These jobs reduce risk. They do not replace manual browser or board validation.
 ## Network and export features confirmed on hardware
 
 These have run on hardware and are not experimental. They are not rows of the tables
-above, because only Home Assistant has a record of the exact combination. The maintainer
-confirmed the others on 2027-01-02 without one, so no board, engine or date is claimed for
-them. Each entry states its limits. An experimental board stays experimental with them.
+above, because only Home Assistant and live items have a record of the exact combination.
+The maintainer confirmed the others on 2027-01-02 without one, so no board, engine or date
+is claimed for them. Each entry states its limits. An experimental board stays experimental with them.
 
 - **Designed Web Remote pages:** a phone page laid out in the screen designer, with
   several screens, themes, pack art and the Dial, up to 32 controls and 64 KB on an
@@ -233,8 +233,16 @@ them. Each entry states its limits. An experimental board stays experimental wit
   ([design](../design/networking.md#designed-page)). Normal sketches and Pattern
   Slideshows on ESP32 and ESP8266, the SD player on ESP32. Each of these
   [compiles](../reports/compile/boards-and-links.md#designed-web-remote-page-compile-checks)
-  (2027-01-01, arduino-cli). Live items on a page are still
-  [experimental](#networking-and-protocols).
+  (2027-01-01, arduino-cli).
+- **Live items on a designed Web Remote page, on an ESP32:** readings from the graph
+  shown on the phone, up to 16 on a page, in normal sketches, Pattern Slideshows and SD
+  players ([design](../design/networking.md#messages)). A Spectrum works in normal
+  sketches only. Measured in a normal sketch on an ESP32-S3 and a classic ESP32 with a PC
+  polling as the phones and no LEDs connected
+  ([record](../reports/bench/network-and-performance-bench.md#live-items-on-a-web-remote-page),
+  2027-01-02 and 2027-01-03): two phones left a 60 fps sketch at 60 fps on both. With no
+  time to spare in the frame they cost 2.6% on the S3 and 7 to 9% on the classic ESP32. On
+  an ESP8266 live items are still [experimental](#networking-and-protocols).
 - **ESP-NOW Input:** one 0 to 1 number broadcast by a sketch the user wrote, on an
   ESP32 with a radio or an ESP8266. Receive only. Packets carry no sender check, a
   board cannot use it beside a board link, and on Wi-Fi the router sets the channel.
@@ -971,12 +979,10 @@ No chip has been run. Record board, FQBN, part and address for each.
   the ESP32-S3 + ST7789V row (2026-09-11); board links only in
   the [board-link bench](../reports/bench/network-and-performance-bench.md#board-links-over-esp-now). The software
   clock's long-run drift is unmeasured.
-- **Live items on a designed Web Remote page:** readings from the graph shown on
-  the phone, up to 16 on a page, in normal sketches and Pattern Slideshows on ESP32 and ESP8266
-  and in SD players on ESP32 ([design](../design/networking.md#messages)). A Spectrum
-  works in normal sketches only. Their cost in frame rate, pauses
-  and ESP8266 memory has not been measured. Graduating needs that measurement
-  ([bench row D-02](../plans/bench-backlog.md)) on an ESP32 and an ESP8266.
+- **Live items on a designed Web Remote page, on an ESP8266:** up to 16 readings in
+  normal sketches and Pattern Slideshows. They compile; their cost in frame rate, pauses
+  and free memory has not been measured there. Graduating needs that measurement
+  ([bench row D-02](../plans/bench-backlog.md)).
 - **WIZnet WIZ850io wired Ethernet** (`EthernetModule`): in the normal sketch it
   replaces Wi-Fi for Art-Net receive and NTP through the ESP32 core's W5500 driver.
   Sketches
