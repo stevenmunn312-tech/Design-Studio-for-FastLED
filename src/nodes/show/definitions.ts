@@ -29,7 +29,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
 
   // ── Transition nodes ──────────────────────────────────────────────────
   {
-    // Bundled transitions — `transitionType` selects one of 21 A→B effects.
+    // Bundled transitions — `transitionType` selects one of 26 A→B effects.
     // All share the (a, b, t)→frame signature; the variant-specific properties
     // (`direction`, `axis`, `tileSize`, `count`, `turns`) only apply to some
     // variants (the inline editor disables the others via isPropertyEnabled).
@@ -423,7 +423,7 @@ export const SHOW_DEFINITIONS: NodeDefinition[] = [
 
 export const SHOW_DESCRIPTIONS: Record<string, string> = {
   MusicLibrary: 'Music source: drop tracks on it to analyse and export.',
-  Transition: 'Transitions A→B — 21 styles: wipe, iris, push, spiral, dolly, cube + more.',
+  Transition: 'Transitions A→B — 26 styles: wipe, iris, push, spiral, dolly, cube + more.',
   ControlMap: 'Gathers player buttons and knobs onto one Controls wire.',
   PlayerParticles: 'Configures the beat-triggered particle overlay of a player or slideshow.',
   PatternMaster: 'Plays SD, Bluetooth or radio music and changes patterns on a timer or its beats.',

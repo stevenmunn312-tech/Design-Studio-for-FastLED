@@ -145,7 +145,7 @@ describe('showGenerator', () => {
     expect(cpp).toContain('case 0: render_p0(ms); break;')
     expect(cpp).toContain('void setup()')
     expect(cpp).toContain('void loop()')
-    // Transitions are composited via the shared 21-style helper. A
+    // Transitions are composited via the shared 26-style helper. A
     // crossfade-only pool has nothing to draw from, so the style is fixed.
     expect(cpp).toContain('void compositeTransition(uint8_t type, CRGB* out')
     expect(cpp).not.toContain('TRANS_POOL')

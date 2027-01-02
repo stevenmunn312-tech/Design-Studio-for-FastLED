@@ -27,10 +27,10 @@ function gradient(W: number, H: number, tint: 'red' | 'green'): Frame {
       : { r: 10, g: 40 + (x * 9) % 200, b: 20 + (y * 7) % 200 }))
 }
 
-const SIZES: [number, number][] = [[16, 16], [64, 32], [8, 32], [300, 1]]
+const SIZES: [number, number][] = [[16, 16], [64, 32], [8, 32], [300, 1], [15, 15], [26, 17]]
 
 describe('3D transitions', () => {
-  const STYLES = ['dolly', 'flip', 'cube', 'door', 'tilt']
+  const STYLES = ['dolly', 'flip', 'cube', 'door', 'tilt', 'cuberoll', 'splitflap', 'pageturn', 'tileflip', 'spinaway']
 
   describe.each(STYLES)('%s', (style) => {
     it.each(SIZES)('lands exactly on A at t=0 and B at t=1 (%ix%i)', (W, H) => {
@@ -50,7 +50,9 @@ describe('3D transitions', () => {
     // sub-pixel blend rounds away. Loosening the tolerance instead would let a
     // genuinely misplaced sample pass on the wide frames, which is the case that
     // caught the fixed-far-plane bug.
-    it.each(SIZES)('converges on the endpoints without the guards (%ix%i)', (W, H) => {
+    // On an odd square the vanishing point is itself a pixel centre, so that one
+    // pixel switches at the end rather than converging; the firmware guards it.
+    it.each(SIZES.filter(([W, H]) => W % 2 === 0 || H % 2 === 0))('converges on the endpoints without the guards (%ix%i)', (W, H) => {
       const a = gradient(W, H, 'red'), b = gradient(W, H, 'green')
       expect(maxChannelDiff(compositeTransition(style, a, b, 1e-6, W, H), a)).toBeLessThanOrEqual(1)
       expect(maxChannelDiff(compositeTransition(style, a, b, 1 - 1e-6, W, H), b)).toBeLessThanOrEqual(1)
@@ -176,6 +178,63 @@ describe('3D transitions', () => {
     expect(bandsOfA(0.55)).toBeGreaterThan(0)
   })
 
+  it('rolls the cube seam from the bottom edge to the top', () => {
+    const W = 16, H = 16
+    const a = solid(W, H, 255, 0, 0), b = solid(W, H, 0, 255, 0)
+    const seams = [0.25, 0.45, 0.65, 0.85]
+      .map((t) => compositeTransition('cuberoll', a, b, t, W, H).findIndex((row) => isB(row[W / 2])))
+    expect(seams[0]).toBeGreaterThan(H / 2)
+    expect(seams).toEqual([...seams].sort((x, y) => y - x))
+    expect(new Set(seams).size).toBe(seams.length)
+  })
+
+  it('uncovers the top half under the split flap, then lands the bottom half', () => {
+    const W = 16, H = 16
+    const a = solid(W, H, 255, 0, 0), b = solid(W, H, 0, 255, 0)
+    const column = (t: number) => compositeTransition('splitflap', a, b, t, W, H).map((row) => isB(row[W / 2]))
+    // Falling: B shows above the flap only. Landing: B grows down from the hinge.
+    const falling = column(0.35), landing = column(0.75)
+    expect(falling[0]).toBe(true)
+    expect(falling.slice(H / 2 - 2)).not.toContain(true)
+    expect(landing.slice(0, H / 2 + 2)).not.toContain(false)
+    expect(landing[H - 1]).toBe(false)
+  })
+
+  it('turns the page from right to left, with B un-mirrored on its back', () => {
+    const W = 16, H = 16
+    const a = solid(W, H, 255, 0, 0), b = solid(W, H, 0, 255, 0)
+    const row = (t: number) => compositeTransition('pageturn', a, b, t, W, H)[H / 2].map(isB)
+    expect(row(0.35)[W - 1]).toBe(true)
+    expect(row(0.35).slice(0, W / 2 + 2)).not.toContain(true)
+    expect(row(0.75).slice(W / 2 - 2)).not.toContain(false)
+    expect(row(0.75)[0]).toBe(false)
+    // Nearly flat, the back of the page reads B the right way round.
+    const ramp = gradient(W, H, 'green')
+    const landed = compositeTransition('pageturn', a, ramp, 0.97, W, H)[H / 2]
+    for (let x = 2; x < W / 2; x++) expect(Math.abs(landed[x].g - ramp[H / 2][x].g)).toBeLessThan(12)
+  })
+
+  it('flips tiles in a wave from the top left corner', () => {
+    const W = 16, H = 16
+    const a = solid(W, H, 255, 0, 0), b = solid(W, H, 0, 255, 0)
+    const out = compositeTransition('tileflip', a, b, 0.5, W, H)
+    expect(out[1][1]).toEqual({ r: 0, g: 255, b: 0 })            // first tile has finished
+    expect(out[H - 2][W - 2]).toEqual({ r: 255, g: 0, b: 0 })    // last one has not begun
+  })
+
+  it('shrinks the spinning slab until only B is left', () => {
+    const W = 16, H = 16
+    const a = solid(W, H, 255, 0, 0), b = solid(W, H, 0, 255, 0)
+    const areaOfA = (t: number) =>
+      compositeTransition('spinaway', a, b, t, W, H).flat().filter((p) => !isB(p)).length
+    const steps = [0.1, 0.3, 0.5, 0.7, 0.9].map(areaOfA)
+    expect(steps).toEqual([...steps].sort((x, y) => y - x))
+    // Part-way round, the corners are uncovered while the centre still shows A.
+    const out = compositeTransition('spinaway', a, b, 0.25, W, H)
+    expect([out[0][0], out[0][W - 1], out[H - 1][0], out[H - 1][W - 1]].every(isB)).toBe(true)
+    expect(isB(out[H / 2][W / 2])).toBe(false)
+  })
+
 // Without these, dropping back to nearest-neighbour would pass every other
   // test in this file: the silhouette assertions only care where B appears.
   describe('bilinear sampling', () => {
@@ -229,9 +288,9 @@ describe('3D transitions', () => {
 })
 
 describe('3D transition registration', () => {
-  it('offers both styles everywhere a style can be picked', () => {
+  it('offers every style everywhere a style can be picked', () => {
     const options = (PROPERTY_META.transitionType as { options: readonly string[] }).options
-    for (const style of ['dolly', 'flip', 'cube', 'door', 'tilt']) expect(options).toContain(style)
+    for (const style of ['dolly', 'flip', 'cube', 'door', 'tilt', 'cuberoll', 'splitflap', 'pageturn', 'tileflip', 'spinaway']) expect(options).toContain(style)
     // The picker chips and the .show binary both index this list, so the two
     // must agree on order as well as membership.
     expect(SHOW_TRANSITIONS).toEqual([...options])
@@ -245,6 +304,11 @@ describe('3D transition registration', () => {
     expect(SHOW_TRANSITIONS.indexOf('cube')).toBe(18)
     expect(SHOW_TRANSITIONS.indexOf('door')).toBe(19)
     expect(SHOW_TRANSITIONS.indexOf('tilt')).toBe(20)
+    expect(SHOW_TRANSITIONS.indexOf('cuberoll')).toBe(21)
+    expect(SHOW_TRANSITIONS.indexOf('splitflap')).toBe(22)
+    expect(SHOW_TRANSITIONS.indexOf('pageturn')).toBe(23)
+    expect(SHOW_TRANSITIONS.indexOf('tileflip')).toBe(24)
+    expect(SHOW_TRANSITIONS.indexOf('spinaway')).toBe(25)
   })
 
   it('emits both arms in the shared C++ helper', () => {

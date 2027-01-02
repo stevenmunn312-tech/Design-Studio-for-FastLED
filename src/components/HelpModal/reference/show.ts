@@ -34,7 +34,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
 
   Transition: {
     overview: [
-      'Transition moves from one frame to another in one of twenty-one styles: crossfade, wipe, dissolve, iris, clock wipe, push, checkerboard, blinds, ripple, spiral, curtain, zoom, dolly, card flip, cube rotate, door swing and more.',
+      'Transition moves from one frame to another in one of twenty-six styles: crossfade, wipe, dissolve, iris, clock wipe, push, checkerboard, blinds, ripple, spiral, curtain, zoom, dolly, card flip, cube rotate, door swing, split flap, page turn, tile flip and more.',
       'T is how far the change has gone: 0 shows only From, 1 only To. Wire a ramp, a beat envelope or a knob into T. Direction, axis, tile size, slat count and turns tune the styles that use them.',
       'On the canvas the node takes the name of its style. The Music Player picks transitions for itself from a Transition Pool; this node is for building your own.',
     ],

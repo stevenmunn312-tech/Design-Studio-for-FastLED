@@ -1042,6 +1042,7 @@ describe('editor option lists', () => {
       'crossfade', 'wipe', 'dissolve', 'iris', 'clockwipe', 'push', 'checkerboard',
       'diagonal', 'fadeblack', 'fadewhite', 'blinds', 'ripple', 'spiral', 'curtain',
       'scanlines', 'zoom', 'dolly', 'flip', 'cube', 'door', 'tilt',
+      'cuberoll', 'splitflap', 'pageturn', 'tileflip', 'spinaway',
     ])
   })
 })

@@ -1137,6 +1137,8 @@ export const BUNDLED_TITLES: Readonly<Record<string, { prop: string; labels: Rec
       blinds: 'Blinds', ripple: 'Ripple Wipe', spiral: 'Spiral Wipe', curtain: 'Curtain',
       scanlines: 'Scan Lines', zoom: 'Zoom', dolly: 'Dolly', flip: 'Card Flip',
       cube: 'Cube Rotate', door: 'Door Swing', tilt: 'Slab Tilt',
+      cuberoll: 'Cube Roll', splitflap: 'Split Flap', pageturn: 'Page Turn',
+      tileflip: 'Tile Flip', spinaway: 'Spin Away',
     },
   },
   SpectrumVisualizer: {

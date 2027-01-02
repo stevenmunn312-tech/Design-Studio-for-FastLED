@@ -9,6 +9,14 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Added
+
+- Five 3D transitions: **Cube Roll** turns the cube upward, **Split Flap** drops the top
+  half like a departure board, **Page Turn** turns the right half like a book, **Tile
+  Flip** flips square tiles in a wave, and **Spin Away** spins the old pattern off into
+  the distance. Pick them on a Transition node, in a Transition Pool or on a show's
+  timeline.
+
 ### Fixed
 
 - **Add control…** dropped on Player Controls' Volume or Brightness makes a slider that

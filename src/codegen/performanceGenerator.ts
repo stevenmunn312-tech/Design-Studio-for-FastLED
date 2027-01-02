@@ -276,7 +276,7 @@ export { PARTICLE_STYLES }
 // `extra` is the pool from a TransitionPool node wired into the Performance
 // Generator's `transitions` input (empty when none is wired). When present, it
 // has a 50/50 chance of overriding the rule-based pick below, so a show gets a
-// taste of the wider 21-style catalogue instead of only ever crossfade/wipe/dissolve.
+// taste of the wider 26-style catalogue instead of only ever crossfade/wipe/dissolve.
 /**
  * Every style a freshly generated show can name: the three section defaults
  * chooseTransition picks from, plus the wired extras. What a capacity check
@@ -838,7 +838,7 @@ export function showFileToJson(show: ShowFile): string {
 //   PARTICLE_BURST: intensity, hue, style
 //   TRANSITION:    typeId(float), duration
 
-// Mirrors the `Transition` node's 21-style catalogue (nodeLibrary.ts
+// Mirrors the `Transition` node's 26-style catalogue (nodeLibrary.ts
 // PROPERTY_META.transitionType) so a style chosen from a wired TransitionPool
 // round-trips through the binary export. crossfade/wipe/dissolve keep their
 // original ids for backward compatibility with already-exported `.show` files,
@@ -849,6 +849,7 @@ const TRANSITION_IDS: Record<string, number> = {
   checkerboard: 6, diagonal: 7, fadeblack: 8, fadewhite: 9, blinds: 10,
   ripple: 11, spiral: 12, curtain: 13, scanlines: 14, zoom: 15,
   dolly: 16, flip: 17, cube: 18, door: 19, tilt: 20,
+  cuberoll: 21, splitflap: 22, pageturn: 23, tileflip: 24, spinaway: 25,
 }
 const CMD_IDS: Record<ShowEvent['cmd'], number> = {
   SET_PATTERN: 0, SET_PALETTE: 1, SET_SPEED: 2, SET_BRIGHTNESS: 3,

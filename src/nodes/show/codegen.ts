@@ -6,6 +6,7 @@ import type { NodeEmitters, NodeEmitter } from '../../codegen/emitContext'
 import { safeId, floatLit } from '../../codegen/cppLiterals'
 import { dissolveRankCpp, dissolveThresholdCpp } from './dissolveHash'
 import { transitionT } from './transitionT'
+import { transitionArmCpp } from '../../codegen/helpers/transitionHelperCpp'
 import { linkedDisplayOf } from '../../codegen/peripherals/espNowLinkCpp'
 import { finiteOrCpp } from '../shared/finiteCpp'
 
@@ -51,7 +52,7 @@ const playerOrSlideshow: NodeEmitter = ({ node, ln, ownBuf }) => {
 }
 
 export const SHOW_EMITTERS: NodeEmitters = {
-  // Bundled transitions — `transitionType` picks one of 21 A→B effects.
+  // Bundled transitions — `transitionType` picks one of 26 A→B effects.
   // Every variant works on the per-node frame buffers (seed `ob` from A,
   // then composite B in) so the generated firmware actually renders the
   // transition. Keep in sync with the `Transition` case in graphEvaluator.ts.
@@ -297,6 +298,18 @@ export const SHOW_EMITTERS: NodeEmitters = {
         ln(`      ${ob}[${idx}]=_sampleUnitShaded(${aBuf},_u,1.0f-_s,_depthShade(_z/_tf));`)
         ln(`    } }`)
         break
+      // The later 3D styles reuse the shared dispatcher's own arm.
+      case 'cuberoll':
+      case 'splitflap':
+      case 'pageturn':
+      case 'tileflip':
+      case 'spinaway': {
+        need3d.v = true
+        needsFrameSample.v = true
+        const styleId = { cuberoll: 21, splitflap: 22, pageturn: 23, tileflip: 24, spinaway: 25 }[type]
+        transitionArmCpp(styleId, ob, aBuf, bBuf, tt).forEach((line) => ln(line))
+        break
+      }
       default: // crossfade
         ln(b
           ? `  { ${seed} nblend(${ob}, ${b}, NUM_LEDS, (uint8_t)((${tt}) * 255)); }`

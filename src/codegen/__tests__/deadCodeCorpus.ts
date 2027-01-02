@@ -178,6 +178,7 @@ function showSketches(): Record<string, string> {
     'slideshow-sequential': slideshow(['solid', 'noise'], { order: 'Sequential' }),
     'slideshow-mixed': slideshow(['warp', 'symmetry', 'shape'], {}, ['wipe', 'iris']),
     'slideshow-3d-pool': slideshow(['solid', 'noise'], {}, ['cube', 'dolly']),
+    'slideshow-shared-3d-arms': slideshow(['solid', 'noise'], {}, ['cuberoll', 'splitflap', 'pageturn', 'tileflip', 'spinaway']),
     // Sparks on a microphone beat, one fixed style and one rolled per burst.
     'slideshow-particles': slideshow(['solid', 'noise'], {}, undefined, {
       nodes: [

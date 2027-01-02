@@ -408,17 +408,17 @@ function evalZoom(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H):
 }
 
 // ── 3D transitions ──────────────────────────────────────────────────────────
-// All five work the way every other style here already does — an inverse
+// All of them work the way every other style here already does — an inverse
 // per-pixel sample — with a perspective divide where `zoom` uses a linear
 // scale. At LED resolution the texture is illegible either way, so what has to
 // read is the silhouette: a rectangle growing out of a vanishing point, a card
 // narrowing to a line, a seam sweeping across a turning cube, two panels
-// swinging open, a slab tipping away. Styles that sell depth through shading
+// swinging open, a slab tipping away, a leaf folding over. Styles that sell depth through shading
 // gradients, or arbitrary multi-axis tumbles, are deliberately not here; at
 // 16x16 they are indistinguishable from noise.
 //
-// Mirrored by cases 16-20 of TRANSITION_HELPER_CPP and by the matching arms in
-// cppGenerator.ts. Every one lands exactly on A at t=0 and exactly on B at t=1
+// Mirrored by cases 16-25 of transitionHelperCpp.ts, and for 16-20 by the
+// matching arms in codegen.ts (21-25 reuse the shared arm there). Every one lands exactly on A at t=0 and exactly on B at t=1
 // through the geometry itself, not through the endpoint guards: the generators
 // see a runtime t and cannot branch on it, so a style that only reached its
 // endpoints via a guard would part company with firmware at both ends.
@@ -552,7 +552,9 @@ function evalFlip(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H):
 const CUBE_DEPTH = 3
 const CUBE_FOCAL = CUBE_DEPTH - 1
 
-function evalCube(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H): Frame {
+/** `roll` turns the cube about its horizontal axis instead, so B rises from the
+ *  bottom edge: the same geometry with the two screen axes exchanged. */
+function evalCube(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H, roll = false): Frame {
   const cx = W / 2, cy = H / 2
   const theta = tt * Math.PI / 2
   const ct = Math.cos(theta), sn = Math.sin(theta)
@@ -560,7 +562,8 @@ function evalCube(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H):
   return buildFrame(W, H, (x, y) => {
       if (tt <= 0) return { ...a[y][x] }
       if (tt >= 1) return { ...b[y][x] }
-      const sx = (x + 0.5 - cx) / cx, sy = (y + 0.5 - cy) / cy
+      const px = (x + 0.5 - cx) / cx, py = (y + 0.5 - cy) / cy
+      const sx = roll ? py : px, sy = roll ? px : py
       let face = -1, fu = 0, fv = 0, fz = 0
       // Front face carries A; the side face rotating into view carries B. Both
       // inverse maps can be in range at once, so the nearer one wins — which is
@@ -582,7 +585,7 @@ function evalCube(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H):
         }
       }
       if (face < 0) return BLACK_PIXEL
-      return sampleUnitShaded(face === 0 ? a : b, fu, fv, depthShade(fz / f), W, H)
+      return sampleUnitShaded(face === 0 ? a : b, roll ? fv : fu, roll ? fu : fv, depthShade(fz / f), W, H)
     })
 }
 
@@ -673,7 +676,87 @@ function evalTilt(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H):
     })
 }
 
-// Dispatch one of the 21 A→B transition styles (the Transition node + the
+/** Camera distance and focal length in one, so a leaf lying flat is the identity. */
+const LEAF_DEPTH = 3
+
+/**
+ * Half of A folds over the centre line toward the viewer and lands as half of
+ * B, like a split-flap board (`flap`: the top half falls) or a book page (the
+ * right half turns to the left). The leaf carries A on its front and B on its
+ * back; under it, B's half is uncovered and A's other half is covered.
+ */
+function evalLeaf(a: Frame, b: Frame, tt: number, flap: boolean, W = DEFAULT_W, H = DEFAULT_H): Frame {
+  const cx = W / 2, cy = H / 2
+  const theta = tt * Math.PI
+  const ct = Math.cos(theta), sn = Math.sin(theta)
+  const D = LEAF_DEPTH
+  const back = tt >= 0.5
+  const src = back ? b : a
+  const leafShade = facingShade(Math.abs(ct))
+  return buildFrame(W, H, (x, y) => {
+      if (tt <= 0) return { ...a[y][x] }
+      if (tt >= 1) return { ...b[y][x] }
+      const sx = (x + 0.5 - cx) / cx, sy = (y + 0.5 - cy) / cy
+      // p runs across the hinge, negative on the side the leaf starts from.
+      const p = flap ? sy : -sx, q = flap ? sx : sy
+      const den = p * sn - D * ct
+      if (Math.abs(den) >= 1e-4) {
+        // s is the distance from the hinge along the leaf.
+        const s = p * D / den
+        if (s >= 0 && s <= 1) {
+          const r = q * (D - s * sn) / D
+          const v = back ? s : -s
+          return sampleUnitShaded(src, flap ? r : -v, flap ? v : r, leafShade, W, H)
+        }
+      }
+      // The half being uncovered comes into the light; the other falls into the
+      // leaf's shadow. Each is fully lit at the end where it fills its half.
+      return p < 0
+        ? shadePixel(b[y][x], 0.5 + 0.5 * tt)
+        : shadePixel(a[y][x], 1 - 0.5 * tt)
+    })
+}
+
+/** Square tiles each flip like a card, in a wave from the top left. The flip is
+ *  orthographic: a tile is a few pixels wide, too small for perspective to show. */
+function evalTileFlip(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H): Frame {
+  const size = Math.max(4, Math.floor(Math.min(W, H) / 4))
+  const last = Math.max(1, Math.floor((W - 1) / size) + Math.floor((H - 1) / size))
+  return buildFrame(W, H, (x, y) => {
+      if (tt <= 0) return { ...a[y][x] }
+      if (tt >= 1) return { ...b[y][x] }
+      const tx = Math.floor(x / size), ty = Math.floor(y / size)
+      // Each tile turns over a third of the transition, later the further it is along
+      // the wave; the last one finishes exactly at t=1.
+      const local = Math.max(0, Math.min(1, tt * 3 - 2 * (tx + ty) / last))
+      const ct = Math.abs(Math.cos(local * Math.PI))
+      const half = Math.min(size, W - tx * size) / 2
+      const mid = tx * size + half
+      const u = (x + 0.5 - mid) / Math.max(1e-4, ct)
+      if (u < -half || u > half) return BLACK_PIXEL
+      return sampleShaded(local >= 0.5 ? b : a, mid + u - 0.5, y, facingShade(ct), W, H)
+    })
+}
+
+/** A spins half a turn as it falls away to a vanishing point, uncovering B. The
+ *  rotation is in pixels, so the slab stays rectangular on a wide panel. */
+function evalSpinAway(a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H): Frame {
+  const cx = W / 2, cy = H / 2
+  const theta = tt * Math.PI
+  const z = 1 / Math.max(1e-4, 1 - tt * tt)
+  const ct = Math.cos(theta) * z, sn = Math.sin(theta) * z
+  const shadeA = depthShade(z), shadeB = 0.5 + 0.5 * tt
+  return buildFrame(W, H, (x, y) => {
+      if (tt <= 0) return { ...a[y][x] }
+      if (tt >= 1) return { ...b[y][x] }
+      const ox = x + 0.5 - cx, oy = y + 0.5 - cy
+      const fx = ox * ct + oy * sn + cx - 0.5, fy = oy * ct - ox * sn + cy - 0.5
+      if (fx >= -0.5 && fx < W - 0.5 && fy >= -0.5 && fy < H - 0.5) return sampleShaded(a, fx, fy, shadeA, W, H)
+      return shadePixel(b[y][x], shadeB)
+    })
+}
+
+// Dispatch one of the 26 A→B transition styles (the Transition node + the
 // Pattern Master both composite through this). Unknown type → crossfade.
 export function compositeTransition(
   type: string, a: Frame, b: Frame, tt: number, W = DEFAULT_W, H = DEFAULT_H,
@@ -705,6 +788,11 @@ export function compositeTransition(
     case 'cube':         return evalCube(a, b, tt, W, H)
     case 'door':         return evalDoor(a, b, tt, W, H)
     case 'tilt':         return evalTilt(a, b, tt, W, H)
+    case 'cuberoll':     return evalCube(a, b, tt, W, H, true)
+    case 'splitflap':    return evalLeaf(a, b, tt, true, W, H)
+    case 'pageturn':     return evalLeaf(a, b, tt, false, W, H)
+    case 'tileflip':     return evalTileFlip(a, b, tt, W, H)
+    case 'spinaway':     return evalSpinAway(a, b, tt, W, H)
     default:             return blendFrame(a, b, tt, W, H)   // crossfade
   }
 }

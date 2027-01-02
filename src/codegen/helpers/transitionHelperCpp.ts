@@ -1,4 +1,4 @@
-// The 21 A→B transition styles as one C++ function operating on generic CRGB
+// The 26 A→B transition styles as one C++ function operating on generic CRGB
 // buffers, plus the 3D styles' shared support and the particle hash — shared by
 // the SD player (playerSketchGenerator) and the pattern slideshow
 // (showGenerator) so both composite transitions the same way the browser
@@ -13,11 +13,11 @@ import { FRAME_SAMPLE_HELPER_CPP } from './frameSampleHelperCpp'
 import { specializeSwitch } from '../cppSpecialize'
 import { dissolveRankCpp, dissolveThresholdCpp } from '../../nodes/show/dissolveHash'
 
-/** Dolly, card flip, cube, door and tilt: the styles that sample frames in 3D. */
-const TRANSITION_3D_STYLE_IDS: readonly number[] = [16, 17, 18, 19, 20]
+/** Dolly to spin away: the styles that sample frames in 3D. */
+const TRANSITION_3D_STYLE_IDS: readonly number[] = [16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
 
 /**
- * Shared support for the 3D styles (dolly, card flip, cube, door, tilt).
+ * Shared support for the 3D styles.
  *
  * Exported on its own because the normal-sketch generator emits these too: its
  * Transition node writes per-node buffers rather than calling
@@ -49,6 +49,34 @@ static inline CRGB _sampleUnitShaded(const CRGB* f, float u, float v, float k) {
                           v * (HEIGHT * 0.5f) + HEIGHT * 0.5f - 0.5f, k);
 }
 `
+
+/** Split flap and page turn: one fold, across the horizontal or vertical centre
+ *  line. Mirrors evalLeaf in nodes/show/evaluate.ts. */
+function leafArmCpp(id: number, note: string, flap: boolean): string {
+  return `    case ${id}: {  // ${note}
+      float cx = WIDTH*0.5f, cy = HEIGHT*0.5f;
+      float th = tt * 3.14159265f, ct = cosf(th), sn = sinf(th);
+      bool back = tt >= 0.5f;
+      const CRGB* src = back ? b : a;
+      float leaf = _facingShade(fabsf(ct));
+      for (int y = 0; y < HEIGHT; y++) for (int x = 0; x < WIDTH; x++) {
+        int o = y*WIDTH+x;
+        float sx = (x + 0.5f - cx)/cx, sy = (y + 0.5f - cy)/cy;
+        float p = ${flap ? 'sy' : '-sx'}, q = ${flap ? 'sx' : 'sy'};
+        float den = p*sn - 3.0f*ct;
+        if (fabsf(den) >= 1e-4f) {
+          float s = p*3.0f/den;
+          if (s >= 0.0f && s <= 1.0f) {
+            float r = q*(3.0f - s*sn)/3.0f, v = back ? s : -s;
+            out[o] = _sampleUnitShaded(src, ${flap ? 'r, v' : '-v, r'}, leaf);
+            continue;
+          }
+        }
+        out[o] = p < 0.0f ? _sampleShaded(b, x, y, 0.5f + 0.5f*tt) : _sampleShaded(a, x, y, 1.0f - 0.5f*tt);
+      }
+      break;
+    }`
+}
 
 /** The dispatcher with every arm; `transitionHelperCpp` narrows it. */
 const COMPOSITE_TRANSITION_CPP = `// ── Transitions ─────────────────────────────────────────────────────────────
@@ -302,6 +330,64 @@ void compositeTransition(uint8_t type, CRGB* out, const CRGB* a, const CRGB* b, 
       }
       break;
     }
+    case 21: {  // cube roll — the cube turned about its horizontal axis, B rising from below
+      float cx = WIDTH*0.5f, cy = HEIGHT*0.5f;
+      float th = tt * 1.57079633f, ct = cosf(th), sn = sinf(th);
+      float cd = 3.0f, cf = 2.0f;
+      for (int y = 0; y < HEIGHT; y++) for (int x = 0; x < WIDTH; x++) {
+        int o = y*WIDTH+x;
+        out[o] = CRGB::Black;
+        float sx = (x + 0.5f - cx)/cx, sy = (y + 0.5f - cy)/cy;
+        int face = -1; float fu = 0.0f, fv = 0.0f, fz = 0.0f;
+        float dA = cf*ct + sy*sn;
+        if (fabsf(dA) >= 1e-4f) {
+          float v = (sy*(cd - ct) + cf*sn)/dA;
+          float z = cd - v*sn - ct;
+          float u = sx*z/cf;
+          if (u >= -1.0f && u <= 1.0f && v >= -1.0f && v <= 1.0f && z > 0.05f) { face = 0; fu = u; fv = v; fz = z; }
+        }
+        float dB = cf*sn - sy*ct;
+        if (fabsf(dB) >= 1e-4f) {
+          float v = (sy*(cd - sn) - cf*ct)/dB;
+          float z = cd - sn + v*ct;
+          float u = sx*z/cf;
+          if (u >= -1.0f && u <= 1.0f && v >= -1.0f && v <= 1.0f && z > 0.05f && (face < 0 || z < fz)) { face = 1; fu = u; fv = v; fz = z; }
+        }
+        if (face < 0) continue;
+        out[o] = _sampleUnitShaded(face == 0 ? a : b, fu, fv, _depthShade(fz/cf));
+      }
+      break;
+    }
+${leafArmCpp(22, 'split flap — the top half of A falls and lands as the bottom half of B', true)}
+${leafArmCpp(23, 'page turn — the right half of A turns over and lands as the left half of B', false)}
+    case 24: {  // tile flip — square tiles flip like cards in a wave from the top left
+      int size = max(4, min(WIDTH, HEIGHT) / 4);
+      int last = max(1, (WIDTH - 1)/size + (HEIGHT - 1)/size);
+      for (int y = 0; y < HEIGHT; y++) for (int x = 0; x < WIDTH; x++) {
+        int o = y*WIDTH+x, tx = x/size, ty = y/size;
+        float local = tt*3.0f - 2.0f*(tx + ty)/last;
+        local = local < 0.0f ? 0.0f : local > 1.0f ? 1.0f : local;
+        float ct = fabsf(cosf(local * 3.14159265f));
+        float half = min(size, WIDTH - tx*size) * 0.5f, mid = tx*size + half;
+        float u = (x + 0.5f - mid)/(ct < 1e-4f ? 1e-4f : ct);
+        if (u < -half || u > half) { out[o] = CRGB::Black; continue; }
+        out[o] = _sampleShaded(local >= 0.5f ? b : a, mid + u - 0.5f, y, _facingShade(ct));
+      }
+      break;
+    }
+    case 25: {  // spin away — A spins off to a vanishing point, uncovering B
+      float cx = WIDTH*0.5f, cy = HEIGHT*0.5f;
+      float away = 1.0f - tt*tt, z = 1.0f/(away < 1e-4f ? 1e-4f : away);
+      float ct = cosf(tt * 3.14159265f)*z, sn = sinf(tt * 3.14159265f)*z;
+      float sa = _depthShade(z), sb = 0.5f + 0.5f*tt;
+      for (int y = 0; y < HEIGHT; y++) for (int x = 0; x < WIDTH; x++) {
+        float ox = x + 0.5f - cx, oy = y + 0.5f - cy;
+        float fx = ox*ct + oy*sn + cx - 0.5f, fy = oy*ct - ox*sn + cy - 0.5f;
+        bool onA = tt < 1.0f && fx >= -0.5f && fx < WIDTH - 0.5f && fy >= -0.5f && fy < HEIGHT - 0.5f;
+        out[y*WIDTH+x] = onA ? _sampleShaded(a, fx, fy, sa) : _sampleShaded(b, x, y, sb);
+      }
+      break;
+    }
     default: {  // crossfade (0)
       ::memmove(out, a, sizeof(CRGB) * NUM_LEDS);
       nblend(out, b, NUM_LEDS, (uint8_t)(tt * 255));
@@ -361,6 +447,25 @@ export function transitionHelperCpp(styleIds: readonly number[]): string {
   }
   const dispatcher = out.join('\n')
   return keep.size === 1 ? specializeSwitch(dispatcher, 'type', styleIds[0]) : dispatcher
+}
+
+/**
+ * One style's arm as a free-standing block over named buffers, for the normal
+ * sketch's Transition node, which writes its own buffer rather than calling the
+ * dispatcher. The arm must read A and B only through the samplers, which answer
+ * black for an unwired (`nullptr`) side.
+ */
+export function transitionArmCpp(styleId: number, out: string, a: string, b: string, tt: string): string[] {
+  const lines = COMPOSITE_TRANSITION_CPP.split('\n')
+  const start = lines.findIndex((line) => line.startsWith(`    case ${styleId}: {`))
+  const end = lines.indexOf('      break;', start)
+  if (start < 0 || end < 0) throw new Error(`No transition style ${styleId}`)
+  return [
+    `  {${lines[start].slice(lines[start].indexOf('{') + 1)}`,
+    `    CRGB* out = ${out}; const CRGB* a = ${a}; const CRGB* b = ${b}; float tt = ${tt};`,
+    ...lines.slice(start + 1, end).map((line) => line.slice(2)),
+    '  }',
+  ]
 }
 
 // Beat-triggered particle overlay as a self-contained function that adds sparks

@@ -3162,16 +3162,16 @@ describe('generateCpp', () => {
   // The 3D styles are the only arms that need support functions, so they are
   // also the only place a normal sketch can end up calling something it never
   // declared — or carrying a helper block nothing uses.
-  const THREE_D_VARIANTS = ['dolly', 'flip', 'cube', 'door', 'tilt']
+  const THREE_D_VARIANTS = ['dolly', 'flip', 'cube', 'door', 'tilt', 'cuberoll', 'splitflap', 'pageturn', 'tileflip', 'spinaway']
   for (const variant of THREE_D_VARIANTS) {
     it(`Transition '${variant}' emits real buffer writes and its support helpers`, () => {
       const cpp = transitionCpp(variant)
-      expect(cpp).toContain('buf_tr[')
-      expect(/buf_(a|b)\[/.test(cpp) || cpp.includes('_sampleUnit(buf_')).toBe(true)
+      expect(cpp).toMatch(/buf_tr\[|CRGB\* out = buf_tr;/)
+      expect(/buf_(a|b)\b/.test(cpp) || cpp.includes('_sampleUnit(buf_')).toBe(true)
       // Declared before use, exactly once however many 3D nodes there are,
-      // and only for the styles that shade by depth (Door shades by facing).
+      // and only for the styles that shade by depth (the rest shade by facing).
       const declarations = cpp.split('static inline float _depthShade').length - 1
-      expect(declarations).toBe(variant === 'door' ? 0 : 1)
+      expect(declarations).toBe(['door', 'splitflap', 'pageturn', 'tileflip'].includes(variant) ? 0 : 1)
       if (declarations) expect(cpp.indexOf('static inline float _depthShade')).toBeLessThan(cpp.indexOf('void setup'))
     })
   }

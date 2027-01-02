@@ -4,7 +4,7 @@ How an A-to-B transition style is defined, where its pieces live, and the
 rules that keep the browser preview and the three generators drawing the same
 frame. The show that chooses transitions is
 [pattern shows](pattern-shows.md); this note covers what a
-style is. The catalogue has 21 styles.
+style is. The catalogue has 26 styles.
 
 ## The shape of a style
 
@@ -57,6 +57,8 @@ only lands via a guard diverges from firmware at both ends.
 - Cube Rotate: a real cube's side face ends nearer the camera than its front
   started. Focal length `depth - 1` puts the face square to the camera on the
   screen plane at both ends.
+- Split Flap and Page Turn: the leaf folds toward the viewer about the centre line
+  on the screen plane, so it lies flat, unshaded and 1:1 at both ends.
 - Slab Tilt: a hinge never moves, so B slides in over the tipping panel to end
   exact.
 
@@ -77,8 +79,10 @@ shading is continuous.
   more precision-sensitive per-pixel state.
 - **Restated constants.** The 3D family's shared parts (depth curve, rounding,
   unit sampler) live once in `TRANSITION_3D_HELPERS_CPP`, emitted by both the
-  shared helper and the normal-sketch generator. Per-style geometry is still
-  transcribed three times, so keep styles simple.
+  shared helper and the normal-sketch generator. Geometry up to Slab
+  Tilt is transcribed three times. Later styles are written twice: the normal
+  sketch lifts the shared arm with `transitionArmCpp`, whose arm must read A and B
+  only through the samplers, which take a null buffer for an unwired side.
 
 ## What reads at LED resolution
 
@@ -129,7 +133,8 @@ indent, so a new arm must match that shape and keep braces out of comments.
    `sampleUnitShaded` / `sampleShaded` unless the read is an exact identity.
 3. `COMPOSITE_TRANSITION_CPP`: a `    case N: {` arm. A 3D style also joins
    `TRANSITION_3D_STYLE_IDS`.
-4. The `Transition` emitter in `src/nodes/show/codegen.ts`.
+4. The `Transition` emitter in `src/nodes/show/codegen.ts`: reuse the shared arm
+   through `transitionArmCpp` unless the style has a variant property.
 5. `TRANSITION_IDS`: next free id.
 6. `PROPERTY_META.transitionType` in the same order; an `isPropertyEnabled` row
    only for a variant property.

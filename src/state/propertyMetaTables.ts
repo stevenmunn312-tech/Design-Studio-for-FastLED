@@ -206,6 +206,7 @@ export const PROPERTY_META: Record<string, PropertyControl> = {
     'crossfade', 'wipe', 'dissolve', 'iris', 'clockwipe', 'push', 'checkerboard',
     'diagonal', 'fadeblack', 'fadewhite', 'blinds', 'ripple', 'spiral', 'curtain',
     'scanlines', 'zoom', 'dolly', 'flip', 'cube', 'door', 'tilt',
+    'cuberoll', 'splitflap', 'pageturn', 'tileflip', 'spinaway',
   ] },
   // Blend's modes, derived from the byte kernel so a mode cannot be offered
   // that the preview and sketch do not run (nodes with fewer override it).
