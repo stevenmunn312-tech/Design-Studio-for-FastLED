@@ -16,6 +16,9 @@ share link, migrating it where a shape has changed.
   Flip** flips square tiles in a wave, and **Spin Away** spins the old pattern off into
   the distance. Pick them on a Transition node, in a Transition Pool or on a show's
   timeline.
+- Eight Player Particles styles: **galaxy**, **starburst**, **wave**, **heart**, **atom**,
+  **bounce**, **lightning** and **cannons**. Random Style and the Performance Generator
+  pick from them too, and a show's particle events can use them.
 
 ### Fixed
 

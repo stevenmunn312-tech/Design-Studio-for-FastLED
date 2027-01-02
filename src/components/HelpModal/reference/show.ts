@@ -95,7 +95,7 @@ export const SHOW_REFERENCE: NodeReferenceMap = {
 
   PlayerParticles: {
     overview: [
-      'Player Particles configures the burst of sparks a Music Player or a Pattern Slideshow can throw over its patterns on the beat. It starts switched on: pick one of seventeen spark styles, set the colour and intensity, or let each burst choose a random style or colour.',
+      'Player Particles configures the burst of sparks a Music Player or a Pattern Slideshow can throw over its patterns on the beat. It starts switched on: pick one of twenty-five spark styles, set the colour and intensity, or let each burst choose a random style or colour.',
       'The bursts are independent of pattern changes: they follow the beat whether or not Beat Transitions is on. Under Frequency, Bursts in a Row sets how many beats in a row each throw a burst, and Rest sets the pause before the next run; a Rest of 0 bursts on every beat. Min energy skips beats while the track is quieter than its level, so sparks keep to the loud passages. Wire buttons, knobs or colours into its inputs to change the effect live.',
     ],
     inputs: {

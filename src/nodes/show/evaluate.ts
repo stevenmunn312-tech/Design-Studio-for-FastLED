@@ -935,10 +935,10 @@ export function getMusicPlayerControls(key: string): PlayerControls | null {
 // `render(groupId)` rasterises a pattern's subgraph to a frame.
 // ── Particle-burst overlay ────────────────────────────────────────────────────
 // A burst spawns PARTICLE_COUNT short-lived colored sparks that fade out, in one
-// of seventeen motion styles. The motion is a pure function of burst time + spark
-// index (deterministic), so the browser preview (showPreview re-exports this) and
-// the firmware (the switch in playerSketchGenerator / showGenerator) spawn the
-// same sparks. Keep the three switches in sync.
+// of the PARTICLE_STYLES motions. The motion is a pure function of burst time +
+// spark index (deterministic), so the browser preview (showPreview re-exports
+// this) and the firmware (PARTICLE_STYLE_SWITCH_CPP) spawn the same sparks. Keep
+// the two switches in sync.
 export const PARTICLE_LIFE_MS = 600
 export const PARTICLE_COUNT = 16
 const P_TAU = Math.PI * 2
@@ -1047,6 +1047,58 @@ export function renderParticleBurst(
       case 16: {  // vortex — spirals inward toward the centre, spinning faster as it collapses
         const a = r1 * P_TAU + (2 + f * 10) * ageSec, rad = (1 - f * 0.85) * maxR
         x = cx + Math.cos(a) * rad; y = cy + Math.sin(a) * rad
+        break
+      }
+      case 17: {  // galaxy — two curved arms turning as they open out
+        const a = (i % 2) * Math.PI + i * 0.16 + ageSec * 5
+        const rad = (0.3 + f * 0.7) * maxR * (i + 1) / PARTICLE_COUNT
+        x = cx - 0.5 + Math.cos(a) * rad; y = cy - 0.5 + Math.sin(a) * rad
+        bri = (1 - f) * (1 - 0.5 * i / PARTICLE_COUNT)
+        break
+      }
+      case 18: {  // starburst — eight even rays, each a lead spark and a follower
+        const a = (i % 8) * P_TAU / 8, rad = f * maxR * (i < 8 ? 1 : 0.6)
+        x = cx - 0.5 + Math.cos(a) * rad; y = cy - 0.5 + Math.sin(a) * rad
+        bri = (1 - f) * 1.25
+        break
+      }
+      case 19:  // wave — a line across the full width, rolling sideways
+        x = (i + 0.5) / PARTICLE_COUNT * W - 0.5
+        y = cy - 0.5 + Math.sin(i * 0.6 - ageSec * 10) * H * 0.35
+        break
+      case 20: {  // heart — an outline that swells once and settles
+        const a = (i + 0.5) / PARTICLE_COUNT * P_TAU
+        const k = (0.55 + 0.45 * Math.sin(f * Math.PI)) * maxR / 17
+        x = cx - 0.5 + 16 * Math.sin(a) ** 3 * k
+        y = cy - 0.5 - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a) + 2.5) * k
+        break
+      }
+      case 21: {  // atom — three tilted orbits, each with one electron and its tail
+        const lag = Math.floor(i / 3), tilt = (i % 3) * Math.PI / 3
+        const a = (i % 3) * P_TAU / 3 + ageSec * 11 - lag * 0.25
+        const ox = Math.cos(a) * maxR * 0.95, oy = Math.sin(a) * maxR * 0.35
+        x = cx - 0.5 + ox * Math.cos(tilt) - oy * Math.sin(tilt)
+        y = cy - 0.5 + ox * Math.sin(tilt) + oy * Math.cos(tilt)
+        bri = (1 - f) * (1 - lag * 0.15)
+        break
+      }
+      case 22: {  // bounce — balls dropping to the floor and bouncing lower each time
+        const lift = Math.abs(Math.cos(f * 7.85 + r2 * 0.8)) * (1 - 0.7 * f) * (0.6 + 0.4 * r3)
+        x = r1 * (W - 1)
+        y = (H - 1) * (1 - lift)
+        break
+      }
+      case 23: {  // lightning — one jagged bolt, top to bottom, that strikes twice
+        const strike = particlePrnd(burstTms * 0.001 + 9)
+        x = (0.25 + 0.5 * strike) * (W - 1) + (r1 - 0.5) * W * 0.3
+        y = (i + 0.5) / PARTICLE_COUNT * H - 0.5
+        bri = f < 0.2 ? 1 - f * 3 : f < 0.3 ? 0 : 1 - f
+        break
+      }
+      case 24: {  // cannons — arcs fired inward from both bottom corners
+        const reach = (0.3 + 0.5 * r1) * W * f
+        x = i % 2 ? W - 1 - reach : reach
+        y = H - 1 - (2 + 0.8 * r2) * H * f + 2.2 * H * f * f
         break
       }
       default:  // rise

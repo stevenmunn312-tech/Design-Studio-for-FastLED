@@ -468,24 +468,11 @@ export function transitionArmCpp(styleId: number, out: string, a: string, b: str
   ]
 }
 
-// Beat-triggered particle overlay as a self-contained function that adds sparks
-// onto the global `leds`. The 17-style switch mirrors renderParticleBurst in
-// graphEvaluator.ts (and the inline block in playerSketchGenerator.ts) — keep
-// the three in sync. Requires WIDTH/HEIGHT #defines, the `leds` buffer, and
-// PARTICLE_HASH_CPP.
-export const PARTICLE_OVERLAY_CPP = `#define PARTICLE_LIFE_MS   600
-#define PARTICLE_COUNT     16
-void particleOverlay(uint32_t burstStart, uint8_t burstStyle, uint8_t burstR, uint8_t burstG, uint8_t burstB, float burstIntensity, uint32_t posMs) {
-  if (!(burstIntensity > 0.01f && (float)(posMs - burstStart) < PARTICLE_LIFE_MS)) return;
-  float ageSec = (posMs - burstStart) / 1000.0f;
-  float f = (float)(posMs - burstStart) / PARTICLE_LIFE_MS;
-  CRGB base = CRGB(burstR, burstG, burstB);
-  float cx = WIDTH * 0.5f, cy = HEIGHT * 0.5f, maxR = min(WIDTH, HEIGHT) * 0.5f;
-  for (int i = 0; i < PARTICLE_COUNT; i++) {
-    float bp = burstStart * 0.001f + i * 7.13f;
-    float r1 = prnd(bp + 1.0f), r2 = prnd(bp + 2.0f), r3 = prnd(bp + 3.0f), r4 = prnd(bp + 4.0f);
-    float x, y, bri = 1.0f - f;
-    switch (burstStyle) {
+// One arm per PARTICLE_STYLES entry, mirroring renderParticleBurst in
+// src/nodes/show/evaluate.ts; keep the two in sync. Both firmware overlays use it:
+// `particleOverlay` below and the SD player's inline block. It sets x, y and bri
+// from burstStart, ageSec, f, cx, cy, maxR, i and r1-r4.
+export const PARTICLE_STYLE_SWITCH_CPP = `    switch (burstStyle) {
       case 1:  // rain
         x = r1 * WIDTH + (r4 - 0.5f) * 2.0f * ageSec;
         y = r2 * HEIGHT * 0.5f + (4.0f + r3 * 6.0f) * ageSec;
@@ -571,12 +558,81 @@ void particleOverlay(uint32_t burstStart, uint8_t burstStyle, uint8_t burstR, ui
         x = cx + cosf(a) * rad; y = cy + sinf(a) * rad;
         break;
       }
+      case 17: {  // galaxy — two curved arms turning as they open out
+        float a = (i % 2) * 3.14159265f + i * 0.16f + ageSec * 5.0f;
+        float rad = (0.3f + f * 0.7f) * maxR * (i + 1) / PARTICLE_COUNT;
+        x = cx - 0.5f + cosf(a) * rad; y = cy - 0.5f + sinf(a) * rad;
+        bri = (1.0f - f) * (1.0f - 0.5f * i / PARTICLE_COUNT);
+        break;
+      }
+      case 18: {  // starburst — eight even rays, each a lead spark and a follower
+        float a = (i % 8) * 0.78539816f, rad = f * maxR * (i < 8 ? 1.0f : 0.6f);
+        x = cx - 0.5f + cosf(a) * rad; y = cy - 0.5f + sinf(a) * rad;
+        bri = (1.0f - f) * 1.25f;
+        break;
+      }
+      case 19:  // wave — a line across the full width, rolling sideways
+        x = (i + 0.5f) / PARTICLE_COUNT * WIDTH - 0.5f;
+        y = cy - 0.5f + sinf(i * 0.6f - ageSec * 10.0f) * HEIGHT * 0.35f;
+        break;
+      case 20: {  // heart — an outline that swells once and settles
+        float a = (i + 0.5f) / PARTICLE_COUNT * 6.2831853f, s = sinf(a);
+        float k = (0.55f + 0.45f * sinf(f * 3.14159265f)) * maxR / 17.0f;
+        x = cx - 0.5f + 16.0f * s * s * s * k;
+        y = cy - 0.5f - (13.0f * cosf(a) - 5.0f * cosf(2.0f * a) - 2.0f * cosf(3.0f * a) - cosf(4.0f * a) + 2.5f) * k;
+        break;
+      }
+      case 21: {  // atom — three tilted orbits, each with one electron and its tail
+        int lag = i / 3;
+        float tilt = (i % 3) * 1.04719755f, a = (i % 3) * 2.0943951f + ageSec * 11.0f - lag * 0.25f;
+        float ox = cosf(a) * maxR * 0.95f, oy = sinf(a) * maxR * 0.35f;
+        x = cx - 0.5f + ox * cosf(tilt) - oy * sinf(tilt);
+        y = cy - 0.5f + ox * sinf(tilt) + oy * cosf(tilt);
+        bri = (1.0f - f) * (1.0f - lag * 0.15f);
+        break;
+      }
+      case 22: {  // bounce — balls dropping to the floor and bouncing lower each time
+        float lift = fabsf(cosf(f * 7.85f + r2 * 0.8f)) * (1.0f - 0.7f * f) * (0.6f + 0.4f * r3);
+        x = r1 * (WIDTH - 1);
+        y = (HEIGHT - 1) * (1.0f - lift);
+        break;
+      }
+      case 23: {  // lightning — one jagged bolt, top to bottom, that strikes twice
+        float strike = prnd(burstStart * 0.001f + 9.0f);
+        x = (0.25f + 0.5f * strike) * (WIDTH - 1) + (r1 - 0.5f) * WIDTH * 0.3f;
+        y = (i + 0.5f) / PARTICLE_COUNT * HEIGHT - 0.5f;
+        bri = f < 0.2f ? 1.0f - f * 3.0f : (f < 0.3f ? 0.0f : 1.0f - f);
+        break;
+      }
+      case 24: {  // cannons — arcs fired inward from both bottom corners
+        float reach = (0.3f + 0.5f * r1) * WIDTH * f;
+        x = i % 2 ? WIDTH - 1 - reach : reach;
+        y = HEIGHT - 1 - (2.0f + 0.8f * r2) * HEIGHT * f + 2.2f * HEIGHT * f * f;
+        break;
+      }
       default:  // rise
         x = r1 * WIDTH + (r3 - 0.5f) * 8.0f * ageSec;
         y = r2 * HEIGHT + (-(1.0f + r4 * 3.0f)) * ageSec + 3.0f * ageSec * ageSec;
         break;
     }
-    int xi = (int)lroundf(x), yi = (int)lroundf(y);
+`
+
+// Beat-triggered particle overlay as a self-contained function that adds sparks
+// onto the global `leds`. Requires WIDTH/HEIGHT #defines, the `leds` buffer, and
+// PARTICLE_HASH_CPP.
+export const PARTICLE_OVERLAY_CPP = `#define PARTICLE_LIFE_MS   600
+#define PARTICLE_COUNT     16
+void particleOverlay(uint32_t burstStart, uint8_t burstStyle, uint8_t burstR, uint8_t burstG, uint8_t burstB, float burstIntensity, uint32_t posMs) {
+  if (!(burstIntensity > 0.01f && (float)(posMs - burstStart) < PARTICLE_LIFE_MS)) return;
+  float ageSec = (posMs - burstStart) / 1000.0f;
+  float f = (float)(posMs - burstStart) / PARTICLE_LIFE_MS;
+  CRGB base = CRGB(burstR, burstG, burstB);
+  float cx = WIDTH * 0.5f, cy = HEIGHT * 0.5f, maxR = min(WIDTH, HEIGHT) * 0.5f;
+  for (int i = 0; i < PARTICLE_COUNT; i++) {
+    float bp = burstStart * 0.001f + i * 7.13f;
+    float r1 = prnd(bp + 1.0f), r2 = prnd(bp + 2.0f), r3 = prnd(bp + 3.0f), r4 = prnd(bp + 4.0f);
+    float x, y, bri = 1.0f - f;
+${PARTICLE_STYLE_SWITCH_CPP}    int xi = (int)lroundf(x), yi = (int)lroundf(y);
     if (xi < 0 || xi >= WIDTH || yi < 0 || yi >= HEIGHT) continue;
     CRGB s = base;
     s.nscale8((uint8_t)(constrain(burstIntensity * bri, 0.0f, 1.0f) * 255.0f));

@@ -1,3 +1,4 @@
+import { PARTICLE_STYLES } from '../particleStyles'
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../../audio/audioStore', () => ({
@@ -509,7 +510,7 @@ describe('renderShowFrame', () => {
       },
     } as unknown as Parameters<typeof renderShowFrame>[4]
 
-    for (let style = 0; style < 11; style++) {
+    for (let style = 0; style < PARTICLE_STYLES.length; style++) {
       const show: ShowFile = {
         version: 2, songTitle: 'P', durationMs: 2000, bpm: 120, patternSet: ['blk'],
         events: [

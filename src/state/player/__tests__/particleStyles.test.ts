@@ -8,8 +8,8 @@ import { playerParticlesWiredTo, playerParticleBurstCpp } from '../../../codegen
 // Style was a 0-16 slider although every style has a name. It is a named
 // select now; the name's position is the id the switches dispatch on.
 describe('Player Particles styles', () => {
-  it('offers the seventeen styles by name, defaulting to rise', () => {
-    expect(PARTICLE_STYLES).toHaveLength(17)
+  it('offers the twenty-five styles by name, defaulting to rise', () => {
+    expect(PARTICLE_STYLES).toHaveLength(25)
     expect(propertyMeta('PlayerParticles', 'style')).toEqual({ control: 'select', options: PARTICLE_STYLES })
     expect(libraryDefaults('PlayerParticles').style).toBe('rise')
   })
@@ -18,13 +18,13 @@ describe('Player Particles styles', () => {
     expect(particleStyleIndex('rise')).toBe(0)
     expect(particleStyleIndex('swirl')).toBe(4)
     expect(particleStyleIndex('vortex')).toBe(16)
+    expect(particleStyleIndex('cannons')).toBe(24)
     expect(particleStyleIndex('nope')).toBe(0)
     expect(particleStyleIndex(3)).toBe(0)
   })
 
-  // The preview, the SD player and the show sketch each name every arm; the
-  // list must agree with all three, or a select would draw one style and
-  // flash another.
+  // The preview and the firmware switch each name every arm; the list must
+  // agree with both, or a select would draw one style and flash another.
   it('lists the styles in the order the preview and firmware switches number them', () => {
     const arms = (path: string) => {
       const source = readFileSync(resolve(__dirname, path), 'utf8')
@@ -36,11 +36,10 @@ describe('Player Particles styles', () => {
     }
     for (const path of [
       '../../../nodes/show/evaluate.ts',
-      '../../../codegen/playerSketchGenerator.ts',
       '../../../codegen/helpers/transitionHelperCpp.ts',
     ]) {
       const { named, fallback } = arms(path)
-      expect(named.length, path).toBe(16)
+      expect(named.length, path).toBe(PARTICLE_STYLES.length - 1)
       for (const [id, name] of named) expect(PARTICLE_STYLES[id as number], `${path} case ${id}`).toBe(name)
       expect(fallback, path).toBe(PARTICLE_STYLES[0])
     }
@@ -55,6 +54,6 @@ describe('Player Particles styles', () => {
     const fx = playerParticlesWiredTo(nodes, edges, 'player')!
     expect(fx.style).toBe(8)
     expect(playerParticleBurstCpp(fx, {}).style).toBe('8')
-    expect(playerParticleBurstCpp({ ...fx, randomStyle: true }, {}).style).toBe('random8(17)')
+    expect(playerParticleBurstCpp({ ...fx, randomStyle: true }, {}).style).toBe('random8(25)')
   })
 })

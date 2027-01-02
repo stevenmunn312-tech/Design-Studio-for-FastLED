@@ -716,7 +716,7 @@ describe('playerSketchGenerator', () => {
       expect(sketch).toContain('if (burstVolleyLeft > 0) { burstVolleyLeft--; burstDue = true; }')
       expect(sketch).toContain('if (burstDue) {')
       expect(sketch).toContain('burstIntensity = 0.720f;')
-      expect(sketch).toContain('burstStyle = random8(17);')
+      expect(sketch).toContain('burstStyle = random8(25);')
       expect(sketch).toContain('burstColor = CRGB(51, 102, 204);')
       expect(sketch).toContain('CRGB base = burstColor;')
     })

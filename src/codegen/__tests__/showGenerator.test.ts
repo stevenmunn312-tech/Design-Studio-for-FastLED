@@ -822,7 +822,7 @@ describe('showGenerator', () => {
     expect(cpp).not.toContain('switch (burstStyle)')
     expect(cpp).toContain('// fireworks')
     expect(cpp).not.toContain('// rain')
-    expect(cpp).not.toContain('random8(17)')
+    expect(cpp).not.toContain('random8(25)')
     expect(cpp).not.toContain('beatEdge')
     expect(cpp).toContain('void updateAudio()')
 
@@ -831,7 +831,7 @@ describe('showGenerator', () => {
       ? node('pfx', 'PlayerParticles', { enabled: true, randomStyle: true, randomColor: true })
       : n), wire, groups)
     expect(random).toContain('switch (burstStyle)')
-    expect(random).toContain('burstStyle = random8(17);')
+    expect(random).toContain('burstStyle = random8(25);')
     expect(random).toContain('burstColor = CHSV(random8(), 255, 255);')
     expect(random).not.toContain('_audioBass + _audioMids')
 
@@ -874,7 +874,7 @@ describe('showGenerator', () => {
     expect(cpp).toContain('  if (burstStart != 0) burstIntensity = constrain(n_knob_value, 0.0f, 1.0f);')
     // Colour and style roll when a burst starts.
     expect(cpp).toContain('burstColor = n_gold_color;')
-    expect(cpp).toContain('burstStyle = ((n_roll_button_1) ? random8(17) : 3);')
+    expect(cpp).toContain('burstStyle = ((n_roll_button_1) ? random8(25) : 3);')
     expect(cpp).toContain('switch (burstStyle)')
   })
 

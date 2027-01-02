@@ -52,8 +52,9 @@ control passes, pattern shows and audio levels. Behaviour and rationale are in
     drawn sparks, Intensity is read while drawing, colour and style are rolled
     at burst start. The rest bake.
   - Style is stored by name. `src/state/player/particleStyles.ts` is the one list;
-    a name's position is the id that `renderParticleBurst`, both firmware
-    `particleOverlay` switches and a show's PARTICLE_BURST dispatch on, so it is
+    a name's position is the id that `renderParticleBurst`, the
+    firmware's `PARTICLE_STYLE_SWITCH_CPP` (shared by the show sketch and the SD
+    player) and a show's PARTICLE_BURST dispatch on, so it is
     append-only (`particleStyles.test.ts`).
   - Every port that `LIVE_PLAYER_SHOW_PROPERTIES`
     (`src/state/player/runtimeControlScope.ts`) calls live must be read by the
