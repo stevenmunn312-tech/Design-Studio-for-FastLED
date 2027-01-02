@@ -11,6 +11,9 @@ share link, migrating it where a shape has changed.
 
 ### Fixed
 
+- **Add control…** dropped on Player Controls' Volume or Brightness makes a slider that
+  starts at full. It made a button, which Checks then refused. Dropped on Pattern
+  Selection it now says to use Previous Pattern and Next Pattern.
 - **Upload** says **Preparing…** as soon as it is clicked. It showed
   nothing until a large project's sketch had been generated.
 

@@ -77,6 +77,27 @@ describe('touchControlPlan', () => {
     expect(action.ok && action.spec.type).toBe('Button')
   })
 
+  it('gives a Player Controls level a Slider that starts at full, not a Button', () => {
+    // Volume and Brightness arrive among the node's actions, but they hold a
+    // value. No property stands behind them, so the start comes from the
+    // control: at 0 the wire would mute the song or darken the LEDs.
+    for (const [port, label] of [['volume', 'Volume'], ['brightness', 'Brightness']]) {
+      const plan = touchControlPlan('ControlMap', port, {})
+      expect(plan.ok && plan.spec).toMatchObject({
+        type: 'Slider', label, properties: { min: 0, max: 1, step: 0.01, initial: 1 },
+      })
+    }
+    const press = touchControlPlan('ControlMap', 'volumeUp', {})
+    expect(press.ok && press.spec.type).toBe('Button')
+  })
+
+  it('refuses Pattern Selection, which counts an encoder rather than holding a level', () => {
+    const plan = touchControlPlan('ControlMap', 'patternSelect', {})
+    expect(plan.ok).toBe(false)
+    if (plan.ok) return
+    expect(plan.refusal.message).toMatch(/Previous Pattern and Next Pattern/)
+  })
+
   it('refuses a second control rather than inventing a precedence', () => {
     const plan = touchControlPlan('GeometryField', 'density', { formulaType: 'goldenTiling' }, true)
     expect(plan.ok).toBe(false)

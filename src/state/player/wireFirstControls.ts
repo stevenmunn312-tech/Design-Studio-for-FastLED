@@ -123,6 +123,18 @@ export function touchControlPlan(
     }
   }
 
+  // It follows an encoder's running count, so a control that holds a level
+  // would sit still and a press would move it nowhere.
+  if (input.kind === 'action' && input.id === 'patternSelect') {
+    return {
+      ok: false,
+      refusal: {
+        code: 'unsupported-type',
+        message: `${label} follows the turns of an encoder. Put controls on Previous Pattern and Next Pattern instead.`,
+      },
+    }
+  }
+
   const spec = specFor(input, nodeType, label, properties)
   if (!spec) {
     return {
@@ -242,7 +254,9 @@ function specFor(
 ): TouchControlSpec | null {
   // An action is a press, not a value it can hold — a momentary Button, never
   // a latch. A Toggle here would keep saying "pressed" after the finger left.
-  if (input.kind === 'action') {
+  // Player Controls lists its levels (Volume, Brightness) among its actions,
+  // so the type decides: a number is held, and takes a Slider below.
+  if (input.kind === 'action' && input.dataType === 'bool') {
     return { type: 'Button', label, properties: defaultDisplayWidgetProperties('Button') }
   }
   if (input.dataType === 'bool') {
@@ -262,7 +276,10 @@ function specFor(
   // A number with no declared range is still controllable, but the control has
   // to guess at it; 0–1 is what an undeclared slider means everywhere else.
   const adopted = adoptedControlProperties('Slider', nodeType, input, properties)
-  const range = adopted?.properties ?? { min: 0, max: 1, step: 0.01 }
+  // A level with no property behind it has no value to start from either. It
+  // starts at full, as the player does, since 0 would mute or darken the show.
+  const range = adopted?.properties
+    ?? { min: 0, max: 1, step: 0.01, ...(input.kind === 'action' ? { initial: 1 } : {}) }
   return {
     type: 'Slider',
     label,

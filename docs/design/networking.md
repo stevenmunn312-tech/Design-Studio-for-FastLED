@@ -343,8 +343,10 @@ drawn from the design, while a build starts a control wired to a property at tha
 ### Wiring a control into existence
 
 Dragging Add control... onto a property row uses the touch derivation: `touchControlPlan` picks a
-Slider for a ranged number, a Toggle for a switch, a momentary Button for an action and a Colour
-Picker for a colour, or refuses with the same sentences. `connectWireFirstControl` in
+Slider for a number, a Toggle for a switch, a momentary Button for an action and a Colour
+Picker for a colour, or refuses with the same sentences. Player Controls' Volume and Brightness have
+no property behind them, so their Slider starts at full; Pattern Selection follows an encoder and is
+refused. `connectWireFirstControl` in
 `graphStore.ts` hands a Touch node to `connectTouchControl` and a Web Remote to
 `connectWebRemoteControl`, which adds the control, exposes the socket and draws the edge in one
 `set`, then starts the control at the property's current value (a Toggle keeps it as a boolean

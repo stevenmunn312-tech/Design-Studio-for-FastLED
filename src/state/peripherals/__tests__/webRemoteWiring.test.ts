@@ -16,6 +16,7 @@ import {
   snapshotWebRemotes, writeWebRemoteControl,
 } from '../webRemoteRuntime'
 import { TOUCH_CONTROL_ADD_HANDLE } from '../../displays/displayRegistry'
+import { findUnusablePlayerControlWarnings } from '../../../utils/validateGraph'
 
 /*
  * Creating a Web Remote control by wiring it: the Touch node's wire-first
@@ -80,6 +81,18 @@ describe('Web Remote wire-first controls', () => {
     // Kept as the control's own start, which the firmware, the page and a
     // board link read: the preview's value alone left a board starting at 1.
     expect(control.properties.initial).toBe(12)
+  })
+
+  it('puts a slider on Player Controls Volume, starting at full, that the checks accept', () => {
+    const nodes = [node('remote', 'WebRemoteInput'), node('pc', 'ControlMap'), node('player', 'PatternMaster')]
+    const edges = [{ id: 'c', source: 'pc', sourceHandle: 'controls', target: 'player', targetHandle: 'controls' }]
+    useGraphStore.getState().loadGraph(nodes, edges as never, { nodes, edges, displayDocuments: {} } as never)
+    expect(connectWireFirstControl('remote', 'pc', 'volume').ok).toBe(true)
+    const [control] = controls()
+    expect(control).toMatchObject({ type: 'Slider', label: 'Volume', properties: { min: 0, max: 1, initial: 1 } })
+    expect(readWebRemoteControl('remote', control.id, webRemoteStartState(control))).toBe(1)
+    const state = useGraphStore.getState()
+    expect(findUnusablePlayerControlWarnings(state.nodes, state.edges)).toEqual([])
   })
 
   it('gives a phone slider on a log property the same log travel, in seconds', () => {
