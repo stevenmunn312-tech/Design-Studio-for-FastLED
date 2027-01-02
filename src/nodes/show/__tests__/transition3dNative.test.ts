@@ -64,14 +64,16 @@ void dump() {
   for (int i = 0; i < NUM_LEDS; i++) printf("%d %d %d ", buf_tr[i].r, buf_tr[i].g, buf_tr[i].b);
   printf("\\n");
 }
+// A pixel the arm skips keeps this, which no frame here contains.
+void poison() { for (int i = 0; i < NUM_LEDS; i++) buf_tr[i] = CRGB(255, 255, 255); }
 void run() {
   for (int y = 0; y < HEIGHT; y++) for (int x = 0; x < WIDTH; x++) {
     buf_a[y*WIDTH+x] = CRGB(120 + 2*x, 20, 60 + 3*y);
     buf_b[y*WIDTH+x] = CRGB(20, 120 + 2*x, 60 + 3*y);
   }
   for (int id = ${IDS[0]}; id <= ${IDS[IDS.length - 1]}; id++) for (float t : { ${TIMES.map((t) => `${t.toFixed(2)}f`).join(', ')} }) {
-    compositeTransition(id, buf_tr, buf_a, buf_b, t); dump();
-    nodeTransition(id, t); dump();
+    poison(); compositeTransition(id, buf_tr, buf_a, buf_b, t); dump();
+    poison(); nodeTransition(id, t); dump();
   }
 }
 }

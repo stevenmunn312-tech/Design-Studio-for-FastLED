@@ -94,6 +94,13 @@ function guarded(before: string): boolean {
  */
 const REVIEWED_WHOLE_WRITES: Record<string, string> = {
   'Transition:door': 'a pixel neither panel covers falls back to B through `_dn`',
+  // These write through the shared arm's `out` pointer. transition3dNative.test.ts
+  // runs them over a poisoned buffer, so a pixel left unwritten fails there.
+  'Transition:cuberoll': 'black first, then a face',
+  'Transition:splitflap': 'the leaf, or whichever half lies under it',
+  'Transition:pageturn': 'the leaf, or whichever half lies under it',
+  'Transition:tileflip': 'the tile, or black beside it',
+  'Transition:spinaway': 'A, or B wherever A is not',
 }
 
 interface Case { label: string; cpp: string; name: string; key: string; type: string }
