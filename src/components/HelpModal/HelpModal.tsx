@@ -718,7 +718,7 @@ function UploadTab() {
           <div className={styles.step}>
             <div className={styles.stepNum}>4</div>
             <div className={styles.stepText}>
-              Click <strong>Upload</strong>. Status moves from <em>Compiling…</em> to <em>Uploading NN%</em> to <em>✓ Done</em>. Read the embedded <strong>Output</strong> log below the actions, or switch it to <strong>Serial</strong>; use <strong>Re-upload last firmware</strong> to repeat the current project&apos;s last successful upload without regenerating it.
+              Click <strong>Upload</strong>. Status moves from <em>Preparing…</em> to <em>Compiling…</em> to <em>Uploading NN%</em> to <em>✓ Done</em>. Read the embedded <strong>Output</strong> log below the actions, or switch it to <strong>Serial</strong>; use <strong>Re-upload last firmware</strong> to repeat the current project&apos;s last successful upload without regenerating it.
             </div>
           </div>
         </div>

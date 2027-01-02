@@ -181,6 +181,38 @@ describe('MatrixOutputDeployPopup', () => {
     vi.mocked(findFirmwareRamBudgetIssue).mockReturnValue(null)
   })
 
+  it('says it is preparing before the sketch is generated, and takes one click', async () => {
+    useGraphStore.setState({
+      nodes: [...useGraphStore.getState().nodes, {
+        id: 'sc', type: 'studioNode', position: { x: 0, y: 0 },
+        data: { label: 'Solid Color', nodeType: 'SolidColor', category: 'pattern', properties: {}, inputs: [], outputs: [] },
+      }] as never[],
+      edges: [{ id: 'e', source: 'sc', target: 'matrix', sourceHandle: 'frame', targetHandle: 'frame' }] as never[],
+    })
+    useUploadStore.setState({
+      helper: { ok: true, engine: 'fbuild', fbuild: true, arduinoCli: false },
+      selectedPort: 'COM4',
+      ports: [{ address: 'COM4', label: 'COM4', protocol: 'serial', boards: [] }],
+      status: { phase: 'error', message: 'Error — see output' },
+    })
+    const view = render(<MatrixOutputDeployPopup />)
+    const upload = view.getByRole('button', { name: '↑ Upload' }) as HTMLButtonElement
+    await waitFor(() => expect(upload.disabled, upload.title).toBe(false))
+    expect(view.getByRole('alert').textContent).toBe('Error — see output')
+    vi.mocked(generateCpp).mockClear()
+
+    fireEvent.click(upload)
+    expect(upload.textContent).toBe('Preparing…')
+    expect(upload.disabled).toBe(true)
+    expect(view.queryByRole('alert')).toBeNull()
+    expect(generateCpp).not.toHaveBeenCalled()
+    fireEvent.click(upload)
+
+    await waitFor(() => expect(useUploadStore.getState().runUpload).toHaveBeenCalledWith('// sketch', undefined))
+    await waitFor(() => expect(upload.textContent).toBe('↑ Upload'))
+    expect(useUploadStore.getState().runUpload).toHaveBeenCalledTimes(1)
+  })
+
   it.each([false, true])('waits for the banner decision, including an open pattern (%s)', (openPattern) => {
     clearPatternContentTrustForTests()
     useGraphStore.setState({

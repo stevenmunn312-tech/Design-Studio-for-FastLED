@@ -16,6 +16,7 @@ export default function CodeViewPopup({
   uploadDisabled,
   uploadTitle,
   busy,
+  preparing,
   downloadBlocked,
 }: {
   code: string | null
@@ -23,6 +24,8 @@ export default function CodeViewPopup({
   uploadDisabled?: boolean
   uploadTitle?: string
   busy?: boolean
+  /** Upload was clicked and its sketch is still being generated. */
+  preparing?: boolean
   /** Why the sketch cannot be exported; Download is disabled while set. */
   downloadBlocked?: string
 }) {
@@ -64,7 +67,7 @@ export default function CodeViewPopup({
                 disabled={uploadDisabled}
                 title={uploadTitle ?? 'Compile & upload this sketch to the board'}
               >
-                {busy ? 'Uploading…' : '↑ Upload'}
+                {preparing ? 'Preparing…' : busy ? 'Uploading…' : '↑ Upload'}
               </button>
             )}
             <button className={styles.consoleCopyBtn} onClick={() => { if (code) exportIno(code) }} disabled={!code || !!downloadBlocked} title={downloadBlocked ?? 'Download the generated .ino sketch'}>

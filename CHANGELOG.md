@@ -9,6 +9,11 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Upload** says **Preparing…** as soon as it is clicked. It showed
+  nothing until a large project's sketch had been generated.
+
 ### Changed
 
 - Home Assistant, ESP-NOW Input, designed Web Remote pages, wireless updates and Export

@@ -65,6 +65,15 @@ import ReadinessLayers from './ReadinessLayers'
 
 type ReadinessState = 'ready' | 'checking' | 'missing'
 
+/** Resolves once the current state has painted. A hidden page paints no
+ *  frames, so a timer stands in rather than leave an upload waiting. */
+function painted(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, 0))
+    setTimeout(resolve, 250)
+  })
+}
+
 const CAPACITY_LEVEL_CLASS = {
   ok: 'capacityOk', warn: 'capacityWarn', error: 'capacityError', pending: 'capacityPending',
 } as const
@@ -332,9 +341,12 @@ export default function MatrixOutputDeployPopup({
   const checkingCapacity = capacityStatus === 'checking'
   const checkElapsed = useElapsedSeconds(capacityCheckStartedAt, checkingCapacity)
   const runElapsed = useElapsedSeconds(runStartedAt, busy)
+  // Upload was clicked and its sketch is still being generated: seconds for a
+  // large project, before the run itself starts and `busy` takes over.
+  const [preparing, setPreparing] = useState(false)
   // A capacity check holds the helper's build for minutes, so everything that
   // flashes the board or opens its port waits for it, or for its Cancel.
-  const flashLocked = busy || checkingCapacity
+  const flashLocked = busy || preparing || checkingCapacity
   const capacityCheckLabel = capacityStatus === 'checking' ? `Checking · ${formatElapsed(checkElapsed)}`
     : capacityStatus === 'measured' ? 'Recheck'
     : 'Check capacity'
@@ -624,42 +636,58 @@ export default function MatrixOutputDeployPopup({
     ? 'The studio will pause and ask you to move the card to a reader, write the files, then ask for it back before flashing.'
     : 'Songs go to the card over serial — reliable everywhere, but minutes per song.'
 
+  /** Runs an upload's own preparation with the button already saying so:
+   *  generating a sketch blocks the page, so the label has to paint first. */
+  async function prepareUpload<T>(prepare: () => T | Promise<T>): Promise<T> {
+    setPreparing(true)
+    try {
+      await painted()
+      return await prepare()
+    } finally {
+      setPreparing(false)
+    }
+  }
+
   function handleShowUpload() {
     if (trustHolds) return
     void (async () => {
-      // A drifted show plays the wrong patterns in time with the music, which
-      // looks like a broken feature rather than a file that needs rebuilding.
-      const stale = showPackagingIssues(nodes, edges, entries, getGroupRegistry())
-      if (stale.length > 0) {
-        useUiStore.getState().setStatus(stale[0].message, 'error')
-        return
-      }
-      if (customAssets.pending || customAssets.errors.length > 0) return
-      // A Music Player with no song of its own gets the demo track the
-      // preview played, so the flashed board is not silent.
-      let demoTrack: Blob | undefined
-      if (musicPlayerUsesDemoTrack(nodes, edges, entries)) {
-        try {
-          demoTrack = await fetchDemoTrack()
-        } catch (error) {
-          useUiStore.getState().setStatus(error instanceof Error ? error.message : String(error), 'error')
-          return
-        }
-      }
-      const wait = thumbnailsReady()
-      if (wait) await wait
-      const payload = buildShowPayload(nodes, edges, entries, getGroupRegistry(), {
-        demoTrack,
-        fqbn: selectedFqbn,
-        psramAllowed: psramSupported,
-        fqbnOpt: usePsram ? psramChoice?.opt : undefined,
-        projectName,
-        displayDocuments: customAssets.documents,
-        customDisplayAssets: customAssets.assets,
-        phonePageArt: customAssets.phoneArt,
-      })
+      const payload = await prepareUpload(prepareShowPayload)
       if (payload) await offerValidationAfter('sd-show', runShowUpload(payload))
     })()
+  }
+
+  async function prepareShowPayload() {
+    // A drifted show plays the wrong patterns in time with the music, which
+    // looks like a broken feature rather than a file that needs rebuilding.
+    const stale = showPackagingIssues(nodes, edges, entries, getGroupRegistry())
+    if (stale.length > 0) {
+      useUiStore.getState().setStatus(stale[0].message, 'error')
+      return null
+    }
+    if (customAssets.pending || customAssets.errors.length > 0) return null
+    // A Music Player with no song of its own gets the demo track the
+    // preview played, so the flashed board is not silent.
+    let demoTrack: Blob | undefined
+    if (musicPlayerUsesDemoTrack(nodes, edges, entries)) {
+      try {
+        demoTrack = await fetchDemoTrack()
+      } catch (error) {
+        useUiStore.getState().setStatus(error instanceof Error ? error.message : String(error), 'error')
+        return null
+      }
+    }
+    const wait = thumbnailsReady()
+    if (wait) await wait
+    return buildShowPayload(nodes, edges, entries, getGroupRegistry(), {
+      demoTrack,
+      fqbn: selectedFqbn,
+      psramAllowed: psramSupported,
+      fqbnOpt: usePsram ? psramChoice?.opt : undefined,
+      projectName,
+      displayDocuments: customAssets.documents,
+      customDisplayAssets: customAssets.assets,
+      phonePageArt: customAssets.phoneArt,
+    })
   }
 
   // No "upload anyway?" confirm here: the trust decision is made once, on the
@@ -673,9 +701,11 @@ export default function MatrixOutputDeployPopup({
       // in a local development session. Upload must always compile what the
       // current generator says now; only "Re-upload last firmware" intentionally
       // sends an older cached source unchanged.
-      const wait = thumbnailsReady()
-      if (wait) await wait
-      const uploadCode = generateCurrentCode()
+      const uploadCode = await prepareUpload(async () => {
+        const wait = thumbnailsReady()
+        if (wait) await wait
+        return generateCurrentCode()
+      })
       if (!uploadCode) return
       await offerValidationAfter(suggestedAction, runUpload(uploadCode, usePsram ? psramChoice?.opt : undefined))
     })()
@@ -719,7 +749,8 @@ export default function MatrixOutputDeployPopup({
   }
 
   const phaseClass =
-    status.phase === 'error' ? styles.stError
+    preparing ? styles.stBusy
+    : status.phase === 'error' ? styles.stError
     : status.phase === 'done' ? styles.stDone
     : status.phase === 'idle' ? ''
     : styles.stBusy
@@ -739,7 +770,7 @@ export default function MatrixOutputDeployPopup({
   // beside the button it explains (see utils/uploadBlockReason.ts).
   const blockReason = uploadDisabled && !checkingCapacity
     ? uploadBlockReason({
-      busy,
+      busy: busy || preparing,
       hasBuildOutput,
       isShowUpload,
       showHasContent: readySongs > 0 || hasMusicPlayer,
@@ -762,6 +793,7 @@ export default function MatrixOutputDeployPopup({
 
   const uploadTitle =
     busy ? status.message
+    : preparing ? 'Generating the sketch'
     : checkingCapacity ? 'A capacity check is running. Cancel it, or wait for it to finish.'
     : isShowUpload
       ? readySongs === 0 && !hasMusicPlayer
@@ -785,13 +817,14 @@ export default function MatrixOutputDeployPopup({
   // A failure stays until the next run, so the button goes back to naming what
   // it does (pressing it is the retry) and the line beneath says what failed.
   const uploadLabel =
-    checkingCapacity && !busy ? `Checking capacity · ${formatElapsed(checkElapsed)}`
+    preparing ? 'Preparing…'
+    : checkingCapacity && !busy ? `Checking capacity · ${formatElapsed(checkElapsed)}`
     : status.phase === 'idle' || (status.phase === 'error' && !busy)
       ? (isShowUpload ? (hasMusicPlayer ? '♪ Flash Music Player' : `♪ Upload show (${readySongs})`) : '↑ Upload')
     : status.phase === 'done' ? '✓ Done'
     : busy && status.phase !== 'cancelled' ? `${status.message} · ${formatElapsed(runElapsed)}`
     : status.message
-  const runFailure = status.phase === 'error' && !busy ? status : null
+  const runFailure = status.phase === 'error' && !busy && !preparing ? status : null
   // Said where the wait is happening; Help and the board popup say it too, but
   // nobody is reading those four minutes into a first build.
   const slowBuildNote = busy && status.phase !== 'uploading' && runElapsed >= 30
@@ -1263,6 +1296,7 @@ export default function MatrixOutputDeployPopup({
             : blockingErrors.length > 0 ? blockingErrors.join('\n') : undefined}
           uploadTitle={
             busy ? status.message
+            : preparing ? 'Generating the sketch'
             : checkingCapacity ? 'A capacity check is running. Cancel it, or wait for it to finish.'
             : !hasBuildOutput ? 'Connect a pattern to the LED output to enable upload'
             : blockingErrors.length > 0 ? blockingErrors.join('\n')
@@ -1270,6 +1304,7 @@ export default function MatrixOutputDeployPopup({
             : 'Compile & upload to the board'
           }
           busy={busy}
+          preparing={preparing}
         />
       )}
       {validationAction && (
