@@ -1,7 +1,7 @@
 # Todo
 
-Active steps only. 1.3.0 is released on GitHub (2027-01-02), and the
-Microsoft Store has 1.2.0. Every code finding of the two 2026-12-05 app review passes
+Active steps only. 1.3.0 is released on GitHub and the Microsoft Store
+(2027-01-02). Every code finding of the two 2026-12-05 app review passes
 is done and recorded in the [changelog](CHANGELOG.md) and Git history; what is
 left of them needs a real machine or a later dependency release. Tick each step
 when its outcome is recorded where it belongs, and empty this file when they are
@@ -80,9 +80,7 @@ checks find go in. It ships without signed macOS packages, as 1.2.0 did. In orde
   and its notes are written.
 - [x] Short board test of the Store package in a new standard account.
 - [x] Publish the release on GitHub (2027-01-02) and record it in the versioning table.
-- [ ] Submit the MSIX from the release run
-  ([53185284658](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/actions/runs/53185284658),
-  kept 30 days) to the Store.
+- [x] The Store serves 1.3.0 (2027-01-02), and the website offers it.
 
 ## Release after 1.3.0
 

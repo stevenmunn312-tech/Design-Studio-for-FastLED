@@ -1,7 +1,7 @@
 # Documentation index
 
 This checkout documents `main`, the only development line. The current release
-is `v1.3.0` (2027-01-02), on GitHub; the Microsoft Store still has `v1.2.0`. See
+is `v1.3.0` (2027-01-02), on GitHub and the Microsoft Store; see
 [versioning and releases](release/versioning-and-releases.md). The
 [README](../README.md) introduces the product and
 [CONTRIBUTING](../CONTRIBUTING.md) explains how to contribute.
