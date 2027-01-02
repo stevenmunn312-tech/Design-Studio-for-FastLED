@@ -68,9 +68,9 @@ Limit 1,500 characters.
 ```text
 Version 1.3.0 adds new ways to control your LEDs and fixes about 300 faults.
 - Design your own phone page for the Web Remote, with live readings, dials and up to 32 controls.
-- Home Assistant (experimental): an ESP32 appears as a light, and its effects can be your show's patterns.
-- Wireless updates (experimental): upload to an ESP32 or ESP8266 over your own Wi-Fi after the first USB upload.
-- Export a design as a PlatformIO project (experimental).
+- Home Assistant: an ESP32 appears as a light, and its effects can be your show's patterns.
+- Wireless updates: upload to an ESP32 or ESP8266 over your own Wi-Fi after the first USB upload.
+- Export a design as a PlatformIO project.
 - Auto Change holds a show on one pattern until you change it. Pattern Set Switch swaps between two collections.
 - Five starters for touch screen, IR remote, phone and ESP-NOW control.
 - The Build Diagram wires APA102, SK9822 and HD107 strips. SK6822 and APA106 LEDs are new.

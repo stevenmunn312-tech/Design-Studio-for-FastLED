@@ -9,6 +9,11 @@ share link, migrating it where a shape has changed.
 
 ## [Unreleased]
 
+### Changed
+
+- Home Assistant, ESP-NOW Input, designed Web Remote pages, wireless updates and Export
+  PlatformIO are no longer labelled experimental: each has run on hardware.
+
 ## [1.3.0] - 2027-01-02
 
 1.3.0 adds control from a phone page, Home Assistant and a touch screen, wireless

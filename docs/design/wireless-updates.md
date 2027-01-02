@@ -1,7 +1,7 @@
 # Wireless updates (OTA) for ESP32 and ESP8266
 
-Status: implemented, experimental. No bench row yet (see the
-[support matrix](../release/beta-support-matrix.md)).
+Status: implemented and confirmed on hardware (see the
+[support matrix](../release/beta-support-matrix.md#network-and-export-features-confirmed-on-hardware)).
 
 A board that is already mounted in a ceiling or a sealed box can take a new sketch over the
 network. The first upload still goes over USB: it installs the listener and, on an ESP32, a flash

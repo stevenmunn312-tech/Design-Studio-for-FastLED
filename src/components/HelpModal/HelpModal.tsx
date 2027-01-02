@@ -644,7 +644,7 @@ function UploadTab() {
           </div>
           <div className={styles.choiceCard}>
             <strong>Upload without a cable</strong>
-            <span>An ESP32 or ESP8266 can take new sketches over your own network (experimental). Turn on <strong>Wireless updates</strong> in the Board&apos;s Network settings, upload once over USB, then choose <strong>Over the network</strong> as the port.</span>
+            <span>An ESP32 or ESP8266 can take new sketches over your own network. Turn on <strong>Wireless updates</strong> in the Board&apos;s Network settings, upload once over USB, then choose <strong>Over the network</strong> as the port.</span>
           </div>
           <div className={styles.choiceCard}>
             <strong>Iterate without recompiling</strong>
@@ -744,7 +744,7 @@ function UploadTab() {
           On the <strong>Upload</strong> tab, click <strong>View Code</strong> to inspect the exact sketch that would be uploaded, or <strong>Export .ino</strong> to download it. Open it in the Arduino IDE or compile with <code>arduino-cli compile --fqbn &lt;board&gt; sketch.ino</code>.
         </div>
         <div className={styles.text}>
-          <strong>Export PlatformIO</strong> (experimental) downloads a ZIP holding a PlatformIO project for the selected board: <code>platformio.ini</code>, the sketch under <code>src/</code>, and each library pinned to the release the sketch was generated against. Unzip it and run <code>pio run</code> in the folder. It needs no build tools here. ESP32 boards use the same Arduino core this app builds with, which needs PlatformIO Core 6.2.0 or newer. Some boards have no PlatformIO project yet, the Raspberry Pi Pico family among them: there the button is off and says why, and <strong>Export .ino</strong> still works. The app does not read the project back, so change the design here and export again.
+          <strong>Export PlatformIO</strong> downloads a ZIP holding a PlatformIO project for the selected board: <code>platformio.ini</code>, the sketch under <code>src/</code>, and each library pinned to the release the sketch was generated against. Unzip it and run <code>pio run</code> in the folder. It needs no build tools here. ESP32 boards use the same Arduino core this app builds with, which needs PlatformIO Core 6.2.0 or newer. Some boards have no PlatformIO project yet, the Raspberry Pi Pico family among them: there the button is off and says why, and <strong>Export .ino</strong> still works. The app does not read the project back, so change the design here and export again.
         </div>
         <div className={styles.text}>
           The generated firmware targets FastLED and does not need Studio or the build tools at runtime. Compatibility still depends on the selected board, chipset, libraries, pins, memory, and any node-specific hardware support; check the Checks drawer and the beta support matrix rather than assuming every combination is validated.

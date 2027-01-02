@@ -1,7 +1,9 @@
 # Networking: Wi-Fi identity, wired Ethernet, DMX / Art-Net input and Web Remote
 
-Status: implemented, experimental. Art-Net, sACN, the DMX512 receiver, the Web Remote and wired
-Ethernet compile; the hardware rows are open (see the [support matrix](../release/beta-support-matrix.md)
+Status: implemented. The Web Remote, Home Assistant and ESP-NOW Input are
+[confirmed on hardware](../release/beta-support-matrix.md#network-and-export-features-confirmed-on-hardware);
+live items on a designed page are still experimental. Art-Net, sACN, the DMX512 receiver and wired
+Ethernet are experimental: they compile, and the hardware rows are open (see the [support matrix](../release/beta-support-matrix.md)
 and the [bench backlog, HW-13](../plans/bench-backlog.md#firmware-and-show-matrix)). The network
 half of DMX is benched with the [network DMX bench](../development/testing/dmx-network-bench.md).
 NTP time is in the [RTC clock note](rtc-clock-and-schedule.md). Boards talking to each other are in
@@ -465,7 +467,9 @@ channel back to every phone, and the poll already shows the board's state.
 
 ## ESP-NOW Input
 
-Status: implemented, experimental. Asked for in
+Status: implemented and
+[confirmed on hardware](../release/beta-support-matrix.md#network-and-export-features-confirmed-on-hardware).
+Asked for in
 [issue 210](https://github.com/stevenmunn312-tech/Design-Studio-for-FastLED/issues/210).
 
 `EspNowInput` reads one number that a sketch the user wrote broadcasts. It needs the radio but no
@@ -489,7 +493,8 @@ graph, by the show and player.
 
 ## Home Assistant
 
-Status: implemented, experimental.
+Status: implemented and
+[confirmed on hardware](../release/beta-support-matrix.md#network-and-export-features-confirmed-on-hardware).
 
 `HomeAssistantInput` makes the board a light in Home Assistant over MQTT: power, brightness and an
 effect list, which is either names the user types or the patterns of a show. Home Assistant adds it

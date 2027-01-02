@@ -956,7 +956,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
     overview: [
       'ESP-NOW Input receives one number that another ESP board broadcasts, with no router and no password. Use it when a sketch you wrote already measures something, such as a room’s light level, and every Design Studio board in range should follow it.',
       'The node only listens, and only to numbers from 0 to 1. Divide your own reading before you send it: a level from 0 to 255 is sent as level / 255.',
-      'This node is experimental. Nothing checks who is sending, so anyone in radio range who knows the packet can send a value too. Do not use it for anything that must be safe or private.',
+      'Nothing checks who is sending, so anyone in radio range who knows the packet can send a value too. Do not use it for anything that must be safe or private.',
       'It needs an ESP32 with a radio (classic, S2, S3, C3 or C6) or an ESP8266, and it cannot share a board with a board link between two boards of one project.',
     ],
     steps: [
@@ -994,7 +994,7 @@ export const INPUT_REFERENCE: NodeReferenceMap = {
       'Home Assistant makes the board a light in Home Assistant: a switch, a brightness slider and a list of effects. The effects are names you type, or the patterns of a show. It talks MQTT, and Home Assistant finds the light by itself through MQTT discovery, so there is no YAML to write.',
       'Wire Controls into the Controls of a Pattern Slideshow or a Music Player and the effect list becomes that show’s patterns. Choose one in Home Assistant and the show plays it with its own transition, then carries on from there. Home Assistant shows the pattern that is playing, also when the show moves on by itself or a button on the board steps it.',
       'You need an MQTT broker that Home Assistant already uses, such as its Mosquitto add-on, and an ESP32 on the same network. The browser cannot reach a broker, so in the preview the switch, the slider and the list on the node stand in for Home Assistant.',
-      'This node is experimental. The broker’s address, user name and password are stored in this browser only, never in the project file or a share link. The sketch holds them as plain text and sends them without encryption, and anyone who can publish to your broker can control the light. Give the board a broker account of its own, and keep the broker on your home network.',
+      'The broker’s address, user name and password are stored in this browser only, never in the project file or a share link. The sketch holds them as plain text and sends them without encryption, and anyone who can publish to your broker can control the light. Give the board a broker account of its own, and keep the broker on your home network.',
       'The light has no colour control, and it does not remember its state through a restart: it comes back at Start on and Start brightness and tells Home Assistant so.',
     ],
     steps: [

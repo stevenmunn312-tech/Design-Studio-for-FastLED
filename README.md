@@ -13,9 +13,9 @@ Design Studio for FastLED is a live, node-based creative environment for LED str
 ## What's new in 1.3
 
 - **Design your own phone page.** Lay out a Web Remote in the screen designer, with live readings, dials and up to 32 controls, and check it in Phone preview.
-- **Home Assistant (experimental).** An ESP32 appears as a light whose effects can be your show's patterns.
-- **Wireless updates (experimental).** Upload to an ESP32 or ESP8266 over your own Wi-Fi after the first USB upload.
-- **Export PlatformIO (experimental).** Download a design as a project with every library pinned.
+- **Home Assistant.** An ESP32 appears as a light whose effects can be your show's patterns.
+- **Wireless updates.** Upload to an ESP32 or ESP8266 over your own Wi-Fi after the first USB upload.
+- **Export PlatformIO.** Download a design as a project with every library pinned.
 - **Auto Change and Pattern Set Switch.** Hold a show on one pattern until you change it, or swap between two collections.
 - **Five starters** for touch screen, IR remote, phone and ESP-NOW control, and many more settings that take a wire.
 - **Clocked LED strips in the Build Diagram** (APA102, SK9822, HD107), and two more chipsets, SK6822 and APA106.
@@ -145,12 +145,12 @@ Open the **Upload** tab for readiness, capacity, firmware actions, diagnostics, 
 
 - **Upload** — compile and flash a standalone FastLED sketch.
 - **Re-upload last sketch** — resend the current project’s last upload without regenerating it.
-- **Upload over the network** (experimental) — with **Wireless updates** on in the Board’s Network settings, an ESP32 or ESP8266 takes later uploads over your own Wi-Fi. The first one goes over USB.
+- **Upload over the network** — with **Wireless updates** on in the Board’s Network settings, an ESP32 or ESP8266 takes later uploads over your own Wi-Fi. The first one goes over USB.
 - **Flash Blink** — blink the board’s built-in LED and count on the serial port, with no library, wiring or project involved, to show whether the build tools, cable, port and board work.
 - **Flash Wiring Test** — verify color order, brightness, orientation, tiles, and physical pixel order before the graph is finished.
 - **Flash Stream Receiver + Live Stream** — flash once, then send live preview frames over USB without recompiling after every edit.
 - **View Code / Export `.ino`** — inspect, modify, or build the generated sketch yourself.
-- **Export PlatformIO** (experimental) — download the sketch as a PlatformIO project for the selected board: `platformio.ini`, the sketch under `src/`, and each library pinned to the release the sketch was generated against. It needs no build tools here.
+- **Export PlatformIO** — download the sketch as a PlatformIO project for the selected board: `platformio.ini`, the sketch under `src/`, and each library pinned to the release the sketch was generated against. It needs no build tools here.
 - **Upload show to SD** — provision the separate music-synced playback workflow.
 
 The Checks drawer under the canvas continuously explains incomplete wiring, pin conflicts, output power, controller compatibility, show structure, and memory pressure. **Check capacity** performs a real compile-only check against the selected board and reports measured flash/RAM use when the toolchain can provide it.
@@ -196,13 +196,13 @@ Built-in patterns are immutable examples. Your own patterns remain yours to rena
 <summary><strong>Advanced and experimental workflows</strong></summary>
 
 - **Audio reactive:** live microphone and PCM1802 line-in analysis, FFT bands, beat/percussion features, audio-driven color and pattern nodes, on-device I2S MEMS microphone support (INMP441, ICS-43434, or a generic MSM261-class board), and decoded-PCM analysis for SD-player collection shows.
-- **Phone page:** the Web Remote serves controls to a phone over the board’s Wi-Fi, as a list or as a page laid out in the screen designer. A designed page can show up to 16 live readings from the graph, including a slideshow’s pattern and an SD player’s song; a Spectrum works in normal sketches only. Designed pages and live items are experimental; see the [beta matrix](docs/release/beta-support-matrix.md#experimental-until-validated).
+- **Phone page:** the Web Remote serves controls to a phone over the board’s Wi-Fi, as a list or as a page laid out in the screen designer. A designed page can show up to 16 live readings from the graph, including a slideshow’s pattern and an SD player’s song; a Spectrum works in normal sketches only. Live items are experimental; see the [beta matrix](docs/release/beta-support-matrix.md#experimental-until-validated).
 - **IR remote control:** learn named keys from a demodulating receiver, use once or held-repeat events for actions, and route increment/decrement/reset keys through Step Value to drive an exposed numeric property. Separate remote On and Off keys connect directly to Toggle’s On and Off inputs; its Out feeds the LED output’s Enabled input and remembers the state between presses. IR hardware support remains experimental; use the [Hardware guide](docs/user/hardware-workbench.md#add-an-ir-remote-receiver) and [beta matrix](docs/release/beta-support-matrix.md#experimental-until-validated) before choosing a board or receiver.
 - **Fields and simulations:** scalar-field math, Slice and Truchet tilings, warping and wallpaper symmetry, multi-scale Turing fields, reaction diffusion with named presets, Fourier epicycles, Game of Life, particles, flow fields, boids, feedback, trails, image palettes, and custom formulas.
 - **Show control:** reusable pattern collections with weights and energy tags, 21 transition styles, beat-driven particles, section-aware music shows, lane editing with ramps and locked sections, looping sequences, and performance controls. Weighted picks, sequences and ramped shows remain experimental until a bench row exists; see the [beta matrix](docs/release/beta-support-matrix.md#experimental-until-validated).
 - **Physical layouts:** strings, rings, unwrapped-cylinder corkscrew authoring, serpentine matrices, tiled panels, multiple outputs, and custom XY maps. Only the exact combinations recorded in the support matrix count as supported today.
-- **ESP-NOW Input:** reads a 0–1 number that a sketch of your own broadcasts from another ESP board, with no router, and copies the code that sketch needs. Receive only, without sender checks, and experimental.
-- **Home Assistant:** makes an ESP32 a light in Home Assistant over MQTT, found by MQTT discovery: power, brightness and an effect list you name. Wired into a Pattern Slideshow or Music Player, the effects are the show's patterns, so choosing one in Home Assistant plays it. The broker login stays on your computer, the link is unencrypted, and the node is experimental.
+- **ESP-NOW Input:** reads a 0–1 number that a sketch of your own broadcasts from another ESP board, with no router, and copies the code that sketch needs. Receive only, without sender checks.
+- **Home Assistant:** makes an ESP32 a light in Home Assistant over MQTT, found by MQTT discovery: power, brightness and an effect list you name. Wired into a Pattern Slideshow or Music Player, the effects are the show's patterns, so choosing one in Home Assistant plays it. The broker login stays on your computer, and the link is unencrypted.
 - **DMX, Art-Net, sACN and DDP:** Art-Net and sACN (E1.31) preview through the local helper plus Art-Net, sACN or DMX512 firmware paths; a DDP Input receives a frame from xLights, LedFx or WLED, and a Frame Stream sends one on by DDP or Adalight. Hardware validation has not yet been recorded, so all modes remain experimental.
 - **Clock and schedules:** build-time, manual, NTP-backed, and battery-backed DS3231 clocks; time windows and scheduled triggers; digital/analog clock patterns. The DS3231 set/read/display path is validated on one classic ESP-32D DevKit v1 combination; other clock paths and boards remain experimental.
 

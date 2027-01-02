@@ -2,9 +2,10 @@
 
 This matrix is the support authority. A combination is **supported** only when
 the repo holds a recorded validation note for the exact environment and path
-that were exercised. Everything else is **experimental** until a record
-expands. Help reads the two tables under the "Supported end-to-end combo" and "Auxiliary
-display hardware validation" headings (`src/utils/supportMatrix.ts`): keep those
+that were exercised. A few network and export features are
+[confirmed on hardware](#network-and-export-features-confirmed-on-hardware) without
+a row. Everything else is **experimental** until a record expands. Help reads the two
+tables under the "Supported end-to-end combo" and "Auxiliary display hardware validation" headings (`src/utils/supportMatrix.ts`): keep those
 heading texts, the column names and the `Supported` status word, and do not
 quote either heading as literal `##` text elsewhere in the file.
 
@@ -219,11 +220,84 @@ These jobs reduce risk. They do not replace manual browser or board validation.
 | CI-covered | Backend dependency install | `ubuntu-latest`, `macos-latest`, `windows-latest`, Python 3.11 | Pinned helper dependencies install cleanly and import successfully on all three desktop OS families | End-to-end helper launch, browser integration, or hardware upload |
 | CI-covered | Portable desktop packaging | `windows-latest`, `ubuntu-22.04`, `macos-15` ARM64, and `macos-15-intel`; Python 3.11, Node 22, PyInstaller | The native archive builds, bundled `fbuild`/`esptool` tools execute, and the frozen launcher serves its status, health, and app-shell endpoints | Code signing/notarization, clean-user installation, default-browser behavior, physical serial ports, or hardware upload |
 
+## Network and export features confirmed on hardware
+
+These have run on hardware and are not experimental. They are not rows of the tables
+above, because only Home Assistant has a record of the exact combination. The maintainer
+confirmed the others on 2027-01-02 without one, so no board, engine or date is claimed for
+them. Each entry states its limits. An experimental board stays experimental with them.
+
+- **Designed Web Remote pages:** a phone page laid out in the screen designer, with
+  several screens, themes, pack art and the Dial, up to 32 controls and 64 KB on an
+  ESP32 or 32 KB on an ESP8266
+  ([design](../design/networking.md#designed-page)). Normal sketches and Pattern
+  Slideshows on ESP32 and ESP8266, the SD player on ESP32. Each of these
+  [compiles](../reports/compile/boards-and-links.md#designed-web-remote-page-compile-checks)
+  (2027-01-01, arduino-cli). Live items on a page are still
+  [experimental](#networking-and-protocols).
+- **ESP-NOW Input:** one 0 to 1 number broadcast by a sketch the user wrote, on an
+  ESP32 with a radio or an ESP8266. Receive only. Packets carry no sender check, a
+  board cannot use it beside a board link, and on Wi-Fi the router sets the channel.
+  The normal sketch compiles for ESP32 and ESP8266, a show for the ESP32-C6 and the
+  copied sender for the ESP32-S3 ([record](../reports/compile/release-1-2-0.md)).
+- **Home Assistant:** an ESP32 as one light in Home Assistant over MQTT, found by
+  MQTT discovery: power, brightness and an effect list, which the node names or
+  takes from the Pattern Slideshow or Music Player its Controls drive
+  ([design](../design/networking.md#home-assistant)). With a show, choosing an
+  effect plays that pattern and the light reports the pattern playing; a show in
+  Sequence order only reports. ESP32 only, one node a board.
+  The link to the broker is plain MQTT with no TLS, the sketch holds the broker
+  login as plain text, and anyone who can publish to the broker can control the
+  light. No colour control, and no state kept through a restart. A normal sketch
+  compiles for the ESP32, and a slideshow and an SD player that take their pattern
+  from the light for the ESP32-S3, each on both engines
+  ([record](../reports/compile/sensors-and-inputs.md#home-assistant-compile-checks)).
+  Run on 2027-01-02: a classic ESP32 (ESP32-D0WD-V3, `esp32:esp32:esp32`) built with
+  fbuild 2.5.61 and uploaded over USB from the 1.3.0 desktop app, against Home Assistant
+  2026.12.4 and the amqtt broker with a login. Home Assistant found one light with its name
+  and effect list. Power, brightness 1, 77 and 255, four effects, a combined action and 40
+  quick slider moves each matched the state the board reported. The light went unavailable
+  when the board was held in reset and when the broker was cut off, and came back by itself
+  both times; it also came back after Home Assistant restarted. That run had no LEDs
+  connected and used effects the node names; a show's patterns as the effects, the
+  Mosquitto broker and other ESP32 models were not part of it.
+- **Wireless updates:** an ESP32 with a radio (or wired Ethernet) or an ESP8266 takes
+  a new program over the local network after a first upload over USB
+  ([design](../design/wireless-updates.md)). Off by default, set in the Board's
+  Network settings with an update password kept on this computer. Normal sketches,
+  slideshows and the Music Player take updates; card files, tests, the Stream
+  Receiver and the serial monitor stay on USB. An ESP32 program must fit one of two
+  slots: 1.88 MB on 4 MB flash, 1.25 MB on three small boards. The program is sent
+  unencrypted with the Wi-Fi password inside it, so it needs a trusted network.
+- **Export PlatformIO:** the Upload tab downloads the design as a PlatformIO
+  project in a ZIP: `platformio.ini` for the selected board and module, the
+  sketch as `src/main.ino` with a show's pattern headers beside it, LVGL's
+  `lv_conf.h`, and each library the sketch includes pinned to the release this
+  app builds with ([build helper](../development/patterns/build-helper.md)). It
+  needs no build tools. 52 of the 62 boards get a project. The five RP2040 and
+  RP2350 boards and the Seeed XIAO nRF52840 have no board in PlatformIO's own
+  platforms, and the NodeMCU-32S, the ESP32 Wrover Module, the Generic ESP8266
+  and the UNO R4 Minima have none recorded in this app: there the button is off
+  and says why. The platform is pinned too. ESP32 projects name the pioarduino
+  release that carries Arduino core 3.3.12 and need PlatformIO Core 6.2.0 or
+  newer. Every other project names the platform release its family was built
+  with; STM32 stays one major release behind, because FastLED 3.10.10 does not
+  compile on the STM32 core the newest one ships. PlatformIO does not check the
+  library archives against the digests the helper checks. The app does not read
+  a project back. Thirteen exported projects build in PlatformIO, one board on
+  each of the nine platforms and ten Arduino core packages the export uses
+  ([record](../reports/compile/boards-and-links.md#platformio-export-build-checks)):
+  an ESP32-S3 show with a custom screen, a classic ESP32 Music Player, a SAMD51
+  I2S microphone, and one LED sketch each on ESP32-C3, ESP8266, Uno, Nano Every,
+  Teensy 4.1, SAMD21 on the Adafruit and the Arduino core, nRF52840, STM32F411
+  and UNO R4 WiFi. The other 39 boards and the Bluetooth, HUB75, IR remote and
+  distance-sensor libraries have no build.
+
 ## Experimental until validated
 
-Treat everything below, and everything not named in a supported row, as
-experimental. Unless an entry says otherwise it is covered by unit, codegen and
-backend tests and by a local compile (linked), and nothing has run on hardware.
+Treat everything below, and everything not named in a supported row or in the
+section above, as experimental. Unless an entry says otherwise it is covered by unit,
+codegen and backend tests and by a local compile (linked), and nothing has run on hardware.
 Each graduating row is dated and names the board/FQBN, build engine, pins or
 address and supply, then shows the checks listed. Open bench rows are tracked in
 the [bench backlog](../plans/bench-backlog.md).
@@ -315,58 +389,6 @@ the [bench backlog](../plans/bench-backlog.md).
   ([record](../reports/compile/v1-targeted-pass.md#v1-targeted-compile-pass), 2026-11-12);
   none has run on hardware (bench row in the
   [backlog](../plans/bench-backlog.md#network-and-data-links)).
-- **ESP-NOW Input:** one 0 to 1 number broadcast by a sketch the user wrote, on an
-  ESP32 with a radio or an ESP8266. Receive only. Packets carry no sender check, a
-  board cannot use it beside a board link, and on Wi-Fi the router sets the channel.
-  The normal sketch compiles for ESP32 and ESP8266, a show for the ESP32-C6 and the
-  copied sender for the ESP32-S3 ([record](../reports/compile/release-1-2-0.md)). The row
-  sends from a separate board, checks the value and Connected through a sender reset,
-  and repeats it with the receiver on Wi-Fi.
-- **Wireless updates:** an ESP32 with a radio (or wired Ethernet) or an ESP8266 takes
-  a new program over the local network after a first upload over USB
-  ([design](../design/wireless-updates.md)). Off by default, set in the Board's
-  Network settings with an update password kept on this computer. Normal sketches,
-  slideshows and the Music Player take updates; card files, tests, the Stream
-  Receiver and the serial monitor stay on USB. An ESP32 program must fit one of two
-  slots: 1.88 MB on 4 MB flash, 1.25 MB on three small boards. The program is sent
-  unencrypted with the Wi-Fi password inside it, so it needs a trusted network. The
-  row updates each family twice over Wi-Fi, refuses a wrong password, keeps the old
-  program after a cancelled transfer, and uploads over USB after a wireless update.
-- **Home Assistant:** an ESP32 as one light in Home Assistant over MQTT, found by
-  MQTT discovery: power, brightness and an effect list, which the node names or
-  takes from the Pattern Slideshow or Music Player its Controls drive
-  ([design](../design/networking.md#home-assistant)). With a show, choosing an
-  effect plays that pattern and the light reports the pattern playing; a show in
-  Sequence order only reports. ESP32 only, one node a board.
-  The link to the broker is plain MQTT with no TLS, the sketch holds the broker
-  login as plain text, and anyone who can publish to the broker can control the
-  light. No colour control, and no state kept through a restart. A normal sketch
-  compiles for the ESP32, and a slideshow and an SD player that take their pattern
-  from the light for the ESP32-S3, each on both engines
-  ([record](../reports/compile/sensors-and-inputs.md#home-assistant-compile-checks)).
-- **Export PlatformIO:** the Upload tab downloads the design as a PlatformIO
-  project in a ZIP: `platformio.ini` for the selected board and module, the
-  sketch as `src/main.ino` with a show's pattern headers beside it, LVGL's
-  `lv_conf.h`, and each library the sketch includes pinned to the release this
-  app builds with ([build helper](../development/patterns/build-helper.md)). It
-  needs no build tools. 52 of the 62 boards get a project. The five RP2040 and
-  RP2350 boards and the Seeed XIAO nRF52840 have no board in PlatformIO's own
-  platforms, and the NodeMCU-32S, the ESP32 Wrover Module, the Generic ESP8266
-  and the UNO R4 Minima have none recorded in this app: there the button is off
-  and says why. The platform is pinned too. ESP32 projects name the pioarduino
-  release that carries Arduino core 3.3.12 and need PlatformIO Core 6.2.0 or
-  newer. Every other project names the platform release its family was built
-  with; STM32 stays one major release behind, because FastLED 3.10.10 does not
-  compile on the STM32 core the newest one ships. PlatformIO does not check the
-  library archives against the digests the helper checks. The app does not read
-  a project back. Thirteen exported projects build in PlatformIO, one board on
-  each of the nine platforms and ten Arduino core packages the export uses
-  ([record](../reports/compile/boards-and-links.md#platformio-export-build-checks)):
-  an ESP32-S3 show with a custom screen, a classic ESP32 Music Player, a SAMD51
-  I2S microphone, and one LED sketch each on ESP32-C3, ESP8266, Uno, Nano Every,
-  Teensy 4.1, SAMD21 on the Adafruit and the Arduino core, nRF52840, STM32F411
-  and UNO R4 WiFi. The other 39 boards and the Bluetooth, HUB75, IR remote and
-  distance-sensor libraries have no build.
 - **Board links over ESP-NOW** (D-13): numbers, switches, presses, colours, text,
   times and panel fields sent between boards over authenticated ESP-NOW
   broadcast ([design](../design/multi-board.md#board-links)). ESP32 with a radio (classic,
@@ -946,18 +968,9 @@ No chip has been run. Record board, FQBN, part and address for each.
 ### Networking and protocols
 
 - **Wi-Fi-dependent firmware beyond the recorded runs.** NTP is validated only on
-  the ESP32-S3 + ST7789V row (2026-09-11); board links and the Web Remote only in
+  the ESP32-S3 + ST7789V row (2026-09-11); board links only in
   the [board-link bench](../reports/bench/network-and-performance-bench.md#board-links-over-esp-now). The software
   clock's long-run drift is unmeasured.
-- **Designed Web Remote pages:** a phone page laid out in the screen designer, with
-  several screens, themes, pack art and the Dial, up to 32 controls and 64 KB on an
-  ESP32 or 32 KB on an ESP8266
-  ([design](../design/networking.md#designed-page)). Normal sketches and Pattern
-  Slideshows on ESP32 and ESP8266, the SD player on ESP32. Each of these
-  [compiles](../reports/compile/boards-and-links.md#designed-web-remote-page-compile-checks)
-  (2027-01-01, arduino-cli); nothing has run on a board. Graduating needs a
-  row serving a page near each size limit to two phones on an ESP32 and an ESP8266,
-  driving every control type and changing screens.
 - **Live items on a designed Web Remote page:** readings from the graph shown on
   the phone, up to 16 on a page, in normal sketches and Pattern Slideshows on ESP32 and ESP8266
   and in SD players on ESP32 ([design](../design/networking.md#messages)). A Spectrum
